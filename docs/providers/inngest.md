@@ -14,4 +14,4 @@ Serverless-native job queue. Works on Vercel without infrastructure. Free tier c
 
 ## Cost notes
 
-$0 (free tier, 5k runs/mo)
+$0 (free tier, 5k runs/mo). Idle cron baseline ~870 runs/mo after the 2026-12-05 change (subscription poll hourly, podcasts every 6h, purge daily) — every cron fire counts even when it does nothing.

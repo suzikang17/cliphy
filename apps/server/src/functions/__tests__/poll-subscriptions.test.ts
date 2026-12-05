@@ -72,7 +72,6 @@ describe("pollSubscriptionsCron", () => {
   });
 
   it("fans out one event per active subscription plus discovery per Google user", async () => {
-    // Hourly cycle (minute < 15) → discovery runs
     vi.useFakeTimers({ now: new Date("2026-06-10T12:00:30Z") });
     supabaseMock = mockChain({ data: [], error: null });
     (supabaseMock.from as ReturnType<typeof vi.fn>)
@@ -100,20 +99,6 @@ describe("pollSubscriptionsCron", () => {
       name: "subscription/discover.requested",
       data: { userId: "user-1" },
     });
-  });
-
-  it("skips discovery on non-hourly cycles", async () => {
-    vi.useFakeTimers({ now: new Date("2026-06-10T12:30:30Z") });
-    supabaseMock = mockChain({ data: [], error: null });
-    (supabaseMock.from as ReturnType<typeof vi.fn>).mockReturnValueOnce(
-      mockChain({ data: [{ id: "sub-1" }], error: null }),
-    );
-
-    const result = (await cronHandler()({})) as { discoveryDispatched: number };
-
-    expect(result.discoveryDispatched).toBe(0);
-    // Only the poll fan-out, no discovery send
-    expect(mockInngestSend).toHaveBeenCalledTimes(1);
   });
 
   it("backs off subscriptions of dormant users to the daily cycle", async () => {
