@@ -554,3 +554,10 @@ export async function putGroupNote(tag: string, note: string) {
     body: JSON.stringify({ note }),
   });
 }
+
+export function summarizeTabContext(pages: { url: string; title: string; text?: string }[]) {
+  return request<{ summary: string }>("/api/tabs/context", {
+    method: "POST",
+    body: JSON.stringify({ pages }),
+  });
+}

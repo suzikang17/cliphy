@@ -1,3 +1,4 @@
+import { ClipThumbnail } from "./ClipThumbnail";
 import type { Summary } from "@cliphy/shared";
 import { formatTimeSaved, relativeDate } from "@cliphy/shared";
 import { Link } from "react-router";
@@ -25,9 +26,8 @@ export function SummaryCard({ summary }: SummaryCardProps) {
     >
       <div className="flex gap-4 p-4">
         {/* Thumbnail */}
-        <img
-          src={`https://i.ytimg.com/vi/${summary.videoId}/mqdefault.jpg`}
-          alt=""
+        <ClipThumbnail
+          clip={summary}
           className="w-32 h-20 rounded-md border-2 border-(--color-border-hard) object-cover shrink-0"
         />
 

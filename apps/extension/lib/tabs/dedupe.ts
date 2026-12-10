@@ -40,6 +40,22 @@ export function pickKeeper(copies: OpenTab[]): OpenTab {
   });
 }
 
+/** Automatic closing must be stricter than the manual duplicate suggestions.
+ * Fragments, hosts and ref parameters can select a different document/view.
+ */
+export function interceptKey(raw: string): string | null {
+  try {
+    const u = new URL(raw);
+    if (!/^https?:$/.test(u.protocol)) return null;
+    for (const key of [...u.searchParams.keys()]) {
+      if (/^(utm_.*|fbclid|gclid)$/i.test(key)) u.searchParams.delete(key);
+    }
+    return u.href;
+  } catch {
+    return null;
+  }
+}
+
 export type InterceptDecision =
   | { action: "none" }
   | { action: "switch"; existing: OpenTab }
@@ -63,10 +79,10 @@ export function decideIntercept({
   bypass: string[];
 }): InterceptDecision {
   if (!enabled) return { action: "none" };
-  const key = dedupeKey(newTab.url);
+  const key = interceptKey(newTab.url);
   if (!key || bypass.includes(key)) return { action: "none" };
 
-  const copies = allTabs.filter((t) => t.id !== newTab.id && dedupeKey(t.url) === key);
+  const copies = allTabs.filter((t) => t.id !== newTab.id && interceptKey(t.url) === key);
   if (copies.length === 0) return { action: "none" };
 
   const existing = copies.reduce((best, t) => (t.lastAccessed > best.lastAccessed ? t : best));

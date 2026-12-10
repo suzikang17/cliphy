@@ -1,3 +1,4 @@
+import { registerAutoArchive } from "../lib/tabs/autoArchive";
 import type { ExtensionMessage, QueueMetadata, ShowToastMessage } from "@cliphy/shared";
 import { extractVideoId } from "@cliphy/shared";
 import type { Menus, Tabs, Runtime, Windows } from "wxt/browser";
@@ -141,6 +142,7 @@ export default defineBackground(() => {
 
   // ── Duplicate-tab interception ───────────────────────────
   registerDupeInterceptor();
+  registerAutoArchive();
 
   // ── Activity: tab switches + openers, for "worked on together" clusters ──
   registerActivityTracker();

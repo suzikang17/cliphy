@@ -14,7 +14,7 @@ export function Nav({ right }: { right?: ReactNode }) {
         <span className="text-lg font-bold tracking-tight">Cliphy</span>
       </Link>
 
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center justify-end gap-3">
         {right ??
           (user ? (
             <>
@@ -23,6 +23,12 @@ export function Nav({ right }: { right?: ReactNode }) {
                 className="text-sm font-semibold text-(--color-text-secondary) hover:text-neon-600 no-underline transition-colors"
               >
                 Dashboard
+              </Link>
+              <Link to="/creators" className="text-sm font-semibold">
+                Creators
+              </Link>
+              <Link to="/review" className="text-sm font-semibold">
+                Use what you saved
               </Link>
               {hasCoach ? (
                 // A plain link: the coach's screens are a separate app at this address.

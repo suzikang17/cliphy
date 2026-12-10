@@ -68,9 +68,10 @@ interface PlayerResult {
 }
 
 /** Fetch caption tracks via InnerTube Player API (ANDROID client, no auth needed). */
-async function fetchCaptionTracks(videoId: string): Promise<PlayerResult> {
+async function fetchCaptionTracks(videoId: string, signal?: AbortSignal): Promise<PlayerResult> {
   const res = await fetchViaProxy(INNERTUBE_PLAYER_URL, {
     method: "POST",
+    ...(signal && { signal }),
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       context: ANDROID_CLIENT_CONTEXT,
@@ -171,9 +172,9 @@ export function parseTimedTextXml(xml: string): TimedSegment[] {
 }
 
 /** Fetch and parse timedtext XML (srv3 format: <p> tags with <s> children). */
-async function fetchTimedText(track: CaptionTrack): Promise<TimedSegment[]> {
+async function fetchTimedText(track: CaptionTrack, signal?: AbortSignal): Promise<TimedSegment[]> {
   const url = `${track.baseUrl}&fmt=srv1`;
-  const res = await fetchViaProxy(url);
+  const res = signal ? await fetchViaProxy(url, { signal }) : await fetchViaProxy(url);
 
   if (!res.ok) {
     throw new Error(`Timedtext fetch failed: ${res.status}`);
@@ -242,10 +243,16 @@ export interface TranscriptResult {
   language: string;
 }
 
-export async function fetchTranscript(videoId: string): Promise<TranscriptResult> {
-  const { tracks, title, channel, durationSeconds } = await fetchCaptionTracks(videoId);
+export async function fetchTranscript(
+  videoId: string,
+  options: { signal?: AbortSignal } = {},
+): Promise<TranscriptResult> {
+  const { tracks, title, channel, durationSeconds } = await fetchCaptionTracks(
+    videoId,
+    options.signal,
+  );
   const track = pickTrack(tracks);
-  const segments = await fetchTimedText(track);
+  const segments = await fetchTimedText(track, options.signal);
 
   const transcript = assembleTranscript(segments);
 

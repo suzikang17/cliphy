@@ -1,6 +1,7 @@
 import type { AutoTagSuggestion, Summary } from "@cliphy/shared";
 import {
   SuggestedTags,
+  clipImage,
   TagSuggestions,
   formatTimeSaved,
   parseDurationToSeconds,
@@ -264,13 +265,23 @@ export function SummaryPage() {
 
   // ── Reusable section fragments — arranged differently per layout ──────────
 
-  const playerEl = playerError ? (
-    <a
-      href={`https://youtube.com/watch?v=${summary.videoId}`}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="block no-underline"
-    >
+  const sourceUrl =
+    summary.sourceUrl ||
+    (summary.videoId ? `https://youtube.com/watch?v=${summary.videoId}` : undefined);
+  const isVideo = summary.sourceType === "youtube" && !!summary.videoId;
+  const playerEl = !isVideo ? (
+    <section>
+      {clipImage(summary) && (
+        <img
+          src={clipImage(summary)!}
+          alt=""
+          className="mb-4 max-h-96 w-full rounded-xl object-contain"
+        />
+      )}
+      {summary.content && <p className="whitespace-pre-wrap leading-relaxed">{summary.content}</p>}
+    </section>
+  ) : playerError ? (
+    <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className="block no-underline">
       <img
         src={`https://i.ytimg.com/vi/${summary.videoId}/hqdefault.jpg`}
         alt=""
@@ -298,13 +309,13 @@ export function SummaryPage() {
     <div className="min-w-0">
       {/* Title, then channel · duration on the next line */}
       <a
-        href={`https://youtube.com/watch?v=${summary.videoId}`}
+        href={sourceUrl}
         target="_blank"
         rel="noopener noreferrer"
         className="no-underline text-(--color-text)"
       >
         <h1 className="text-lg font-bold leading-snug m-0 hover:text-neon-600 transition-colors">
-          {summary.videoTitle || summary.videoId}
+          {summary.videoTitle || summary.sourceUrl || summary.videoId}
         </h1>
       </a>
       <div className="flex items-center gap-2 text-sm text-(--color-text-muted) mt-1">

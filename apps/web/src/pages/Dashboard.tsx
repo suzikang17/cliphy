@@ -1,3 +1,4 @@
+import { ClipThumbnail } from "../components/ClipThumbnail";
 import type { AutoTagSuggestion, Summary, UsageInfo } from "@cliphy/shared";
 import {
   FREE_HISTORY_DAYS,
@@ -659,7 +660,7 @@ function SummaryCard({
     return () => document.removeEventListener("mousedown", onClick);
   }, [showTagPicker]);
 
-  const isReady = s.status === "completed" && s.summaryJson;
+  const isReady = s.status === "completed";
 
   function handleCardClick() {
     if (hasSelection) {
@@ -686,22 +687,23 @@ function SummaryCard({
     >
       <div className="flex items-start gap-3">
         <a
-          href={`https://www.youtube.com/watch?v=${s.videoId}`}
+          href={
+            s.sourceUrl || (s.videoId ? `https://www.youtube.com/watch?v=${s.videoId}` : undefined)
+          }
           target="_blank"
           rel="noopener noreferrer"
           onClick={(e) => e.stopPropagation()}
           className="shrink-0"
         >
-          <img
-            src={`https://i.ytimg.com/vi/${s.videoId}/mqdefault.jpg`}
-            alt=""
+          <ClipThumbnail
+            clip={s}
             className="w-28 h-16 rounded border-2 border-(--color-border-hard) object-cover"
           />
         </a>
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <p className="text-sm font-bold text-(--color-text) m-0 line-clamp-1">
-              {s.videoTitle || s.videoId}
+              {s.videoTitle || s.excerpt || s.sourceUrl || s.videoId}
             </p>
             <button
               onClick={(e) => {

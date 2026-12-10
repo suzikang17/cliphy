@@ -409,6 +409,14 @@ export function TabsView({ focusSignal = 0 }: TabsViewProps) {
 
   return (
     <div className="flex flex-col gap-3">
+      <a
+        href={browser.runtime.getURL("/archive.html")}
+        target="_blank"
+        rel="noreferrer"
+        className="text-sm font-bold underline"
+      >
+        Tab archive & automatic cleanup
+      </a>
       <input
         ref={searchRef}
         type="search"

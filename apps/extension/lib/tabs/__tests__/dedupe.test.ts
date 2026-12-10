@@ -78,10 +78,24 @@ describe("dedupe", () => {
     const others = [existing, tab(2, "https://other.com")];
 
     it("switches to the existing tab when a new foreground tab duplicates it", () => {
-      const fresh = tab(9, "https://linear.app/i/ENG-1#c", { active: true });
+      const fresh = tab(9, "https://linear.app/i/ENG-1", { active: true });
       expect(
         decideIntercept({ newTab: fresh, allTabs: [...others, fresh], enabled: true, bypass: [] }),
       ).toEqual({ action: "switch", existing });
+    });
+
+    it("preserves different fragments and ref views during automatic interception", () => {
+      for (const suffix of ["#c", "?ref=branch-two"]) {
+        const fresh = tab(9, existing.url + suffix, { active: true });
+        expect(
+          decideIntercept({
+            newTab: fresh,
+            allTabs: [...others, fresh],
+            enabled: true,
+            bypass: [],
+          }),
+        ).toEqual({ action: "none" });
+      }
     });
 
     it("closes a background duplicate quietly without switching", () => {

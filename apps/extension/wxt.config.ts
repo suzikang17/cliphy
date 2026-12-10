@@ -15,6 +15,7 @@ export default defineConfig({
     // users. It lets ⌘⇧S read and toast the current page without broad host access.
     permissions: [
       "storage",
+      "alarms",
       "tabs",
       "identity",
       "contextMenus",

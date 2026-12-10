@@ -80,20 +80,16 @@ export const embedClip = inngest.createFunction(
           existingTags,
         });
         const summaryJson = { summary: e.summary, keyPoints: [], timestamps: [] };
-        // Notes and voice notes are tagged the way videos are: existing tags
-        // that fit are applied, new ideas are only suggested. Web pages, tweets
-        // and images keep taking the model's tags as they are.
-        const spoken = clip.source_type === "note" || clip.source_type === "voice";
-        const chosen = spoken
-          ? await chooseTags({
-              kind: clip.source_type === "voice" ? "voice note" : "note",
-              title: clip.video_title ?? undefined,
-              summary: e.summary || (clip.content ?? "").slice(0, 600),
-              existingTags,
-              proposed: e.tags,
-              current: (clip.tags as string[] | null) ?? [],
-            })
-          : null;
+        // Apply the same Jev classification to every enriched source, preserving
+        // existing user tags and offering new topics as suggestions.
+        const chosen = await chooseTags({
+          kind: clip.source_type,
+          title: clip.video_title ?? undefined,
+          summary: e.summary || (clip.content ?? "").slice(0, 600),
+          existingTags,
+          proposed: e.tags,
+          current: clip.tags ?? [],
+        });
         const { error } = await supabase
           .from("clips")
           .update({

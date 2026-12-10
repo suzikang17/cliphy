@@ -231,3 +231,35 @@ export async function getGoogleConnectUrl() {
 export async function disconnectGoogle() {
   return request<{ disconnected: true }>(API_ROUTES.AUTH_GOOGLE.DISCONNECT, { method: "DELETE" });
 }
+
+export const listCreatorResearch = () =>
+  request<{ dossiers: import("@cliphy/shared").CreatorDossier[] }>("/api/creators");
+export const startCreatorResearch = (platform: "x" | "youtube", handle: string) =>
+  request<{ dossier: import("@cliphy/shared").CreatorDossier }>("/api/creators", {
+    method: "POST",
+    body: JSON.stringify({ platform, handle }),
+  });
+export const getCreatorResearch = (id: string, offset = 0) =>
+  request<{
+    dossier: import("@cliphy/shared").CreatorDossier;
+    sources: import("@cliphy/shared").CreatorSource[];
+    nextOffset: number | null;
+  }>(`/api/creators/${encodeURIComponent(id)}?offset=${offset}`);
+export const askCreatorResearch = (
+  id: string,
+  question: string,
+  history: { question: string; answer: string }[] = [],
+) =>
+  request<{ answer: string; sources: { url: string; title: string }[] }>(
+    `/api/creators/${encodeURIComponent(id)}/chat`,
+    { method: "POST", body: JSON.stringify({ question, history: history.slice(-6) }) },
+  );
+export const getReviewQueue = () =>
+  request<{ items: ReturnType<typeof import("@cliphy/shared").reviewQueue>; considered: number }>(
+    "/api/review",
+  );
+export const saveReview = (id: string, state: "planned" | "done" | "later", nextStep: string) =>
+  request<{ ok: boolean }>(`/api/review/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: JSON.stringify({ state, nextStep }),
+  });

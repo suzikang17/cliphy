@@ -35,19 +35,20 @@ describe("registerDupeInterceptor", () => {
     browserMock.storage.session.remove.mockResolvedValue(undefined);
     browserMock.tabs.remove.mockResolvedValue(undefined);
     browserMock.tabs.create.mockResolvedValue({ id: 99 });
+    browserMock.tabs.get.mockImplementation(async (id: number) => ({ ...existing, id }));
+    browserMock.windows.get.mockResolvedValue({ id: 2, focused: true });
     registerDupeInterceptor();
     onCreated = lastListener(browserMock.tabs.onCreated);
     onUpdated = lastListener(browserMock.tabs.onUpdated);
   });
 
   it("closes a new foreground duplicate and switches to the existing tab", async () => {
-    const fresh = { id: 9, windowId: 1, url: existing.url + "#x", title: "ENG-1", active: true };
+    const fresh = { id: 9, windowId: 1, url: existing.url, title: "ENG-1", active: true };
     browserMock.tabs.query.mockResolvedValue([existing, fresh]);
 
     onCreated({ id: 9 });
-    onUpdated(9, { url: fresh.url }, fresh);
-    await flush();
-    await flush();
+    onUpdated(9, { url: fresh.url, status: "complete" }, fresh);
+    await new Promise((r) => setTimeout(r, 180));
 
     expect(browserMock.tabs.update).toHaveBeenCalledWith(1, { active: true });
     expect(browserMock.windows.update).toHaveBeenCalledWith(2, { focused: true });
@@ -55,6 +56,19 @@ describe("registerDupeInterceptor", () => {
     expect(browserMock.storage.session.set).toHaveBeenCalledWith({
       "tabs:dedupe:last": expect.objectContaining({ url: fresh.url }),
     });
+  });
+
+  it("waits for redirects to finish before comparing pages", async () => {
+    const fresh = { id: 19, windowId: 1, url: existing.url, active: true };
+    browserMock.tabs.query.mockResolvedValue([existing, fresh]);
+    onCreated({ id: 19 });
+    onUpdated(19, { url: fresh.url, status: "loading" }, fresh);
+    await flush();
+    expect(browserMock.tabs.remove).not.toHaveBeenCalled();
+    onUpdated(19, { status: "complete" }, { ...fresh, url: existing.url + "?version=2" });
+    await flush();
+    await flush();
+    expect(browserMock.tabs.remove).not.toHaveBeenCalled();
   });
 
   it("leaves tabs alone while the browser is restoring its session", async () => {
@@ -66,7 +80,7 @@ describe("registerDupeInterceptor", () => {
     browserMock.tabs.query.mockResolvedValue([existing, restored]);
 
     onCreated({ id: 9 });
-    onUpdated(9, { url: restored.url }, restored);
+    onUpdated(9, { url: restored.url, status: "complete" }, restored);
     await flush();
     await flush();
 
@@ -77,7 +91,7 @@ describe("registerDupeInterceptor", () => {
     const navigated = { id: 5, windowId: 1, url: existing.url, title: "ENG-1", active: true };
     browserMock.tabs.query.mockResolvedValue([existing, navigated]);
 
-    onUpdated(5, { url: navigated.url }, navigated);
+    onUpdated(5, { url: navigated.url, status: "complete" }, navigated);
     await flush();
     await flush();
 
@@ -90,7 +104,7 @@ describe("registerDupeInterceptor", () => {
     browserMock.tabs.query.mockResolvedValue([existing, fresh]);
 
     onCreated({ id: 9 });
-    onUpdated(9, { url: fresh.url }, fresh);
+    onUpdated(9, { url: fresh.url, status: "complete" }, fresh);
     await flush();
     await flush();
 

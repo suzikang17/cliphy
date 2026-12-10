@@ -1,5 +1,6 @@
+import { activateTab } from "./activate";
 import type { Tabs } from "wxt/browser";
-import { decideIntercept, dedupeKey } from "./dedupe";
+import { decideIntercept, interceptKey } from "./dedupe";
 import { showDupeToast } from "./dupeToast";
 import { isWebUrl, toOpenTab, type OpenTab } from "./types";
 
@@ -44,7 +45,7 @@ async function activeBypass(now: number): Promise<{ url: string; until: number }
 /** Undo: reopen the closed duplicate, and let it through for a moment. */
 export async function undoIntercept(url: string): Promise<void> {
   const now = Date.now();
-  const key = dedupeKey(url);
+  const key = interceptKey(url);
   if (key) {
     const list = await activeBypass(now);
     await browser.storage.session.set({
@@ -88,7 +89,8 @@ export function registerDupeInterceptor(): void {
   });
   browser.tabs.onUpdated.addListener(
     (tabId: number, change: Tabs.OnUpdatedChangeInfoType, tab: Tabs.Tab) => {
-      if (!change.url || !isWebUrl(change.url) || checking.has(tabId)) return;
+      // Wait for the final loaded address: a redirect/login URL is not page identity.
+      if (change.status !== "complete" || !isWebUrl(tab.url) || checking.has(tabId)) return;
       checking.add(tabId);
       void checkNewTab(tabId, tab)
         .catch(() => {})
@@ -137,9 +139,19 @@ async function checkNewTab(tabId: number, tab: Tabs.Tab): Promise<void> {
 
   const { existing } = decision;
   if (decision.action === "switch") {
-    await browser.tabs.update(existing.id, { active: true });
-    await browser.windows.update(existing.windowId, { focused: true });
+    await activateTab(existing, newTab.windowId);
   }
+  // Navigation can change while storage, querying or focus is in flight.
+  // Never close a tab that has moved on to another view.
+  const [current, target] = await Promise.all([
+    browser.tabs.get(tabId),
+    browser.tabs.get(existing.id),
+  ]);
+  if (
+    interceptKey(current.url ?? "") !== interceptKey(newTab.url) ||
+    interceptKey(target.url ?? "") !== interceptKey(newTab.url)
+  )
+    return;
   await browser.tabs.remove(tabId);
 
   const last: LastIntercept = { url: newTab.url, title: newTab.title, at: now };

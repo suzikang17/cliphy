@@ -279,6 +279,7 @@ export function TabGroupSection({
           }
           return;
         }
+        if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
         const from = e.dataTransfer.getData(DRAG_TYPE);
         const at = dropAt;
         setDropAt(null);

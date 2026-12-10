@@ -1,3 +1,6 @@
+import { reviewRoutes } from "./routes/review.js";
+import { creatorRoutes } from "./routes/creators.js";
+import { researchCreator } from "./functions/research-creator.js";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
@@ -104,6 +107,7 @@ app.on(
       processSubscriptionPoll,
       processPlaylistDiscovery,
       embedClip,
+      researchCreator,
       pollPodcastFeedsCron,
       processPodcastFeedPoll,
       transcribePodcastEpisode,
@@ -147,6 +151,8 @@ app.route("/digest", digestRoutes);
 app.route("/keys", apiKeyRoutes);
 app.route("/podcasts", podcastRoutes);
 app.route("/tabs", tabsRoutes);
+app.route("/creators", creatorRoutes);
+app.route("/review", reviewRoutes);
 app.route("/trail", trailRoutes);
 app.route("/coach", coachRoutes);
 app.route("/mcp", mcpRoutes);

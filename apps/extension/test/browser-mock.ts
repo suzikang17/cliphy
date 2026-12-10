@@ -5,6 +5,7 @@ const listener = () => ({ addListener: vi.fn(), removeListener: vi.fn() });
 /** Minimal browser API mock for extension tests */
 export const browserMock = {
   tabs: {
+    get: vi.fn(),
     query: vi.fn().mockResolvedValue([]),
     onCreated: listener(),
     onRemoved: listener(),
