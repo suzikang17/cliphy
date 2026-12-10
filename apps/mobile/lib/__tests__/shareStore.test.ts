@@ -37,3 +37,9 @@ describe("couldBeRequest", () => {
     expect(couldBeRequest({ text: "   ", imageUris: [] })).toBe(false);
   });
 });
+
+it("saves an X share containing a title without a destination prompt", () => {
+  expect(
+    couldBeRequest({ text: "A useful idea https://x.com/alex/status/123", imageUris: [] }),
+  ).toBe(false);
+});

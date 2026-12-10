@@ -1,11 +1,16 @@
+import { useState } from "react";
+import { tweetImages } from "../../clipImage";
 import type { TweetClipMetadata } from "../../types";
 import { CARD_SHELL, CARD_MEDIA, CARD_META } from "./cardShell";
 import type { CardProps } from "./WebCard";
 
 export function TweetCard({ item, onOpen }: CardProps) {
   const meta = (item.sourceMetadata ?? {}) as unknown as TweetClipMetadata;
+  const author = meta.handle || item.author;
+  const authorLabel = author ? `@${author}` : item.videoTitle || "Saved post";
   const threadCount = meta.threadTweetIds?.length ?? 1;
-  const preview = meta.media?.[0]?.previewUrl;
+  const [failed, setFailed] = useState<string[]>([]);
+  const preview = tweetImages(item).find((url) => !failed.includes(url));
 
   return (
     <button type="button" onClick={() => onOpen?.(item)} className={CARD_SHELL}>
@@ -19,13 +24,19 @@ export function TweetCard({ item, onOpen }: CardProps) {
           />
         ) : null}
         <span className="line-clamp-1 text-sm font-bold text-[#111827] dark:text-white">
-          @{meta.handle}
+          {authorLabel}
         </span>
         {threadCount > 1 ? <span className={CARD_META}>🧵 {threadCount}</span> : null}
       </div>
       <p className="line-clamp-5 text-sm text-[#111827] dark:text-white">{item.content}</p>
       {preview ? (
-        <img src={preview} alt="" loading="lazy" className={`${CARD_MEDIA} mt-2 aspect-[4/3]`} />
+        <img
+          src={preview}
+          onError={() => setFailed((urls) => [...urls, preview])}
+          alt=""
+          loading="lazy"
+          className={`${CARD_MEDIA} mt-2 aspect-[4/3]`}
+        />
       ) : null}
     </button>
   );

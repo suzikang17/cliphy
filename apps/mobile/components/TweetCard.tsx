@@ -2,7 +2,8 @@ import { View, Text, Pressable, Image } from "react-native";
 import { useRouter } from "expo-router";
 import type { Summary, TweetClipMetadata } from "@cliphy/shared";
 import { brutalShadowSm } from "../lib/theme";
-import { tweetImage } from "../lib/tweet";
+import { tweetImages } from "@cliphy/shared";
+import { useState } from "react";
 
 export function TweetCard({
   item,
@@ -13,8 +14,11 @@ export function TweetCard({
 }) {
   const router = useRouter();
   const meta = (item.sourceMetadata ?? {}) as unknown as TweetClipMetadata;
+  const author = meta.handle || item.author;
+  const authorLabel = author ? `@${author}` : item.videoTitle || "Saved post";
   const threadCount = meta.threadTweetIds?.length ?? 1;
-  const image = tweetImage(item);
+  const [failed, setFailed] = useState<string[]>([]);
+  const image = tweetImages(item).find((url) => !failed.includes(url));
 
   return (
     <Pressable
@@ -23,7 +27,7 @@ export function TweetCard({
       className="border-2 border-black dark:border-[#505050] rounded-lg p-3 bg-[#f9fafb] dark:bg-[#282828]"
       style={brutalShadowSm()}
       accessibilityRole="button"
-      accessibilityLabel={`Tweet by ${meta.handle}`}
+      accessibilityLabel={authorLabel}
     >
       <View className="flex-row items-center gap-2 mb-1">
         {meta.avatarUrl ? (
@@ -38,7 +42,7 @@ export function TweetCard({
           style={{ fontFamily: "DMSans" }}
           numberOfLines={1}
         >
-          @{meta.handle}
+          {authorLabel}
         </Text>
         {threadCount > 1 ? (
           <Text
@@ -59,6 +63,7 @@ export function TweetCard({
       {image ? (
         <Image
           source={{ uri: image }}
+          onError={() => setFailed((urls) => [...urls, image])}
           resizeMode="cover"
           style={{ aspectRatio: 4 / 3 }}
           className="w-full rounded-md border-2 border-black dark:border-[#505050] mt-2 bg-[#e5e7eb] dark:bg-[#1e1e1e]"

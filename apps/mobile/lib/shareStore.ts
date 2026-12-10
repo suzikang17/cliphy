@@ -35,5 +35,9 @@ const BARE_LINK = /^https?:\/\/\S+$/;
 export function couldBeRequest(share: PendingShare): boolean {
   if (share.imageUris.length > 0) return true;
   const text = share.text.trim();
+  // X shares can include the author/title as well as the permalink. Save them
+  // directly instead of adding a Chat-versus-Library prompt.
+  if (/https?:\/\/(?:www\.)?(?:x\.com|twitter\.com)\/[^\s/]+\/status\/\d+/i.test(text))
+    return false;
   return text.length > 0 && !BARE_LINK.test(text);
 }

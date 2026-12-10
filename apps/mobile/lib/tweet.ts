@@ -1,3 +1,4 @@
+import { tweetImages } from "@cliphy/shared";
 import type { Summary, TweetClipMetadata } from "@cliphy/shared";
 
 /** Where the rest of a post is, when it was saved as only its opening. */
@@ -19,7 +20,5 @@ export function tweetImage(
   summary: Pick<Summary, "sourceType" | "sourceMetadata" | "heroImageUrl">,
 ): string | null {
   if (summary.sourceType !== "tweet") return null;
-  const first = ((summary.sourceMetadata ?? {}) as Partial<TweetClipMetadata>).media?.[0];
-  if (first) return first.previewUrl ?? (first.type === "photo" ? first.url : null) ?? null;
-  return summary.heroImageUrl ?? null;
+  return tweetImages(summary)[0] ?? null;
 }

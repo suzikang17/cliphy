@@ -1,7 +1,7 @@
 import "../polyfills";
 import "../global.css";
 import { useEffect, useRef, useState } from "react";
-import { Alert, AppState, View, useColorScheme } from "react-native";
+import { Alert, AppState, View, Text, useColorScheme } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { Stack, useRouter, useSegments } from "expo-router";
 import { colors } from "@cliphy/shared";
@@ -33,6 +33,12 @@ export default function RootLayout() {
   const [session, setSession] = useState<Session | null>(null);
   const [initialized, setInitialized] = useState(false);
   const router = useRouter();
+  const [savedNotice, setSavedNotice] = useState("");
+  useEffect(() => {
+    if (!savedNotice) return;
+    const timer = setTimeout(() => setSavedNotice(""), 2500);
+    return () => clearTimeout(timer);
+  }, [savedNotice]);
   const segments = useSegments();
 
   // The Mac window is never signed in here: the Mac app holds the key.
@@ -180,7 +186,7 @@ export default function RootLayout() {
     void shareOutbox
       .add(url)
       .then(() => {
-        Alert.alert("Saved to Cliphy", "Clip saved");
+        setSavedNotice("Saved on this phone · syncing to your library");
         return shareOutbox.flush();
       })
       .catch((err: unknown) => showQueueError(err));
@@ -194,7 +200,7 @@ export default function RootLayout() {
     void Promise.all(uris.map(prepareImage))
       .then(async (prepared) => {
         for (const uri of prepared) await shareOutbox.add(uri, "image");
-        Alert.alert("Saved to Cliphy", said);
+        setSavedNotice(said + " · syncing to your library");
         return shareOutbox.flush();
       })
       .catch((err: unknown) => showQueueError(err))
@@ -317,6 +323,24 @@ export default function RootLayout() {
             (tabs) sits at the stack root with nothing to swipe back to. */}
         {DESKTOP ? <DesktopShell>{stack}</DesktopShell> : stack}
         <SendToChatSheet onLibrary={saveShareToLibrary} />
+        {savedNotice ? (
+          <View
+            pointerEvents="none"
+            style={{
+              position: "absolute",
+              bottom: 90,
+              left: 20,
+              right: 20,
+              padding: 16,
+              borderRadius: 12,
+              backgroundColor: "#222",
+            }}
+          >
+            <Text accessibilityRole="alert" style={{ color: "white" }}>
+              {savedNotice}
+            </Text>
+          </View>
+        ) : null}
       </View>
     </SafeAreaProvider>
   );
