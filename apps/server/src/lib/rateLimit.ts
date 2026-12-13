@@ -1,5 +1,5 @@
-// Best-effort, in-memory per-key token window. NOTE: on Vercel serverless this
-// Map is per-instance, so it is a mitigation, not a guarantee. See spec §Security.
+// Best-effort, in-memory per-key token window. NOTE: each Worker isolate has its own
+// Map, so it is a mitigation, not a guarantee. See spec §Security.
 const buckets = new Map<string, { count: number; resetAt: number }>();
 
 export function checkRateLimit(key: string, limit: number, windowMs: number): boolean {

@@ -38,9 +38,9 @@ vi.mock("../../lib/supabase.js", () => ({
     },
   ),
 }));
-const inngestSend = vi.fn();
+const jobsSend = vi.fn();
 vi.mock("../../lib/jobs.js", () => ({
-  jobs: { send: (...a: unknown[]) => inngestSend(...a) },
+  jobs: { send: (...a: unknown[]) => jobsSend(...a) },
 }));
 vi.mock("../../middleware/auth.js", () => ({
   authMiddleware: vi.fn(
@@ -134,7 +134,7 @@ describe("notes routes", () => {
 
     await append({ text: "b", date: "2026-09-07" });
 
-    expect(inngestSend).toHaveBeenCalledWith(
+    expect(jobsSend).toHaveBeenCalledWith(
       expect.objectContaining({ name: "clip/embed.requested" }),
     );
   });

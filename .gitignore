@@ -8,7 +8,6 @@ dist/
 .vite/
 .wxt/
 .output/
-.vercel/
 .turbo/
 .vercel
 .env*.local

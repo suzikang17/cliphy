@@ -47,6 +47,10 @@ tweet, read it, wrote it back, and started the embed Workflow.
 
 ## Phase 2 — Coach timer (supersedes ADR 0055's minute cron)
 
+Done 2026-12-13 (ADR 0076): `CoachTimerObject` per user, `coach-wake` job,
+`nextWake`, one hourly `coach-safety` job. Proven in `wrangler dev`: the
+alarm fired at the reminder's second and sent it.
+
 - `CoachTimer` Durable Object, one per user: `arm(at)` sets its alarm;
   `alarm()` runs the user's due work, then re-arms from `nextWake(userId)`.
 - `nextWake`: earliest of scheduled `fire_at`, re-send/expire moments from
@@ -59,11 +63,19 @@ tweet, read it, wrote it back, and started the embed Workflow.
 
 ## Phase 3 — Site on Workers static assets
 
+Done 2026-12-13: `scripts/build-site.sh` → `apps/server/.site`; Worker routes
+/api, /ingest, else assets with SPA fallback. The OG middleware was dropped,
+not ported: it called an endpoint that needs sign-in, so it never worked.
+
 - Web SPA, terms/privacy/logo, OG-meta middleware, PostHog `/ingest` proxy,
   SPA fallback. Coach web build dropped.
 - Proof: `wrangler dev` serves `/`, a deep link, `/terms`, OG tags for a share link.
 
 ## Phase 4 — Devbox proxy relay
+
+Written 2026-12-13: `services/proxy-relay` (no dependencies; Node fetch with
+`NODE_USE_ENV_PROXY`). Tested locally (auth, GET, POST). Needs a public
+address (Tailscale Funnel) and the Decodo URL to go live.
 
 - ~30-line relay beside the transcription service; shared secret; forwards
   through Decodo. `PROXY_RELAY_URL` + secret on the Worker.
@@ -79,6 +91,11 @@ tweet, read it, wrote it back, and started the embed Workflow.
   stuck tweets get read by the extract sweep.
 
 ## Phase 6 — Remove Vercel + Inngest
+
+Done in code 2026-12-13: Vercel build, entry and config, the Inngest runner,
+client, route, sync workflow and package, `@sentry/node`, `undici`. Analytics
+now keys on `NODE_ENV` and uses the Worker's `waitUntil`. Deploy:
+`.github/workflows/deploy.yml` (on push; CI is disabled).
 
 - Delete `vercel.json`, `scripts/build-vercel.sh`, `src/vercel.ts`,
   `@hono/node-server` (keep for local `pnpm dev` if useful).

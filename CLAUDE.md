@@ -9,7 +9,7 @@ Monorepo with pnpm workspaces:
 - `apps/extension/` — Chrome extension (React + WXT)
   - `entrypoints/` — background, content scripts, popup (WXT convention)
   - `lib/` — API client, auth, storage helpers
-- `apps/server/` — Backend API (Hono, deployed to Vercel)
+- `apps/server/` — Backend API, background jobs and site (Hono on a Cloudflare Worker)
 - `packages/shared/` — Shared types & constants (`@cliphy/shared`)
 
 ## Tech stack
@@ -19,7 +19,7 @@ Monorepo with pnpm workspaces:
 - **AI:** Anthropic Claude API (Sonnet for summaries)
 - **Testing:** Vitest
 - **Monorepo:** pnpm workspaces
-- **Hosting:** Vercel (serverless)
+- **Hosting:** Cloudflare Workers — API, site (static assets) and jobs (Workflows, Durable Objects). Deploy: `.github/workflows/deploy.yml` on push to main (ADR 0074)
 - **Node:** Managed by fnm, version pinned in `.nvmrc`
 
 ## Conventions

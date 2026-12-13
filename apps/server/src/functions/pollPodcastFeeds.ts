@@ -1,4 +1,4 @@
-import type { EventPayload } from "../lib/jobs.js";
+import type { JobEvent } from "../lib/jobs.js";
 import { jobs } from "../lib/jobs.js";
 import { logger } from "../lib/logger.js";
 import { supabase } from "../lib/supabase.js";
@@ -48,7 +48,7 @@ export const processPodcastFeedPoll = jobs.define(
     event,
     step,
   }: {
-    event: EventPayload & { data: { feedId: string; userId?: string } };
+    event: JobEvent & { data: { feedId: string; userId?: string } };
     step: {
       run: <T>(name: string, fn: () => Promise<T>) => Promise<T>;
     };

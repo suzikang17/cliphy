@@ -82,10 +82,10 @@ vi.mock("../../services/subscriptions.js", () => ({
   discoverCliphyPlaylists: vi.fn().mockResolvedValue(0),
 }));
 
-const mockInngestSend = vi.fn().mockResolvedValue(undefined);
+const mockJobsSend = vi.fn().mockResolvedValue(undefined);
 
 vi.mock("../../lib/jobs.js", () => ({
-  jobs: { send: (...args: unknown[]) => mockInngestSend(...args) },
+  jobs: { send: (...args: unknown[]) => mockJobsSend(...args) },
 }));
 
 const { subscriptionRoutes } = await import("../subscriptions.js");
@@ -296,7 +296,7 @@ describe("POST /subscriptions", () => {
 
     expect(res.status).toBe(201);
     // Immediate poll dispatched so the import happens right away
-    expect(mockInngestSend).toHaveBeenCalledWith({
+    expect(mockJobsSend).toHaveBeenCalledWith({
       name: "subscription/poll.requested",
       data: { subscriptionId: "sub-liked" },
     });
@@ -361,8 +361,8 @@ describe("POST /subscriptions/refresh", () => {
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ refreshed: 2 });
-    expect(mockInngestSend).toHaveBeenCalledOnce();
-    const events = mockInngestSend.mock.calls[0][0] as Array<{ data: { subscriptionId: string } }>;
+    expect(mockJobsSend).toHaveBeenCalledOnce();
+    const events = mockJobsSend.mock.calls[0][0] as Array<{ data: { subscriptionId: string } }>;
     expect(events.map((e) => e.data.subscriptionId)).toEqual(["sub-stale", "sub-never"]);
   });
 
@@ -376,7 +376,7 @@ describe("POST /subscriptions/refresh", () => {
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ refreshed: 0 });
-    expect(mockInngestSend).not.toHaveBeenCalled();
+    expect(mockJobsSend).not.toHaveBeenCalled();
   });
 });
 

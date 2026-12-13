@@ -1,9 +1,8 @@
-// `sharp` is a native module. The Vercel API bundle is a single esbuild file with
-// no node_modules at runtime, so sharp cannot be bundled there — it is marked
-// external in scripts/build-vercel.sh and loaded lazily here. When it is absent
-// (serverless) we degrade gracefully: no tiling, unknown size. Claude vision then
-// processes the whole image (only very-tall-screenshot legibility is reduced).
-// sharp runs where it is installed (local dev, tests, or a future VPS worker).
+// `sharp` is a native module and cannot run on Cloudflare Workers: the Worker
+// bundle aliases it to a stub that throws (wrangler.jsonc), so it is loaded
+// lazily here and, when absent, we degrade gracefully: no tiling, unknown size.
+// Claude vision then reads the whole image (only very-tall-screenshot legibility
+// is reduced). sharp runs where it is installed (local dev, tests).
 type SharpFactory = typeof import("sharp").default;
 
 let sharpMod: SharpFactory | null | undefined;

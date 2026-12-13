@@ -1,5 +1,5 @@
 /**
- * undici throws `TypeError: fetch failed` for any network-level failure and hides
+ * fetch throws `TypeError: fetch failed` for any network-level failure and hides
  * the real reason on `.cause` (e.g. ECONNREFUSED, ENOTFOUND, ConnectTimeoutError).
  * Pull that out into a readable string so it survives error propagation and shows
  * up in logs / Sentry / the admin error panel instead of a bare "fetch failed".
@@ -28,25 +28,10 @@ async function fetchViaRelay(relayUrl: string, url: string, init?: RequestInit) 
 
 export async function fetchViaProxy(url: string, init?: RequestInit): Promise<Response> {
   const relayUrl = process.env.PROXY_RELAY_URL;
-  const proxyUrl = process.env.PROXY_URL;
 
   try {
-    if (relayUrl) return await fetchViaRelay(relayUrl, url, init);
-
-    if (!proxyUrl) {
-      // Fall back to direct fetch if proxy not configured (local dev)
-      return await fetch(url, init);
-    }
-
-    // Node only (Vercel, local dev): loaded lazily so the Worker bundle never runs it.
-    const { ProxyAgent } = await import("undici");
-    const agent = new ProxyAgent(proxyUrl);
-
-    return await fetch(url, {
-      ...init,
-      // @ts-expect-error -- dispatcher is a Node.js/undici extension to Fetch API
-      dispatcher: agent,
-    });
+    // No relay configured (local dev): fetch directly.
+    return relayUrl ? await fetchViaRelay(relayUrl, url, init) : await fetch(url, init);
   } catch (err) {
     const hostname = (() => {
       try {
@@ -55,7 +40,7 @@ export async function fetchViaProxy(url: string, init?: RequestInit): Promise<Re
         return url;
       }
     })();
-    const via = relayUrl ? " via relay" : proxyUrl ? " via proxy" : "";
+    const via = relayUrl ? " via relay" : "";
     throw new Error(`Network request to ${hostname} failed${via}: ${describeFetchError(err)}`, {
       cause: err,
     });

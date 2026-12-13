@@ -42,7 +42,7 @@ describe("PATCH /settings weeklyDigest", () => {
   });
 
   it("still saves the switch when the build cannot be requested", async () => {
-    send.mockRejectedValue(new Error("inngest down"));
+    send.mockRejectedValue(new Error("jobs down"));
     expect((await patch({ weeklyDigest: true })).status).toBe(200);
   });
 

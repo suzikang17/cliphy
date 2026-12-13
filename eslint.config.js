@@ -15,6 +15,10 @@ const nodeGlobals = {
   module: "readonly",
   require: "readonly",
   exports: "writable",
+  AbortSignal: "readonly",
+  Headers: "readonly",
+  URL: "readonly",
+  fetch: "readonly",
 };
 
 export default tseslint.config(
@@ -27,15 +31,22 @@ export default tseslint.config(
       "**/node_modules/",
       "**/.output/",
       "**/.wxt/",
-      ".vercel/",
       "docs/devdash/",
       "apps/mobile/ios/",
       "apps/mac-app/web/",
+      "apps/server/.site/",
+      "apps/server/.wrangler/",
     ],
   },
   {
     // Node scripts & config files (not browser-bundled).
-    files: ["**/*.mjs", "**/*.cjs", "**/*.config.js", "apps/web/promo/**", "apps/mobile/polyfills.js"],
+    files: [
+      "**/*.mjs",
+      "**/*.cjs",
+      "**/*.config.js",
+      "apps/web/promo/**",
+      "apps/mobile/polyfills.js",
+    ],
     languageOptions: { globals: nodeGlobals },
   },
   {

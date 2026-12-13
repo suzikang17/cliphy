@@ -1,4 +1,4 @@
-import type { EventPayload } from "../lib/jobs.js";
+import type { JobEvent } from "../lib/jobs.js";
 import { jobs } from "../lib/jobs.js";
 import { logger } from "../lib/logger.js";
 import { supabase } from "../lib/supabase.js";
@@ -11,8 +11,8 @@ const ACTIVE_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
 
 // Cron: fires hourly, fans out one event per active subscription plus one
 // playlist-discovery event per Google-connected user. Hourly (not 15 min)
-// keeps idle cost inside the Inngest free tier — each cron fire is a billed
-// run even when there's nothing to poll.
+// keeps YouTube API quota low; each fire starts runs even when there's
+// nothing to poll.
 // YouTube-quota backoff: subscriptions of users dormant >14 days poll only on
 // the daily (00:00 UTC) cycle. The app-open refresh endpoint covers returning
 // users instantly either way.
@@ -83,7 +83,7 @@ export const processPlaylistDiscovery = jobs.define(
     retries: 1,
     triggers: [{ event: "subscription/discover.requested" }],
   },
-  async ({ event }: { event: EventPayload & { data: { userId: string } } }) => {
+  async ({ event }: { event: JobEvent & { data: { userId: string } } }) => {
     const { userId } = event.data;
     const created = await discoverCliphyPlaylists(userId);
     return { userId, created };
@@ -97,7 +97,7 @@ export const processSubscriptionPoll = jobs.define(
     retries: 2,
     triggers: [{ event: "subscription/poll.requested" }],
   },
-  async ({ event }: { event: EventPayload & { data: { subscriptionId: string } } }) => {
+  async ({ event }: { event: JobEvent & { data: { subscriptionId: string } } }) => {
     const { subscriptionId } = event.data;
     await pollAndQueueSubscription(subscriptionId);
     return { subscriptionId };

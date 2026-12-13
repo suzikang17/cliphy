@@ -1,6 +1,5 @@
 import { Hono } from "hono";
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { adminAuthMiddleware } from "./middleware.js";
 import { loginRoutes } from "./login.js";
 import { adminUserRoutes } from "./users.js";
@@ -10,26 +9,15 @@ import { adminProxyTestRoutes } from "./proxy-test.js";
 
 export const adminRoutes = new Hono();
 
-// Serve HTMX from node_modules (self-hosted to avoid CSP issues).
-// In production (Vercel serverless), node_modules is unavailable at runtime —
-// the build script copies htmx.min.js next to the bundle (__dirname).
-// In dev, fall back to reading from node_modules directly.
-// On Cloudflare there is no file to read: the Worker entry imports htmx as
-// text and hands it over with setHtmxSource().
+// HTMX is served from here (self-hosted to avoid CSP issues). The Worker entry
+// imports it as text and hands it over with setHtmxSource(); local Node dev
+// reads it from node_modules.
 let htmxJs: string | null = null;
 export function setHtmxSource(text: string): void {
   htmxJs = text;
 }
 function getHtmxJs(): string {
-  if (!htmxJs) {
-    try {
-      // Production: file copied next to bundle by build-vercel.sh
-      htmxJs = readFileSync(resolve(__dirname, "htmx.min.js"), "utf-8");
-    } catch {
-      // Dev: read from node_modules
-      htmxJs = readFileSync("node_modules/htmx.org/dist/htmx.min.js", "utf-8");
-    }
-  }
+  htmxJs ??= readFileSync("node_modules/htmx.org/dist/htmx.min.js", "utf-8");
   return htmxJs;
 }
 

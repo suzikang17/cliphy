@@ -1,0 +1,16 @@
+# systemd user unit: cp to ~/.config/systemd/user/, then
+#   systemctl --user daemon-reload && systemctl --user enable --now cliphy-proxy-relay
+[Unit]
+Description=Cliphy proxy relay (Worker -> residential proxy)
+After=network-online.target
+
+[Service]
+EnvironmentFile=%h/.config/cliphy-proxy-relay/env
+Environment=NODE_USE_ENV_PROXY=1
+Environment=NODE_NO_WARNINGS=1
+ExecStart=%h/.local/share/fnm/aliases/default/bin/node %h/cliphy/services/proxy-relay/relay.mjs
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

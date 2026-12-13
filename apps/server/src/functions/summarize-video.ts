@@ -67,7 +67,7 @@ export const summarizeVideo = jobs.define(
           level: "fatal",
           extra: { summaryId },
           tags: {
-            component: "inngest",
+            component: "jobs",
             error_category: "billing",
             severity: "p0",
             video_id: videoId,
@@ -79,14 +79,14 @@ export const summarizeVideo = jobs.define(
         Sentry.captureException(new Error(`No captions: ${videoId}`), {
           level: "warning",
           extra: { summaryId, errorMessage },
-          tags: { component: "inngest", error_category: "no_captions", video_id: videoId },
+          tags: { component: "jobs", error_category: "no_captions", video_id: videoId },
           fingerprint: ["summarize-video", "no_captions"],
         });
       } else {
         Sentry.captureException(new Error(errorMessage), {
           extra: { summaryId },
           tags: {
-            component: "inngest",
+            component: "jobs",
             error_category: errorCategory,
             video_id: videoId,
           },
@@ -232,7 +232,7 @@ export const summarizeVideo = jobs.define(
         }
         return result;
       } catch (err) {
-        // Transient Anthropic errors — let Inngest retry with backoff
+        // Transient Anthropic errors — let the job retry with backoff
         if (err instanceof APIConnectionError) {
           throw err;
         }
@@ -252,7 +252,7 @@ export const summarizeVideo = jobs.define(
         if (err instanceof Error && err.message.startsWith("Failed to parse summary")) {
           throw new NonRetriableError("Failed to generate summary. Please try again.");
         }
-        // Unknown errors — let Inngest retry
+        // Unknown errors — let the job retry
         throw err;
       }
     });
@@ -274,7 +274,7 @@ export const summarizeVideo = jobs.define(
       } catch (err) {
         log.warn("Auto-tag failed", { summaryId, error: (err as Error).message });
         Sentry.captureException(err, {
-          tags: { component: "inngest", step: "auto-tag", video_id: videoId },
+          tags: { component: "jobs", step: "auto-tag", video_id: videoId },
         });
         await Sentry.flush(2000);
         return { applied: [], suggested: [], skipped: "error" };

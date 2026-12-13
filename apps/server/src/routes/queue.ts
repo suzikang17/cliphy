@@ -260,7 +260,7 @@ queueRoutes.post("/batch", requirePro(PRO_FEATURES.BATCH_QUEUE), async (c) => {
     return c.json({ error: "Failed to add videos to queue" }, 500);
   }
 
-  // Fire Inngest events for each inserted row
+  // Start a summarize job for each inserted row
   await jobs.send(
     rows.map((row) => ({
       name: "video/summarize.requested" as const,
@@ -284,7 +284,7 @@ queueRoutes.post("/batch", requirePro(PRO_FEATURES.BATCH_QUEUE), async (c) => {
   );
 });
 
-// POST /:id/retry — Retry a queued item (fires Inngest event)
+// POST /:id/retry — Retry a queued item (starts the summarize job again)
 queueRoutes.post("/:id/retry", async (c) => {
   const userId = c.get("userId");
   const id = c.req.param("id");

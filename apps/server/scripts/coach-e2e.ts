@@ -1,6 +1,6 @@
 // End-to-end proof for the coach server core, against a running API.
 //
-// Needs: the server and Inngest dev running, migration 038 applied, an account
+// Needs: the server running (`pnpm dev:server`, jobs run in process), migration 038 applied, an account
 // with coach_enabled = true, and an API key for it. Costs two model calls and
 // takes several minutes (bundles wait 3 minutes of quiet before being read).
 //

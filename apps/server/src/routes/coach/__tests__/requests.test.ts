@@ -9,9 +9,9 @@ vi.mock("../../../lib/supabase.js", () => ({ supabase: { from: (t: string) => db
 vi.mock("../../../lib/storage.js", () => ({
   signImageUrl: vi.fn(async (p: string) => `https://signed/${p}`),
 }));
-const inngestSend = vi.fn();
+const jobsSend = vi.fn();
 vi.mock("../../../lib/jobs.js", () => ({
-  jobs: { send: (...a: unknown[]) => inngestSend(...a) },
+  jobs: { send: (...a: unknown[]) => jobsSend(...a) },
 }));
 const syncMock = vi.fn();
 vi.mock("../../../services/coach/reminders.js", () => ({
@@ -124,7 +124,7 @@ describe("coach requests", () => {
     layer("unit");
     epic("Coach");
     feature("Requests");
-    inngestSend.mockReset();
+    jobsSend.mockReset();
     syncMock.mockReset();
     db = requestDb();
   });
@@ -298,7 +298,7 @@ describe("coach requests", () => {
   });
 
   it("keeps the request when the re-read cannot be started", async () => {
-    inngestSend.mockRejectedValue(new Error("inngest down"));
+    jobsSend.mockRejectedValue(new Error("jobs down"));
     const res = await post("/api/coach/requests/r1/fix", { note: "It's the homepage" });
     expect(res.status).toBe(500);
     expect(db.ops.some((o) => o.table === "coach_requests" && o.action === "delete")).toBe(false);
@@ -313,7 +313,7 @@ describe("coach requests", () => {
       status: "collecting",
       kind: null,
     });
-    expect(inngestSend).toHaveBeenCalledWith({
+    expect(jobsSend).toHaveBeenCalledWith({
       name: "coach/bundle.fix",
       data: { bundleId: "b1", userId: "test-user-id" },
     });
@@ -350,7 +350,7 @@ describe("coach requests", () => {
           fix_note: expect.stringContaining("still needs doing"),
         },
       ]);
-      expect(inngestSend).toHaveBeenCalledWith({
+      expect(jobsSend).toHaveBeenCalledWith({
         name: "coach/bundle.retry",
         data: { bundleId: "b1", userId: "test-user-id" },
       });
@@ -366,14 +366,14 @@ describe("coach requests", () => {
       db = historyDb(request);
       expect((await reopen()).status).toBe(409);
       expect(db.writtenTables()).toEqual([]);
-      expect(inngestSend).not.toHaveBeenCalled();
+      expect(jobsSend).not.toHaveBeenCalled();
     });
 
     it("is answered once: a second call while the re-read is under way sends nothing", async () => {
       db = historyDb({}, { historical: false, status: "collecting" });
       expect((await reopen()).status).toBe(202);
       expect(db.writtenTables()).toEqual([]);
-      expect(inngestSend).not.toHaveBeenCalled();
+      expect(jobsSend).not.toHaveBeenCalled();
     });
 
     it.each(["collecting", "processing"])(
@@ -381,7 +381,7 @@ describe("coach requests", () => {
       async (status) => {
         db = historyDb({}, { historical: false, status });
         expect((await reopen()).status).toBe(202);
-        expect(inngestSend).not.toHaveBeenCalled();
+        expect(jobsSend).not.toHaveBeenCalled();
       },
     );
 
@@ -390,13 +390,13 @@ describe("coach requests", () => {
       async (status) => {
         db = historyDb({}, { historical: false, status });
         expect((await reopen()).status).toBe(202);
-        expect(inngestSend).toHaveBeenCalledTimes(1);
+        expect(jobsSend).toHaveBeenCalledTimes(1);
       },
     );
 
     it("puts the bundle back when the re-read cannot be started", async () => {
       db = historyDb();
-      inngestSend.mockRejectedValue(new Error("inngest down"));
+      jobsSend.mockRejectedValue(new Error("jobs down"));
       expect((await reopen()).status).toBe(500);
       expect(db.written("coach_bundles", "update").at(-1)).toEqual({
         historical: true,

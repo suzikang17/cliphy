@@ -11,9 +11,9 @@ vi.mock("../../../lib/supabase.js", () => ({
     storage: { from: () => ({ createSignedUploadUrl: (p: string) => createSignedUploadUrl(p) }) },
   },
 }));
-const inngestSend = vi.fn();
+const jobsSend = vi.fn();
 vi.mock("../../../lib/jobs.js", () => ({
-  jobs: { send: (...a: unknown[]) => inngestSend(...a) },
+  jobs: { send: (...a: unknown[]) => jobsSend(...a) },
 }));
 vi.mock("../../../middleware/auth.js", () => passAuth);
 vi.mock("../../../middleware/require-coach.js", () => passCoach);
@@ -76,7 +76,7 @@ describe("coach intake", () => {
     layer("unit");
     epic("Coach");
     feature("Intake");
-    inngestSend.mockReset();
+    jobsSend.mockReset();
     createSignedUploadUrl.mockReset();
     db = intakeDb();
   });
@@ -89,8 +89,8 @@ describe("coach intake", () => {
     expect(db.written("coach_bundles", "insert")).toHaveLength(1);
     const stored = db.written("coach_messages", "upsert") as { bundle_id: string }[];
     expect(stored.map((m) => m.bundle_id)).toEqual(["b1", "b1"]);
-    expect(inngestSend).toHaveBeenCalledTimes(1);
-    expect(inngestSend).toHaveBeenCalledWith({
+    expect(jobsSend).toHaveBeenCalledTimes(1);
+    expect(jobsSend).toHaveBeenCalledWith({
       name: "coach/bundle.touched",
       data: { bundleId: "b1", userId: "test-user-id", historical: false },
     });
@@ -109,7 +109,7 @@ describe("coach intake", () => {
       messages: [batch.messages[0], { ...batch.messages[1], sentAt: "2026-11-14T11:00:00Z" }],
     });
     expect((await res.json()).bundleIds).toEqual(["b1", "b2"]);
-    expect(inngestSend).toHaveBeenCalledTimes(2);
+    expect(jobsSend).toHaveBeenCalledTimes(2);
   });
 
   // Review Focus 1: the helper retries an upload after a timeout.
@@ -119,8 +119,8 @@ describe("coach intake", () => {
     const res = await post("/api/coach/intake/messages", batch);
     expect(await res.json()).toEqual({ stored: 0, duplicates: 2, bundleIds: [] });
     expect(db.writtenTables()).toEqual([]);
-    expect(inngestSend).toHaveBeenCalledTimes(1);
-    expect(inngestSend).toHaveBeenCalledWith({
+    expect(jobsSend).toHaveBeenCalledTimes(1);
+    expect(jobsSend).toHaveBeenCalledWith({
       name: "coach/bundle.touched",
       data: { bundleId: "b9", userId: "test-user-id" },
     });
@@ -183,7 +183,7 @@ describe("coach intake", () => {
     const res = await post("/api/coach/intake/messages", batch);
     expect(await res.json()).toEqual({ stored: 0, duplicates: 2, bundleIds: [] });
     expect(db.writtenTables()).toEqual([]);
-    expect(inngestSend).not.toHaveBeenCalled();
+    expect(jobsSend).not.toHaveBeenCalled();
   });
 
   it("counts a message lost to a concurrent upload as a duplicate", async () => {
@@ -214,7 +214,7 @@ describe("coach intake", () => {
     expect(
       (db.written("coach_messages", "upsert")[0] as { bundle_id: unknown }).bundle_id,
     ).toBeNull();
-    expect(inngestSend).not.toHaveBeenCalled();
+    expect(jobsSend).not.toHaveBeenCalled();
   });
 
   it("marks a waiting batch sent when its summary goes out to the client", async () => {
@@ -248,7 +248,7 @@ describe("coach intake", () => {
 
   it("tells the job when a bundle is history, so it can be read cheaply and after live ones", async () => {
     await post("/api/coach/intake/messages", { ...batch, historical: true });
-    expect(inngestSend).toHaveBeenCalledWith({
+    expect(jobsSend).toHaveBeenCalledWith({
       name: "coach/bundle.touched",
       data: { bundleId: "b1", userId: "test-user-id", historical: true },
     });
@@ -327,7 +327,7 @@ describe("where pictures sit in a message", () => {
     layer("unit");
     epic("Coach");
     feature("Intake");
-    inngestSend.mockReset();
+    jobsSend.mockReset();
   });
 
   it("keeps a picture's place in the text when a message is stored", async () => {

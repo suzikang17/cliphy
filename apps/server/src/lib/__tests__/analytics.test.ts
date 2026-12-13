@@ -28,7 +28,7 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 beforeEach(() => {
   fetchMock = vi.fn(async () => new Response("{}"));
   vi.stubGlobal("fetch", fetchMock);
-  vi.stubEnv("VERCEL_ENV", "production");
+  vi.stubEnv("NODE_ENV", "production");
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -53,9 +53,9 @@ describe("track", () => {
   });
 
   it("sends nothing outside production", async () => {
-    vi.stubEnv("VERCEL_ENV", "preview");
+    vi.stubEnv("NODE_ENV", "development");
     await track("u1", "clip_saved");
-    vi.stubEnv("VERCEL_ENV", "");
+    vi.stubEnv("NODE_ENV", "test");
     await track("u1", "clip_saved");
     expect(fetchMock).not.toHaveBeenCalled();
   });

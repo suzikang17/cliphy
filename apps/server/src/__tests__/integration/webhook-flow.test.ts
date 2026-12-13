@@ -8,7 +8,7 @@ import type { AppEnv } from "../../env.js";
 /**
  * Integration test for the webhook flow.
  *
- * Instead of importing the full app (which pulls in Inngest serve() and other
+ * Instead of importing the full app (which pulls in every job module and other
  * complex side effects), we build a minimal Hono app that mounts billingRoutes
  * with the same middleware chain as the real app. This tests:
  *   - Webhook signature verification → handler → error → 500 flow

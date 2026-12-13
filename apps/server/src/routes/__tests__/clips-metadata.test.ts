@@ -38,9 +38,9 @@ vi.mock("../../lib/supabase.js", () => ({
     },
   ),
 }));
-const inngestSend = vi.fn();
+const jobsSend = vi.fn();
 vi.mock("../../lib/jobs.js", () => ({
-  jobs: { send: (...a: unknown[]) => inngestSend(...a) },
+  jobs: { send: (...a: unknown[]) => jobsSend(...a) },
 }));
 vi.mock("../../middleware/auth.js", () => ({
   authMiddleware: vi.fn(
@@ -137,7 +137,7 @@ describe("metadata-tier capture", () => {
     await addBookmark("https://linear.app");
 
     // Without this, bookmarks are invisible to semantic search.
-    expect(inngestSend).toHaveBeenCalledWith(
+    expect(jobsSend).toHaveBeenCalledWith(
       expect.objectContaining({ name: "clip/embed.requested" }),
     );
   });

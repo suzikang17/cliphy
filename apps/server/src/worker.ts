@@ -4,9 +4,10 @@
  * background job runs as a Workflow. Local Node dev entry: src/index.ts.
  */
 import * as SentryCF from "@sentry/cloudflare";
-import { env } from "cloudflare:workers";
+import { env, waitUntil } from "cloudflare:workers";
 import htmx from "htmx.org/dist/htmx.min.js";
 import app from "./app.js";
+import { setWaitUntil } from "./lib/analytics.js";
 import { jobs, setJobRunner } from "./lib/jobs.js";
 import { cloudflareRunner } from "./lib/job-runners/cloudflare.js";
 import { setHtmxSource } from "./routes/admin/index.js";
@@ -28,6 +29,7 @@ interface Env extends JobsEnv {
 const workerEnv = env as unknown as Env;
 
 setHtmxSource(htmx);
+setWaitUntil(waitUntil);
 
 const runner = cloudflareRunner(
   { workflow: workerEnv.JOBS, gates: workerEnv.JOB_GATE as never },

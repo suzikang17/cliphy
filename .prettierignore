@@ -3,3 +3,6 @@ pnpm-lock.yaml
 # lore-generated index files — managed by `lore reindex`, not hand-authored
 docs/**/index.md
 apps/mac-app/web/
+apps/server/.site/
+apps/server/.wrangler/
+supabase/

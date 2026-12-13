@@ -109,8 +109,8 @@ export async function enqueueVideo(input: EnqueueVideoInput): Promise<EnqueueVid
   }
   const { row } = saved;
 
-  // Fire Inngest event for async processing. The event `id` makes ingestion
-  // idempotent: under Inngest's at-least-once delivery, a redelivered enqueue
+  // Start the summarize job. The event `id` makes ingestion idempotent (it
+  // names the job run, so a second send starts nothing): a redelivered enqueue
   // event won't trigger a second summarization. Keyed on the row id (unique per
   // enqueue), so it never collides with a retry of the same summary (the retry
   // path sends its own event) — re-summarizing still runs.

@@ -614,7 +614,7 @@ describe("Queue", () => {
       feature("Process Video");
     });
 
-    it("fires Inngest event for a pending queue item", async () => {
+    it("starts the summarize job for a pending queue item", async () => {
       severity("critical");
       const fetchChain = mockChain({
         data: {

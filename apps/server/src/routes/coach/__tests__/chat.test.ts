@@ -8,9 +8,9 @@ vi.mock("../../../lib/supabase.js", () => ({ supabase: { from: (t: string) => db
 vi.mock("../../../lib/storage.js", () => ({
   signImageUrl: vi.fn(async (p: string) => `https://signed/${p}`),
 }));
-const inngestSend = vi.fn();
+const jobsSend = vi.fn();
 vi.mock("../../../lib/jobs.js", () => ({
-  jobs: { send: (...a: unknown[]) => inngestSend(...a) },
+  jobs: { send: (...a: unknown[]) => jobsSend(...a) },
 }));
 const syncMock = vi.fn();
 vi.mock("../../../services/coach/reminders.js", async (orig) => ({
@@ -102,7 +102,7 @@ describe("coach chat", () => {
     layer("unit");
     epic("Coach");
     feature("Chat");
-    inngestSend.mockReset();
+    jobsSend.mockReset();
     syncMock.mockReset();
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-11-14T18:00:00Z")); // Saturday 10:00 in LA
@@ -201,7 +201,7 @@ describe("coach chat", () => {
       kind: "user",
       text: "Only the words. Remind me tomorrow morning.",
     });
-    expect(inngestSend).toHaveBeenCalledWith({
+    expect(jobsSend).toHaveBeenCalledWith({
       name: "coach/chat.message",
       data: { userId: "test-user-id", messageId: "new-msg" },
     });

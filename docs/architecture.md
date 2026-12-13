@@ -11,11 +11,11 @@ Migrated verbatim from Notion 2026-06-07.
 ## Tech Stack
 
 - Extension: Chrome Manifest V3, React
-- Backend: Node.js + Express (or Hono)
+- Backend: Hono on a Cloudflare Worker
 - Database: Supabase (PostgreSQL)
 - AI: Anthropic Claude API (Sonnet)
 - Payments: Stripe
-- Hosting: Vercel or Railway
+- Hosting: Cloudflare Workers (API, site, background jobs)
 - Auth: Supabase Auth (Google OAuth)
 
 ---
@@ -25,11 +25,11 @@ Migrated verbatim from Notion 2026-06-07.
 | Layer       | Technology                    | Rationale                                                     |
 | ----------- | ----------------------------- | ------------------------------------------------------------- |
 | Extension   | Chrome Manifest V3, React     | MV3 is required for new extensions, React for dashboard UI    |
-| Backend API | Node.js + Express (or Hono)   | Fast, familiar, easy to deploy                                |
+| Backend API | Hono on Cloudflare Workers    | One Worker serves the API, the site and the jobs (ADR 0074)   |
 | Database    | Supabase (PostgreSQL)         | Free tier is generous, built-in auth, real-time subscriptions |
 | AI          | Anthropic Claude API (Sonnet) | Best summary quality per dollar                               |
 | Payments    | Stripe                        | Industry standard, 2.9% + $0.30, no monthly fees              |
-| Hosting     | Vercel or Railway             | Simple deployment, reasonable free/cheap tiers                |
+| Hosting     | Cloudflare Workers (Paid, $5) | Long jobs as Workflows, timers as Durable Objects (ADR 0074)  |
 | Auth        | Supabase Auth (Google OAuth)  | Users already have Google accounts for YouTube                |
 
 ---
@@ -384,16 +384,16 @@ The dashboard follows your project lifecycle:
 
 Estimated/actual costs, migrated verbatim. Negative amounts are expenses.
 
-| Item                                | Type    | Category    | Amount | Recurring? | Date       | Notes                                                                          |
-| ----------------------------------- | ------- | ----------- | ------ | ---------- | ---------- | ------------------------------------------------------------------------------ |
-| Claude API (dev/testing budget)     | Expense | API Costs   | -$10   | no         | 2026-02-14 | Estimated spend during development and prompt tuning. ~$0.01-0.03 per summary. |
-| Chrome Web Store developer fee      | Expense | Infra       | -$5    | no         | 2026-02-14 | One-time fee to publish extensions on Chrome Web Store                         |
-| Domain name (cliphy.com)            | Expense | Domain      | -$12   | yes        | 2026-02-14 | Annual renewal. Namecheap or Cloudflare Registrar.                             |
-| Supabase (DB + Auth)                | Expense | Infra       | $0     | yes        | 2026-02-14 | Free tier: 500MB DB, 50k monthly active users. $0 until we outgrow it.         |
-| Vercel hosting (API + landing page) | Expense | Infra       | $0     | yes        | 2026-02-14 | Free tier: generous for hobby projects. $0 until traffic requires Pro plan.    |
-| Stripe payment processing           | Expense | Stripe Fees | $0     | yes        | 2026-02-14 | 2.9% + $0.30 per transaction. $0 until first paying customer.                  |
-| Domain (cliphy.com or similar)      | Expense | Domain      | -$12   | no         | 2026-02-14 | _(earlier duplicate entry)_                                                    |
-| Chrome Web Store developer fee      | Expense | Infra       | -$5    | no         | 2026-02-14 | _(earlier duplicate entry)_                                                    |
+| Item                            | Type    | Category    | Amount | Recurring? | Date       | Notes                                                                           |
+| ------------------------------- | ------- | ----------- | ------ | ---------- | ---------- | ------------------------------------------------------------------------------- |
+| Claude API (dev/testing budget) | Expense | API Costs   | -$10   | no         | 2026-02-14 | Estimated spend during development and prompt tuning. ~$0.01-0.03 per summary.  |
+| Chrome Web Store developer fee  | Expense | Infra       | -$5    | no         | 2026-02-14 | One-time fee to publish extensions on Chrome Web Store                          |
+| Domain name (cliphy.com)        | Expense | Domain      | -$12   | yes        | 2026-02-14 | Annual renewal. Namecheap or Cloudflare Registrar.                              |
+| Supabase (DB + Auth)            | Expense | Infra       | $0     | yes        | 2026-02-14 | Free tier: 500MB DB, 50k monthly active users. $0 until we outgrow it.          |
+| Cloudflare Workers Paid         | Expense | Infra       | -$5    | yes        | 2026-12-13 | API, site and background jobs (ADR 0074). Replaced Vercel + Inngest free tiers. |
+| Stripe payment processing       | Expense | Stripe Fees | $0     | yes        | 2026-02-14 | 2.9% + $0.30 per transaction. $0 until first paying customer.                   |
+| Domain (cliphy.com or similar)  | Expense | Domain      | -$12   | no         | 2026-02-14 | _(earlier duplicate entry)_                                                     |
+| Chrome Web Store developer fee  | Expense | Infra       | -$5    | no         | 2026-02-14 | _(earlier duplicate entry)_                                                     |
 
 ---
 
@@ -403,20 +403,20 @@ A reference of all external services, APIs, and third-party integrations used ac
 
 #### Core Services
 
-| Service           | Purpose                                                         | Package / Integration   | Status  |
-| ----------------- | --------------------------------------------------------------- | ----------------------- | ------- |
-| Supabase          | Postgres database, auth (Google OAuth), real-time subscriptions | `@supabase/supabase-js` | Active  |
-| Anthropic Claude  | AI summarization (`claude-sonnet-4-6`)                          | `@anthropic-ai/sdk`     | Active  |
-| Inngest           | Background job queue for async summarization workflow           | `inngest`               | Active  |
-| YouTube InnerTube | Fetch video captions/transcripts (direct HTTP, no SDK)          | Native `fetch`          | Active  |
-| Stripe            | Subscription payments, checkout, billing portal                 | `stripe`                | Stubbed |
+| Service              | Purpose                                                         | Package / Integration   | Status  |
+| -------------------- | --------------------------------------------------------------- | ----------------------- | ------- |
+| Supabase             | Postgres database, auth (Google OAuth), real-time subscriptions | `@supabase/supabase-js` | Active  |
+| Anthropic Claude     | AI summarization (`claude-sonnet-4-6`)                          | `@anthropic-ai/sdk`     | Active  |
+| Cloudflare Workflows | Background jobs: one Workflow run per job (`lib/jobs.ts`)       | `src/worker/jobs.ts`    | Active  |
+| YouTube InnerTube    | Fetch video captions/transcripts (direct HTTP, no SDK)          | Native `fetch`          | Active  |
+| Stripe               | Subscription payments, checkout, billing portal                 | `stripe`                | Stubbed |
 
 #### Infrastructure
 
-| Service        | Purpose                                           | Notes                                                                   |
-| -------------- | ------------------------------------------------- | ----------------------------------------------------------------------- |
-| Vercel         | Serverless hosting for Hono API                   | Custom Build Output API via esbuild, Node.js 20.x, 60s timeout          |
-| WebShare Proxy | Optional HTTP proxy for YouTube rate-limit bypass | Falls back to direct fetch if not configured. Uses `undici` ProxyAgent. |
+| Service            | Purpose                                       | Notes                                                                                             |
+| ------------------ | --------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Cloudflare Workers | API, site (static assets), jobs, coach timers | `apps/server/wrangler.jsonc`; deploy: `.github/workflows/deploy.yml`                              |
+| Proxy relay        | Workers cannot use an HTTP proxy              | `services/proxy-relay` on devbox2 forwards through Decodo; direct fetch without `PROXY_RELAY_URL` |
 
 #### Auth
 
@@ -442,10 +442,19 @@ A reference of all external services, APIs, and third-party integrations used ac
 - `STRIPE_PRICE_ID_PRO` — Stripe monthly price ID
 - `STRIPE_PRICE_ID_PRO_YEARLY` — Stripe yearly price ID
 - `API_URL` — Self-reference for billing redirects
-- `PROXY_URL` — Optional HTTP proxy URL
-- `INNGEST_SERVE_HOST` — Inngest webhook endpoint (default: `https://cliphy.vercel.app`)
+- `PROXY_RELAY_URL`, `PROXY_RELAY_SECRET` — the devbox proxy relay (`services/proxy-relay`); unset: direct fetch
 
-Inngest only runs the jobs it was last told about. `.github/workflows/inngest-sync.yml` re-registers the job list after every production deploy; by hand it is `curl -X PUT https://api.cliphy.app/api/inngest` (`"modified": true` in the answer means the list had changed).
+Production values are Worker secrets (`cd apps/server && npx wrangler secret list`); local dev reads the repo-root `.env`.
+
+### Hosting and deploy (ADR 0074)
+
+One Cloudflare Worker (`apps/server/wrangler.jsonc`, entry `src/worker.ts`) serves `cliphy.app` and `api.cliphy.app`:
+
+- `/api/*` → the Hono app. `/ingest/*` → PostHog. Anything else → the static site (`scripts/build-site.sh`: web app, terms, privacy), with the web app's `index.html` for unknown paths.
+- **Jobs** (`lib/jobs.ts`): `jobs.send` starts one Cloudflare Workflow run per job the event triggers (`lib/job-runners/cloudflare.ts`); `step.run` is a Workflow step with the job's retries. Concurrency and debounce: the `JobGate` Durable Object. Crons: `triggers.crons` in wrangler.jsonc, matched to jobs by their `cron` text (a test keeps the two lists equal). Local `pnpm dev:server` runs jobs in process (`inline` runner).
+- **Coach timers** (ADR 0076): one `CoachTimerObject` alarm per user.
+- **Deploy:** `.github/workflows/deploy.yml` runs on push to main (server, web, shared): typecheck → migrations → `scripts/build-site.sh` → `wrangler deploy` → health check. Needs repo secrets `CLOUDFLARE_API_TOKEN`, `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`.
+- **Logs:** Cloudflare dashboard → Workers → cliphy → Logs, or `npx wrangler tail` in `apps/server`. Job runs: Workflows → cliphy-jobs.
 
 ### MCP
 
@@ -467,7 +476,7 @@ On the Mac there is nothing to paste: in the Mac window, Settings → Connected 
 - `VITE_SUPABASE_ANON_KEY` — Supabase anon key (public)
 - `VITE_API_URL` — Backend API endpoint (default: `http://localhost:3001`)
 
-> Note: the live source of truth for env vars and the Vercel deploy model is also captured in the agent memory files; this reflects the Notion snapshot as of migration.
+> Production env vars live as Worker secrets; see "Hosting and deploy" above.
 
 ## Coach (creative coach, build 1a server core — 2026-11-14)
 
@@ -477,7 +486,7 @@ Behind a per-account switch (`users.coach_enabled`); every `/coach/*` route retu
 
 1. A capturer (the Mac helper or the share sheet, both later plans) uploads attachments via `POST /coach/intake/upload-url` and posts messages to `POST /coach/intake/messages`. Re-uploads are ignored by `(user, channel, external_id)`.
 2. Incoming messages from one person within 3 minutes join one `coach_bundles` row; outgoing messages are stored as context only.
-3. Inngest `coach-process-bundle` (debounced 3 minutes per bundle) asks Claude what the bundle is: a **request**, a **reply** to a waiting ask, or **chat** (stores nothing). Bundles read from a thread's past become closed, historical requests.
+3. The `coach-process-bundle` job (debounced 3 minutes per bundle) asks Claude what the bundle is: a **request**, a **reply** to a waiting ask, or **chat** (stores nothing). Bundles read from a thread's past become closed, historical requests.
 4. A request holds what was understood, at most one open question, the request it would replace, and a proposed chain of tasks. `POST /coach/requests/:id/confirm` creates the tasks; `/fix` re-reads the bundle with a correction.
 5. Tasks have one kind (`do`, `tell`, `ask`, `get`) and may wait on another task. `blocked` is computed on read.
 6. Nothing captured may sit unread: `coach-sweep-bundles` runs every 10 minutes and re-reads bundles that were stored but never read, and failed bundles until they have failed 3 times. A re-upload of already-stored messages also re-announces their bundle.

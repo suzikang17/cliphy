@@ -12,7 +12,6 @@
   "limits": { "cpu_ms": 300000 },
   "alias": {
     "sharp": "./src/worker/no-sharp.ts",
-    "undici": "./src/worker/no-undici.ts"
   },
   // The site (scripts/build-site.sh). /api, /ingest (and /__scheduled for
   // `wrangler dev --test-scheduled`) reach the Worker
@@ -21,7 +20,7 @@
     "directory": "./.site",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/ingest/*", "/__scheduled"]
+    "run_worker_first": ["/api/*", "/ingest/*", "/__scheduled"],
   },
   "rules": [{ "type": "Text", "globs": ["**/htmx.min.js"], "fallthrough": true }],
   // Every job run is one instance of this Workflow (src/worker/jobs.ts).
@@ -31,21 +30,15 @@
   "durable_objects": {
     "bindings": [
       { "name": "JOB_GATE", "class_name": "JobGate" },
-      { "name": "COACH_TIMER", "class_name": "CoachTimerObject" }
-    ]
+      { "name": "COACH_TIMER", "class_name": "CoachTimerObject" },
+    ],
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["JobGate", "CoachTimerObject"] }],
   // Every cron schedule a job uses (checked by jobs-crons.test.ts).
   "triggers": {
-    "crons": [
-      "*/10 * * * *",
-      "0 * * * *",
-      "0 */6 * * *",
-      "30 3 * * *",
-      "0 15 * * 0"
-    ]
+    "crons": ["*/10 * * * *", "0 * * * *", "0 */6 * * *", "30 3 * * *", "0 15 * * 0"],
   },
   "vars": {
-    "NODE_ENV": "production"
-  }
+    "NODE_ENV": "production",
+  },
 }

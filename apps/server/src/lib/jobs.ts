@@ -6,12 +6,10 @@
  * the `step` it is handed (`step.run`, `step.sleep`). A runner decides where
  * that happens:
  *
- * - `inline`  — in this process: unit tests and local `pnpm dev`.
- * - `inngest` — Inngest, until the move to Cloudflare is cut over.
- * - Cloudflare Workflows — production after the move.
+ * - `inline` — in this process: unit tests and local `pnpm dev`.
+ * - `cloudflare` — production: each run is a Cloudflare Workflow.
  *
- * The config keeps the shape the jobs were written in (Inngest's), so moving
- * them meant changing an import, not their code.
+ * The config keeps the shape the jobs were first written in (Inngest's).
  */
 import { NonRetriableError } from "./job-errors.js";
 
@@ -26,9 +24,6 @@ export interface JobEvent<D extends EventData = EventData> {
   id?: string;
   ts?: number;
 }
-
-/** @deprecated name kept for the jobs written against Inngest. */
-export type EventPayload = JobEvent;
 
 export { NonRetriableError };
 

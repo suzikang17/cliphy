@@ -6,10 +6,6 @@ import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
 import { logger as honoLogger } from "hono/logger";
 import { secureHeaders } from "hono/secure-headers";
-import { serve } from "inngest/hono";
-import { setJobRunner } from "./lib/jobs.js";
-import { inlineRunner } from "./lib/job-runners/inline.js";
-import { inngestClient, inngestFunctions, inngestRunner } from "./lib/job-runners/inngest.js";
 import type { AppEnv } from "./env.js";
 import { logger } from "./lib/logger.js";
 import { Sentry } from "./lib/sentry.js";
@@ -97,8 +93,9 @@ app.use("*", async (c, next) => {
 app.use("*", trackSaves);
 
 // Every background job (ADR 0074). Listed here so each module is loaded and
-// its job declared before anything is sent.
-const ALL_JOBS = [
+// its job declared before anything is sent. The entry point sets the runner:
+// src/worker.ts (Cloudflare Workflows) or src/index.ts (in process).
+export const ALL_JOBS = [
   summarizeVideo,
   pollSubscriptionsCron,
   processSubscriptionPoll,
@@ -122,21 +119,6 @@ const ALL_JOBS = [
   chatReply,
   learnJob,
 ];
-
-// Until the cutover to Cloudflare, production runs the jobs on Inngest.
-// JOB_RUNNER=inline runs them in this process (local dev without Inngest).
-setJobRunner(process.env.JOB_RUNNER === "inline" ? inlineRunner() : inngestRunner);
-
-app.on(
-  ["GET", "PUT", "POST"],
-  "/inngest",
-  serve({
-    client: inngestClient,
-    functions: inngestFunctions(ALL_JOBS),
-    serveOrigin: process.env.INNGEST_SERVE_HOST || "https://api.cliphy.app",
-    servePath: "/api/inngest",
-  }),
-);
 
 app.route("/auth/google", authGoogleRoutes);
 app.route("/auth", authRoutes);

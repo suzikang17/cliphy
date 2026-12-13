@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { fetchTranscript, TranscriptNotAvailableError } from "../../services/transcript.js";
 
 // Debug endpoint (admin-protected): runs the real transcript fetch path through the
-// proxy *from the server*, so we can reproduce/measure the Vercel -> Decodo behavior
+// relay *from the server*, so we can reproduce/measure the Worker -> relay -> Decodo behavior
 // that local testing can't (concurrency limits, datacenter-source throttling).
 //
 //   GET /api/admin/proxy-test?videoId=dQw4w9WgXcQ&runs=8&concurrency=5
@@ -15,7 +15,7 @@ function classify(err: unknown): { outcome: Outcome; detail: string } {
     return { outcome: "no_captions", detail: err.message };
   }
   const msg = err instanceof Error ? err.message : String(err);
-  if (/via proxy|connect timeout|timeout|econn|enotfound|fetch failed|network request/i.test(msg)) {
+  if (/via relay|connect timeout|timeout|econn|enotfound|fetch failed|network request/i.test(msg)) {
     return { outcome: "proxy_error", detail: msg };
   }
   return { outcome: "other_error", detail: msg };
@@ -58,8 +58,7 @@ adminProxyTestRoutes.get("/", async (c) => {
     videoId,
     runs,
     concurrency,
-    proxy: process.env.PROXY_URL ? "on" : "off",
-    region: process.env.VERCEL_REGION ?? null,
+    proxy: process.env.PROXY_RELAY_URL ? "relay" : "off",
     summary: {
       ok: count("ok"),
       no_captions: count("no_captions"),

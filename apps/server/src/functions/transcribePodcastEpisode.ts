@@ -1,4 +1,4 @@
-import type { EventPayload } from "../lib/jobs.js";
+import type { JobEvent } from "../lib/jobs.js";
 import { NonRetriableError } from "../lib/job-errors.js";
 import { jobs } from "../lib/jobs.js";
 import { logger } from "../lib/logger.js";
@@ -20,7 +20,7 @@ export const transcribePodcastEpisode = jobs.define(
     event,
     step,
   }: {
-    event: EventPayload & { data: { episodeId: string } };
+    event: JobEvent & { data: { episodeId: string } };
     step: {
       run: <T>(name: string, fn: () => Promise<T>) => Promise<T>;
     };

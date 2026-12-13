@@ -166,8 +166,8 @@ describe("Smoke Tests", () => {
 
       const res = await api(`/api/queue/${queueItemId}`, token, { method: "DELETE" });
 
-      // 200 = deleted before Inngest picked it up
-      // 409 = Inngest already moved it to "processing" (valid race condition)
+      // 200 = deleted before the job picked it up
+      // 409 = the job already moved it to "processing" (valid race condition)
       expect([200, 409]).toContain(res.status);
     });
   });

@@ -21,12 +21,10 @@
     "@mozilla/readability": "^0.6.0",
     "@sentry/cloudflare": "^10.78.0",
     "@sentry/core": "^10.78.0",
-    "@sentry/node": "^10.78.0",
     "@supabase/supabase-js": "^2.47.0",
     "@typesafe-ai/sdk": "0.6.0",
     "hono": "^4.12.5",
     "htmx.org": "^2.0.8",
-    "inngest": "^4.4.0",
     "linkedom": "^0.18.13",
     "sharp": "^0.35.4",
     "stripe": "^20.4.0",
@@ -41,7 +39,6 @@
     "promptfoo": "^0.120.26",
     "tsx": "^4.19.0",
     "typescript": "^5.7.0",
-    "undici": "^7.22.0",
     "wrangler": "^4.173.1"
   }
 }

@@ -9,7 +9,7 @@ import { supabase } from "./supabase.js";
 // no email, no titles, no links, no text of anything they saved.
 
 /** Only the deployed production server sends; local runs and tests stay quiet. */
-const enabled = () => process.env.VERCEL_ENV === "production";
+const enabled = () => process.env.NODE_ENV === "production";
 
 export type AnalyticsProps = Record<string, string | number | boolean | null>;
 
@@ -42,19 +42,22 @@ export async function track(
   }
 }
 
+let holdOpen: ((p: Promise<unknown>) => void) | null = null;
+
+/** The Worker entry passes Cloudflare's `waitUntil` here (src/worker.ts). */
+export function setWaitUntil(fn: (p: Promise<unknown>) => void): void {
+  holdOpen = fn;
+}
+
 /**
- * Let a send finish after the response has gone out. On Vercel a function may
- * be frozen once it has answered; its request context offers `waitUntil` for
- * exactly this. Elsewhere the promise simply runs.
+ * Let a send finish after the response has gone out. A Worker may stop once it
+ * has answered unless `waitUntil` holds it open. Elsewhere the promise simply runs.
  */
 export function inBackground(work: Promise<unknown>): void {
-  const ctx = (globalThis as Record<symbol, unknown>)[Symbol.for("@vercel/request-context")] as
-    | { get?: () => { waitUntil?: (p: Promise<unknown>) => void } | undefined }
-    | undefined;
   try {
-    ctx?.get?.()?.waitUntil?.(work);
+    holdOpen?.(work);
   } catch {
-    // No request context: nothing to hold open.
+    // Outside a request: nothing to hold open.
   }
 }
 

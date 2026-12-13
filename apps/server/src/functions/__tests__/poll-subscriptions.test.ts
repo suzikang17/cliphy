@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
-// ── Capture Inngest handlers ──────────────────────────────────
+// ── Capture job handlers ──────────────────────────────────
 
 type Handler = (ctx: unknown) => Promise<unknown>;
 const capturedHandlers: Record<string, Handler> = {};
-const mockInngestSend = vi.fn().mockResolvedValue(undefined);
+const mockJobsSend = vi.fn().mockResolvedValue(undefined);
 
 vi.mock("../../lib/jobs.js", () => ({
   jobs: {
@@ -12,7 +12,7 @@ vi.mock("../../lib/jobs.js", () => ({
       capturedHandlers[config.id] = handler;
       return { id: config.id };
     }),
-    send: mockInngestSend,
+    send: mockJobsSend,
   },
 }));
 
@@ -58,7 +58,7 @@ await import("../poll-subscriptions.js");
 beforeEach(() => {
   supabaseMock = mockChain({ data: [], error: null });
   vi.clearAllMocks();
-  mockInngestSend.mockResolvedValue(undefined);
+  mockJobsSend.mockResolvedValue(undefined);
   mockPollAndQueue.mockResolvedValue(undefined);
 });
 
@@ -87,14 +87,14 @@ describe("pollSubscriptionsCron", () => {
 
     expect(result.dispatched).toBe(3);
     expect(result.discoveryDispatched).toBe(1);
-    expect(mockInngestSend).toHaveBeenCalledTimes(2);
-    const pollEvents = mockInngestSend.mock.calls[0][0] as unknown[];
+    expect(mockJobsSend).toHaveBeenCalledTimes(2);
+    const pollEvents = mockJobsSend.mock.calls[0][0] as unknown[];
     expect(pollEvents).toHaveLength(3);
     expect(pollEvents[0]).toMatchObject({
       name: "subscription/poll.requested",
       data: { subscriptionId: "sub-1" },
     });
-    const discoverEvents = mockInngestSend.mock.calls[1][0] as unknown[];
+    const discoverEvents = mockJobsSend.mock.calls[1][0] as unknown[];
     expect(discoverEvents[0]).toMatchObject({
       name: "subscription/discover.requested",
       data: { userId: "user-1" },
@@ -121,7 +121,7 @@ describe("pollSubscriptionsCron", () => {
 
     let result = (await cronHandler()({})) as { dispatched: number };
     expect(result.dispatched).toBe(2);
-    let events = mockInngestSend.mock.calls[0][0] as Array<{ data: { subscriptionId: string } }>;
+    let events = mockJobsSend.mock.calls[0][0] as Array<{ data: { subscriptionId: string } }>;
     expect(events.map((e) => e.data.subscriptionId)).toEqual(["sub-active", "sub-nosignal"]);
 
     // Daily cycle (00:00 UTC): dormant sub included
@@ -139,7 +139,7 @@ describe("pollSubscriptionsCron", () => {
 
     result = (await cronHandler()({})) as { dispatched: number };
     expect(result.dispatched).toBe(1);
-    events = mockInngestSend.mock.calls[0][0] as Array<{ data: { subscriptionId: string } }>;
+    events = mockJobsSend.mock.calls[0][0] as Array<{ data: { subscriptionId: string } }>;
     expect(events[0].data.subscriptionId).toBe("sub-dormant");
   });
 
@@ -149,7 +149,7 @@ describe("pollSubscriptionsCron", () => {
     const result = (await cronHandler()({})) as { dispatched: number };
 
     expect(result.dispatched).toBe(0);
-    expect(mockInngestSend).not.toHaveBeenCalled();
+    expect(mockJobsSend).not.toHaveBeenCalled();
   });
 
   it("throws when DB query fails", async () => {

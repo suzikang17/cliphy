@@ -1,6 +1,10 @@
 /**
- * Throw to stop retrying: the job fails at once and its `onFailure` runs.
- * Inngest's own class until the cutover (ADR 0074), so the Inngest runner
- * recognises it. Its own module so tests that stub `jobs.js` keep it.
+ * Thrown by a job to fail at once, without its remaining retries (ADR 0074).
+ * Its own module so tests that mock lib/jobs.js still get the real class.
  */
-export { NonRetriableError } from "inngest";
+export class NonRetriableError extends Error {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = "NonRetriableError";
+  }
+}

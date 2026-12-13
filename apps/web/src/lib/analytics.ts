@@ -14,7 +14,7 @@ export function initAnalytics(): void {
   // The real site only: not local runs, not preview builds.
   if (!import.meta.env.PROD || !/(^|\.)cliphy\.app$/.test(window.location.hostname)) return;
   posthog.init(POSTHOG_KEY, {
-    // Through our own address (routes in scripts/build-vercel.sh), so ad
+    // Through our own address (the Worker proxies /ingest, src/worker/site.ts), so ad
     // blockers that drop requests to posthog.com do not hide visitors.
     api_host: "/ingest",
     ui_host: "https://us.posthog.com",

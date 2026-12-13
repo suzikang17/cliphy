@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { epic, feature, layer, severity } from "allure-js-commons";
 import { APIConnectionError, APIError } from "@anthropic-ai/sdk";
-import { NonRetriableError } from "inngest";
+import { NonRetriableError } from "../../lib/job-errors.js";
 
 // ── Mock Supabase ─────────────────────────────────────────────
 
@@ -66,14 +66,14 @@ vi.mock("../../services/summarizer.js", () => ({
   summarizeTranscript: (...args: unknown[]) => mockSummarizeTranscript(...args),
 }));
 
-// ── Mock Inngest (capture config for onFailure testing) ───────
+// ── Mock jobs (capture config for onFailure testing) ──────────
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyFn = (...args: any[]) => any;
 
 let capturedConfig: { onFailure: AnyFn } | null = null;
 
-const mockInngestSend = vi.fn().mockResolvedValue(undefined);
+const mockJobsSend = vi.fn().mockResolvedValue(undefined);
 const mockAutoTagClip = vi.fn();
 
 vi.mock("../../services/auto-tag.js", () => ({
@@ -82,8 +82,7 @@ vi.mock("../../services/auto-tag.js", () => ({
 
 vi.mock("../../lib/jobs.js", () => ({
   jobs: {
-    send: (...args: unknown[]) => mockInngestSend(...args),
-    // Inngest v4: createFunction(config, handler) — triggers live inside config
+    send: (...args: unknown[]) => mockJobsSend(...args),
     define: vi.fn((config, handler) => {
       capturedConfig = config;
       return handler;
@@ -142,12 +141,12 @@ function makeAPIError(status: number, message: string): APIError {
 describe("summarize-video", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockInngestSend.mockResolvedValue(undefined);
+    mockJobsSend.mockResolvedValue(undefined);
     mockAutoTagClip.mockResolvedValue({ applied: [], suggested: [] });
     fromCallCount = 0;
     fromResults = [];
     layer("unit");
-    epic("Inngest Functions");
+    epic("Background jobs");
     feature("Summarize Video");
   });
 
@@ -187,7 +186,7 @@ describe("summarize-video", () => {
         "request-embedding",
       ]);
       expect(mockAutoTagClip).toHaveBeenCalledWith("sum-123");
-      expect(mockInngestSend).toHaveBeenCalledWith({
+      expect(mockJobsSend).toHaveBeenCalledWith({
         name: "clip/embed.requested",
         data: { clipId: "sum-123" },
       });
@@ -216,7 +215,7 @@ describe("summarize-video", () => {
       expect(result).toEqual({ summaryId: "sum-123", status: "completed" });
       expect(mockSentryCapture).toHaveBeenCalled();
       expect(mockSentryFlush).toHaveBeenCalled();
-      expect(mockInngestSend).toHaveBeenCalled();
+      expect(mockJobsSend).toHaveBeenCalled();
     });
 
     it("sets truncated flag on summaryJson when transcript was truncated", async () => {
@@ -264,7 +263,7 @@ describe("summarize-video", () => {
       ).rejects.toThrow(NonRetriableError);
     });
 
-    it("rethrows unknown transcript errors for Inngest retry", async () => {
+    it("rethrows unknown transcript errors for a job retry", async () => {
       mockFetchTranscript.mockRejectedValue(new Error("Network timeout"));
       fromResults = [
         mockChain({ data: { summary_language: "en" } }), // read summary_language
@@ -296,7 +295,7 @@ describe("summarize-video", () => {
       ];
     });
 
-    it("rethrows APIConnectionError for Inngest retry", async () => {
+    it("rethrows APIConnectionError for a job retry", async () => {
       mockSummarizeTranscript.mockRejectedValue(
         new APIConnectionError({ message: "Connection reset" }),
       );
@@ -309,7 +308,7 @@ describe("summarize-video", () => {
       ).rejects.toThrow(APIConnectionError);
     });
 
-    it("rethrows 429 rate limit error for Inngest retry", async () => {
+    it("rethrows 429 rate limit error for a job retry", async () => {
       severity("critical");
       mockSummarizeTranscript.mockRejectedValue(makeAPIError(429, "Rate limited"));
 
@@ -323,7 +322,7 @@ describe("summarize-video", () => {
       expect((err as InstanceType<typeof APIError>).status).toBe(429);
     });
 
-    it("rethrows 500 server error for Inngest retry", async () => {
+    it("rethrows 500 server error for a job retry", async () => {
       mockSummarizeTranscript.mockRejectedValue(makeAPIError(500, "Internal error"));
 
       const { summarizeVideo } = await import("../summarize-video.js");
@@ -336,7 +335,7 @@ describe("summarize-video", () => {
       expect((err as InstanceType<typeof APIError>).status).toBe(500);
     });
 
-    it("rethrows 503 overloaded error for Inngest retry", async () => {
+    it("rethrows 503 overloaded error for a job retry", async () => {
       mockSummarizeTranscript.mockRejectedValue(makeAPIError(503, "Overloaded"));
 
       const { summarizeVideo } = await import("../summarize-video.js");
@@ -411,7 +410,7 @@ describe("summarize-video", () => {
       expect(err).toBeInstanceOf(NonRetriableError);
     });
 
-    it("rethrows unknown errors for Inngest retry", async () => {
+    it("rethrows unknown errors for a job retry", async () => {
       mockSummarizeTranscript.mockRejectedValue(new TypeError("Cannot read properties"));
 
       const { summarizeVideo } = await import("../summarize-video.js");
@@ -470,13 +469,13 @@ describe("summarize-video", () => {
         expect.objectContaining({
           extra: expect.objectContaining({ summaryId: "sum-789" }),
           tags: expect.objectContaining({
-            component: "inngest",
+            component: "jobs",
             error_category: "unknown",
           }),
           fingerprint: ["summarize-video", "unknown"],
         }),
       );
-      // Critical: Sentry.flush must be called for Vercel serverless
+      // Sentry.flush must be called before the run ends
       expect(mockSentryFlush).toHaveBeenCalledWith(2000);
     });
 
@@ -502,7 +501,7 @@ describe("summarize-video", () => {
         expect.objectContaining({
           level: "fatal",
           tags: expect.objectContaining({
-            component: "inngest",
+            component: "jobs",
             error_category: "billing",
             severity: "p0",
           }),
