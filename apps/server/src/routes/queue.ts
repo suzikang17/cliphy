@@ -41,25 +41,45 @@ function lean(item: Summary): Summary {
   return out;
 }
 
-// GET / — List user's queue items. ?lean=1: the light list (the phone's Library).
+/** Most clips one page may ask for. */
+const MAX_PAGE = 100;
+
+// GET / — List user's queue items, newest first.
+//   ?lean=1      the light list (the phone's Library)
+//   ?limit=N     one page of N (with ?offset=); the answer adds nextOffset,
+//                null on the last page. Without limit: every clip, as before.
+//   ?category=X  only clips of that category
 queueRoutes.get("/", async (c) => {
   const userId = c.get("userId");
   const leanList = c.req.query("lean") === "1";
+  const limitParam = c.req.query("limit");
+  const limit = limitParam ? Math.min(Math.max(Number(limitParam) || 0, 1), MAX_PAGE) : null;
+  const offset = Math.max(Number(c.req.query("offset")) || 0, 0);
+  const category = c.req.query("category");
 
-  const { data: rows, error } = await supabase
+  let query = supabase
     .from("clips")
     .select(CLIP_LIST_COLS)
     .eq("user_id", userId)
-    .is("deleted_at", null)
-    .order("created_at", { ascending: false });
+    .is("deleted_at", null);
+  if (category) query = query.eq("category", category);
+  query = query.order("created_at", { ascending: false }).order("id", { ascending: false });
+  // One more than the page, to know whether another follows.
+  if (limit) query = query.range(offset, offset + limit);
+
+  const { data: rows, error } = await query;
 
   if (error) {
     return c.json({ error: "Failed to fetch queue" }, 500);
   }
 
-  const all = (rows ?? []).map((r) => toSummary(r));
+  const found = rows ?? [];
+  const more = limit != null && found.length > limit;
+  const page = more ? found.slice(0, limit) : found;
+  const all = page.map((r) => toSummary(r));
   const items = await resolveClipImages(leanList ? all.map(lean) : all);
-  return c.json({ items });
+  if (limit == null) return c.json({ items });
+  return c.json({ items, nextOffset: more ? offset + limit : null });
 });
 
 // GET /:id — Get specific queue item

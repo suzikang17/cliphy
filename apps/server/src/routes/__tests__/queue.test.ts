@@ -543,6 +543,54 @@ describe("Queue", () => {
       expect(json.items[0].summaryJson.keyPoints).toEqual(["k1", "k2"]);
     });
 
+    function pageRows(n: number) {
+      return Array.from({ length: n }, (_, i) => ({
+        id: `c-${i}`,
+        user_id: "test-user-id",
+        source_type: "web",
+        status: "completed",
+        created_at: "2026-02-20T10:00:00Z",
+        updated_at: "2026-02-20T10:00:00Z",
+      }));
+    }
+
+    it("?limit pages the list and says where the next page starts", async () => {
+      const chain = mockChain({ data: pageRows(31) }); // a page of 30, plus one: more follow
+      supabaseMock = {
+        from: vi.fn().mockReturnValue(chain),
+        rpc: vi.fn(),
+      } as unknown as ReturnType<typeof mockChain>;
+      const app = await createApp();
+      const json = await (await app.request("/queue?lean=1&limit=30&offset=60")).json();
+      expect(chain.range).toHaveBeenCalledWith(60, 90);
+      expect(json.items).toHaveLength(30);
+      expect(json.nextOffset).toBe(90);
+    });
+
+    it("the last page has no next", async () => {
+      supabaseMock = {
+        from: vi.fn().mockReturnValue(mockChain({ data: pageRows(4) })),
+        rpc: vi.fn(),
+      } as unknown as ReturnType<typeof mockChain>;
+      const app = await createApp();
+      const json = await (await app.request("/queue?limit=30")).json();
+      expect(json.items).toHaveLength(4);
+      expect(json.nextOffset).toBeNull();
+    });
+
+    it("?category filters on the server; no limit means the whole list, as before", async () => {
+      const chain = mockChain({ data: pageRows(3) });
+      supabaseMock = {
+        from: vi.fn().mockReturnValue(chain),
+        rpc: vi.fn(),
+      } as unknown as ReturnType<typeof mockChain>;
+      const app = await createApp();
+      const json = await (await app.request("/queue?category=idea")).json();
+      expect(chain.eq).toHaveBeenCalledWith("category", "idea");
+      expect(chain.range).not.toHaveBeenCalled();
+      expect(json).not.toHaveProperty("nextOffset");
+    });
+
     it("?lean=1 sends a card's worth: text cut, no translations, short summary", async () => {
       withStorage();
       const app = await createApp();
