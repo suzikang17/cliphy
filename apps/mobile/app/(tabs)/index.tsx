@@ -16,7 +16,7 @@ import * as Haptics from "expo-haptics";
 import type { Summary, UsageInfo, ClipCategory } from "@cliphy/shared";
 import { neon, CLIP_CATEGORIES, tagPath } from "@cliphy/shared";
 import {
-  getQueue,
+  getQueuePage,
   getUsage,
   addToQueue,
   refreshSubscriptions,
@@ -32,7 +32,8 @@ import { getYouTubeUrlFromClipboard } from "../../lib/clipboard";
 import { supabase } from "../../lib/supabase";
 import { MasonryFeed } from "../../components/MasonryFeed";
 import { CaptureSheet } from "../../components/CaptureSheet";
-import { QueueCardSkeleton } from "../../components/Skeleton";
+import { ClipLoader } from "../../components/ClipLoader";
+import { appendPage, nearEnd, PAGE_SIZE, replaceFirstPage } from "../../lib/libraryPages";
 import { EmptyState } from "../../components/EmptyState";
 import { UsageBar } from "../../components/UsageBar";
 import { Logo } from "../../components/Logo";
@@ -74,16 +75,14 @@ export default function QueueScreen() {
   useEffect(() => {
     if (!userId) return;
     void readLibraryCache(userId).then((cached) => {
-      if (!cached?.length) return;
+      if (!cached?.length || categoryRef.current) return;
       setItems((current) => (current.length ? current : cached));
       setLoading(false);
     });
   }, [userId]);
 
-  const visibleItems = selectedCategory
-    ? items.filter((item) => item.category === selectedCategory)
-    : items;
-  const listData = searchResults ?? visibleItems;
+  // The server filters by category (the list is paged, so the phone can't).
+  const listData = searchResults ?? items;
 
   useEffect(() => {
     const q = searchQuery.trim();
@@ -101,19 +100,35 @@ export default function QueueScreen() {
 
   const hasItemsRef = useRef(false);
   hasItemsRef.current = items.length > 0;
+  // Paging: where the next page starts (null: nothing more), and the
+  // category the pages are of. Refs, so a late answer for another category
+  // is dropped instead of mixed in.
+  const [nextOffset, setNextOffset] = useState<number | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const categoryRef = useRef<ClipCategory | null>(null);
+  const nextOffsetRef = useRef<number | null>(null);
+  nextOffsetRef.current = nextOffset;
+  const loadingMoreRef = useRef(false);
 
+  // The first page, put on top of what is shown (or in its place).
   const fetchData = useCallback(async () => {
     // Usage is for the header; the list never waits on it.
     getUsage()
       .then((res) => setUsage(res.usage))
       .catch(() => {});
+    const category = categoryRef.current;
     try {
       setError(false);
-      const queueRes = await getQueue();
-      setItems(queueRes.items);
-      const { data } = await supabase.auth.getSession();
-      const id = data.session?.user.id;
-      if (id) void writeLibraryCache(id, queueRes.items);
+      const page = await getQueuePage({ offset: 0, limit: PAGE_SIZE, category });
+      if (categoryRef.current !== category) return;
+      const more = page.nextOffset != null;
+      setItems((shown) => replaceFirstPage(shown, page.items, more));
+      setNextOffset((prev) => (more ? Math.max(prev ?? 0, page.nextOffset ?? 0) : null));
+      if (!category) {
+        const { data } = await supabase.auth.getSession();
+        const id = data.session?.user.id;
+        if (id) void writeLibraryCache(id, page.items);
+      }
     } catch (err) {
       console.error("Failed to fetch queue:", err);
       // With the last list on screen, a failed refresh isn't worth an error page.
@@ -123,6 +138,40 @@ export default function QueueScreen() {
       setRefreshing(false);
     }
   }, []);
+
+  // The next page, as the end of the list comes into view.
+  const loadMore = useCallback(async () => {
+    const offset = nextOffsetRef.current;
+    if (offset == null || loadingMoreRef.current) return;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    const category = categoryRef.current;
+    try {
+      const page = await getQueuePage({ offset, limit: PAGE_SIZE, category });
+      if (categoryRef.current !== category) return;
+      setItems((shown) => appendPage(shown, page.items));
+      setNextOffset(page.nextOffset);
+    } catch {
+      // Scrolling to the end again tries again.
+    } finally {
+      loadingMoreRef.current = false;
+      setLoadingMore(false);
+    }
+  }, []);
+
+  // Another category: start its list from the top.
+  const chooseCategory = useCallback(
+    (category: ClipCategory | null) => {
+      if (category === categoryRef.current) return;
+      categoryRef.current = category;
+      setSelectedCategory(category);
+      setItems([]);
+      setNextOffset(null);
+      setLoading(true);
+      void fetchData();
+    },
+    [fetchData],
+  );
 
   useEffect(() => {
     fetchData();
@@ -375,11 +424,7 @@ export default function QueueScreen() {
       </View>
 
       {loading ? (
-        <View className="px-4 py-4 gap-3">
-          <QueueCardSkeleton />
-          <QueueCardSkeleton />
-          <QueueCardSkeleton />
-        </View>
+        <ClipLoader />
       ) : error ? (
         <View className="flex-1 items-center justify-center py-20 px-6">
           <Text className="text-4xl mb-4">😵</Text>
@@ -433,14 +478,14 @@ export default function QueueScreen() {
               <CategoryChip
                 label="All"
                 active={selectedCategory === null}
-                onPress={() => setSelectedCategory(null)}
+                onPress={() => chooseCategory(null)}
               />
               {Object.values(CLIP_CATEGORIES).map((cat) => (
                 <CategoryChip
                   key={cat}
                   label={cat}
                   active={selectedCategory === cat}
-                  onPress={() => setSelectedCategory(cat)}
+                  onPress={() => chooseCategory(cat)}
                 />
               ))}
               <CategoryChip
@@ -454,12 +499,17 @@ export default function QueueScreen() {
             refreshControl={
               <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={neon[600]} />
             }
+            scrollEventThrottle={200}
+            onScroll={(e) => {
+              if (searchResults === null && nearEnd(e.nativeEvent)) void loadMore();
+            }}
           >
             {listData.length === 0 ? (
               <EmptyState />
             ) : (
               <MasonryFeed items={listData} onArchive={handleLongPress} />
             )}
+            {searchResults === null && loadingMore ? <ClipLoader compact /> : null}
           </ScrollView>
         </>
       )}

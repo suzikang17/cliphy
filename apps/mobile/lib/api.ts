@@ -135,6 +135,21 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
 /** The Library list, light (a card's worth of each clip): a clip's page fetches the rest. */
 export const getQueue = () => apiFetch<{ items: Summary[] }>("/api/queue?lean=1");
 
+/** One page of the Library, newest first; nextOffset is null on the last page. */
+export const getQueuePage = ({
+  offset,
+  limit,
+  category,
+}: {
+  offset: number;
+  limit: number;
+  category?: string | null;
+}) =>
+  apiFetch<{ items: Summary[]; nextOffset: number | null }>(
+    `/api/queue?lean=1&limit=${limit}&offset=${offset}` +
+      (category ? `&category=${encodeURIComponent(category)}` : ""),
+  );
+
 export const addToQueue = (body: { videoUrl: string; videoTitle?: string }) =>
   apiFetch<{ summary: Summary; position: number }>("/api/queue", {
     method: "POST",

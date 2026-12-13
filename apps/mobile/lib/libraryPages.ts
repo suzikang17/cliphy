@@ -1,0 +1,37 @@
+import type { Summary } from "@cliphy/shared";
+
+// Paging the Library: pages are by offset, newest first. A clip saved while
+// you scroll shifts the offsets by one, so a page can repeat a clip already
+// shown: it is dropped by id.
+
+export const PAGE_SIZE = 30;
+
+/** The next page added below what is shown, without repeats. */
+export function appendPage(shown: Summary[], page: Summary[]): Summary[] {
+  const ids = new Set(shown.map((c) => c.id));
+  return [...shown, ...page.filter((c) => !ids.has(c.id))];
+}
+
+/**
+ * A fresh first page (pull to refresh, a clip saved or finished) put in
+ * place of the top of the list, keeping what was scrolled to below it.
+ * When the first page is the whole list, it is the list.
+ */
+export function replaceFirstPage(shown: Summary[], first: Summary[], more: boolean): Summary[] {
+  if (!more || first.length === 0) return first;
+  const ids = new Set(first.map((c) => c.id));
+  const oldest = first[first.length - 1].createdAt;
+  return [...first, ...shown.filter((c) => !ids.has(c.id) && c.createdAt < oldest)];
+}
+
+/** Whether a scroll position is near enough the end to load the next page. */
+export function nearEnd(
+  e: {
+    layoutMeasurement: { height: number };
+    contentOffset: { y: number };
+    contentSize: { height: number };
+  },
+  margin = 800,
+): boolean {
+  return e.layoutMeasurement.height + e.contentOffset.y >= e.contentSize.height - margin;
+}
