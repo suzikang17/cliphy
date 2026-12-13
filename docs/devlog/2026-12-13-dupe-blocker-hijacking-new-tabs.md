@@ -31,3 +31,14 @@ title: "Day 78 — The duplicate-tab blocker stopped hijacking new tabs"
 ## Commits
 
 - ea021d9 stop the duplicate-tab blocker hijacking new tabs
+
+## Later: image capture everywhere
+
+- Server: `POST /clips/image` (bytes), `/clips/image-url` (server fetches, public hosts only, redirects re-checked), `/clips/page-images` (a page's main images, largest size). All work with API keys (87fb5a0).
+- Fixed: `POST /clips` with `imagePath` didn't check the path was the caller's own folder; now 403 (87fb5a0).
+- Extension: drop images or links anywhere on the side panel; "Save images" collects the page's images with a thumbnail picker, large ones ticked (57cb52f).
+- Mac window: image upload from "+" was broken (needed a sign-in the window doesn't have); now posts bytes through the API (e4337a4).
+- Mac menu bar: drop image files, image addresses or page links on the icon; pages offer "Save link" / "Save N images" (be5f630).
+- Checked against the real Behance page: both the in-page collector and the server parser pick exactly the 10 gallery images at max size. Raw HTML has no rendered sizes, so the server uses `width`/`sizes="404px"` (laid-out width) to tell gallery from "more by" thumbnails; srcset density (`1.64x`) is not a width.
+- Pre-existing, not from this work: 3 failing server tests (`embedding.test.ts`, `admin/users.test.ts` set-count) on main.
+- Pushing `apps/mobile` triggers an EAS Update (OTA) automatically; this one only changed desktop code paths.

@@ -2,6 +2,7 @@
 title: "Drag an image onto the extension to save it"
 status: open
 owner: human
+ai_run: true
 priority: medium
 effort: medium
 type: feature
@@ -23,3 +24,10 @@ Dropping an image on the side panel should save it as an image clip, the same as
 
 - Reuse the mobile path: upload to storage, then `POST /clips { imagePath }` → `createImageClip` (`apps/mobile/lib/uploadImage.ts`).
 - Fetching a page's image from the extension may need host permissions.
+
+## Work log
+
+- 2026-12-13: built and pushed; awaiting a hands-on check (not verified in a live browser/Mac yet).
+- Server: `POST /clips/image`, `/clips/image-url`, `/clips/page-images` (87fb5a0), deployed via Vercel.
+- Extension: drop zone + "Save images" picker in the side panel (57cb52f).
+- Mac window image upload via API (e4337a4); menu-bar drops (be5f630).
