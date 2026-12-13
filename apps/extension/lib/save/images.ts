@@ -1,3 +1,5 @@
+import type { QuickSaveBody } from "./quickSave";
+
 // Saving images: dropped on the panel (files or addresses dragged from a page)
 // and every image on the current page. Each image becomes an image clip.
 
@@ -57,6 +59,8 @@ export interface SaveImageDeps {
   saveImageFile: (image: Blob, pageUrl?: string) => Promise<unknown>;
   saveImageUrl: (url: string, pageUrl?: string) => Promise<unknown>;
   saveLink: (url: string) => Promise<unknown>;
+  /** Save the page itself, as ⌘⇧S does. */
+  savePage?: (page: QuickSaveBody) => Promise<unknown>;
   /** Fetch an image from here (the browser), for addresses the server couldn't fetch. */
   fetchImage: (url: string) => Promise<Blob>;
   prepare?: (image: Blob) => Promise<Blob>;
@@ -109,10 +113,25 @@ export interface SaveReport {
 export async function saveAll(
   items: DroppedItems,
   deps: SaveImageDeps,
-  opts: { pageUrl?: string; imagesOnly?: boolean; onProgress?: (done: number) => void } = {},
+  opts: {
+    pageUrl?: string;
+    imagesOnly?: boolean;
+    /** The page the images are from, saved as a link along with them. */
+    page?: QuickSaveBody;
+    onProgress?: (done: number) => void;
+  } = {},
 ): Promise<SaveReport> {
   const report: SaveReport = { images: 0, links: 0, errors: [] };
+  const page = opts.page;
   const jobs: (() => Promise<void>)[] = [
+    ...(page && deps.savePage
+      ? [
+          async () => {
+            await deps.savePage!(page);
+            report.links++;
+          },
+        ]
+      : []),
     ...items.files.map((file) => async () => {
       await deps.saveImageFile(await (deps.prepare ?? prepareImage)(file), opts.pageUrl);
       report.images++;

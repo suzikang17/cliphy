@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { saveImageFile, saveImageUrl, saveLink } from "../lib/api";
+import { quickSaveClip, saveImageFile, saveImageUrl, saveLink } from "../lib/api";
+import { pageBody, type QuickSaveBody } from "../lib/save/quickSave";
+import { extractPage, type ExtractResult } from "../lib/tabs/extractPage";
 import { CONTENT_PERMISSION } from "../lib/tabs/useTabOrganizer";
 import {
   collectPageImages,
@@ -16,6 +18,7 @@ const deps: SaveImageDeps = {
   saveImageFile,
   saveImageUrl,
   saveLink,
+  savePage: quickSaveClip,
   fetchImage: async (url) => {
     const res = await fetch(url);
     if (!res.ok) throw new Error(`Request failed: ${res.status}`);
@@ -26,7 +29,13 @@ const deps: SaveImageDeps = {
 type Status =
   | { kind: "idle" }
   | { kind: "busy"; text: string }
-  | { kind: "confirm"; images: PageImage[]; picked: Set<string>; pageUrl?: string }
+  | {
+      kind: "confirm";
+      images: PageImage[];
+      picked: Set<string>;
+      pageUrl?: string;
+      page?: QuickSaveBody;
+    }
   | { kind: "done"; text: string; errors: string[] };
 
 function describe(r: SaveReport): string {
@@ -45,8 +54,11 @@ export function ImageCapture() {
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const depth = useRef(0);
 
-  async function run(items: DroppedItems, opts: { pageUrl?: string; imagesOnly?: boolean } = {}) {
-    const total = items.files.length + items.urls.length;
+  async function run(
+    items: DroppedItems,
+    opts: { pageUrl?: string; imagesOnly?: boolean; page?: QuickSaveBody } = {},
+  ) {
+    const total = items.files.length + items.urls.length + (opts.page ? 1 : 0);
     setStatus({ kind: "busy", text: `Saving 0 of ${total}` });
     const report = await saveAll(items, deps, {
       ...opts,
@@ -125,7 +137,14 @@ export function ImageCapture() {
         setStatus({ kind: "done", text: "No images found on this page", errors: [] });
         return;
       }
-      setStatus({ kind: "confirm", images, picked: mainImages(images), pageUrl: tab.url });
+      // The page itself is saved with its images, read as ⌘⇧S reads it.
+      const [read] = await browser.scripting
+        .executeScript({ target: { tabId: tab.id }, func: extractPage })
+        .catch(() => []);
+      const page = /^https?:\/\//i.test(tab.url ?? "")
+        ? pageBody(tab.url!, tab.title || tab.url!, (read?.result as ExtractResult) ?? null)
+        : undefined;
+      setStatus({ kind: "confirm", images, picked: mainImages(images), pageUrl: tab.url, page });
     } catch (err) {
       setStatus({
         kind: "done",
@@ -199,11 +218,12 @@ export function ImageCapture() {
                           files: [],
                           urls: status.images.map((i) => i.url).filter((u) => status.picked.has(u)),
                         },
-                        { pageUrl: status.pageUrl, imagesOnly: true },
+                        { pageUrl: status.pageUrl, imagesOnly: true, page: status.page },
                       )
                     }
                   >
                     Save {status.picked.size}
+                    {status.page ? " + link" : ""}
                   </button>
                   <button
                     className="text-(--color-text-faint) bg-transparent border-0 cursor-pointer"

@@ -131,6 +131,21 @@ describe("image saving", () => {
     expect(progress.at(-1)).toBe(4);
   });
 
+  it("saving a page's images saves the page as a link too", async () => {
+    const savePage = vi.fn().mockResolvedValue({});
+    const saveLink = vi.fn();
+    const deps = makeDeps({ savePage, saveLink });
+    const page = { url: "https://www.behance.net/gallery/1/x", title: "Play Music", text: "..." };
+    const r = await saveAll({ files: [], urls: ["https://img/a.jpg", "https://img/b.jpg"] }, deps, {
+      pageUrl: page.url,
+      imagesOnly: true,
+      page,
+    });
+    expect(savePage).toHaveBeenCalledWith(page);
+    expect(saveLink).not.toHaveBeenCalled();
+    expect(r).toEqual({ images: 2, links: 1, errors: [] });
+  });
+
   it("collectPageImages lists each loaded content image once, largest size", async () => {
     document.body.innerHTML = `
       <img id="logo" src="https://site.com/logo.png">

@@ -27,6 +27,17 @@ export interface QuickSaveDeps {
   badge: (tabId: number, text: string, ok: boolean) => void;
 }
 
+/** What a page save sends: the tab's address and title, plus what was read from the page. */
+export function pageBody(url: string, title: string, page: ExtractResult | null): QuickSaveBody {
+  const body: QuickSaveBody = { url, title };
+  if (page && !("skipped" in page)) {
+    if (page.title) body.title = page.title;
+    if (page.description) body.description = page.description;
+    if (page.text) body.text = page.text;
+  }
+  return body;
+}
+
 const isWeb = (url: string | undefined): url is string => !!url && /^https?:\/\//i.test(url);
 
 /**
@@ -57,12 +68,7 @@ export async function runQuickSave(
   }
 
   const page = await deps.extract(tab.id).catch(() => null);
-  const body: QuickSaveBody = { url, title };
-  if (page && !("skipped" in page)) {
-    if (page.title) body.title = page.title;
-    if (page.description) body.description = page.description;
-    if (page.text) body.text = page.text;
-  }
+  const body = pageBody(url, title, page);
 
   try {
     const res = await deps.save(body);
