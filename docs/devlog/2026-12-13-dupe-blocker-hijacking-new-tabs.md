@@ -42,3 +42,16 @@ title: "Day 78 — The duplicate-tab blocker stopped hijacking new tabs"
 - Checked against the real Behance page: both the in-page collector and the server parser pick exactly the 10 gallery images at max size. Raw HTML has no rendered sizes, so the server uses `width`/`sizes="404px"` (laid-out width) to tell gallery from "more by" thumbnails; srcset density (`1.64x`) is not a width.
 - Pre-existing, not from this work: 3 failing server tests (`embedding.test.ts`, `admin/users.test.ts` set-count) on main.
 - Pushing `apps/mobile` triggers an EAS Update (OTA) automatically; this one only changed desktop code paths.
+
+## Later: sharing from the phone without opening the app; faster Library start
+
+- **Why sharing was slow:** `expo-share-intent`'s extension opens the whole app for every share; the save (ADR 0069) was instant but waited on a cold start, and left you in Cliphy.
+- **Share sheet saves by itself** ([ADR 0075](../decisions/0075-share-sheet-saves-without-opening-the-app.md), 02d601c): patched controller (`patches/expo-share-intent@6.0.0.patch`), local module `apps/mobile/modules/cliphy-share-store`, share-only key scope + migration 055 (cd80a3c). Prebuild on Linux confirmed the patched controller lands in `ios/ShareExtension` and the module autolinks; the Swift itself is first compiled by the EAS build.
+- **Faster first load** (e473228, 8317866): `GET /queue` returned every clip with full text and translations, signing image links one call each. Now `?lean=1` (text cut to 800 chars, no translations, short summary) and one `createSignedUrls` call. The phone opens on the last 200 clips kept on the device, then refreshes; no Supabase `getUser` call at start; usage no longer blocks the list; subscription refresh waits 3 s.
+- TestFlight build started from 02d601c (GitHub run 49143862314).
+
+## What to remember (phone)
+
+- Pushing a migration applies it in production on the Vercel build; 055 is name-independent (drops whatever check covers `scope`) and tested in pglite.
+- `expo-share-intent` is pinned to 6.0.0 because the patch is keyed to that version.
+- The new JS ships OTA only to builds with the new native fingerprint; older installs keep the old behaviour until they update from TestFlight.
