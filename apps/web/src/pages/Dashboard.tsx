@@ -3,6 +3,8 @@ import { LibraryGrid } from "../components/LibraryGrid";
 import type { AutoTagSuggestion, Summary, UsageInfo } from "@cliphy/shared";
 import {
   FREE_HISTORY_DAYS,
+  clipByline,
+  clipListTitle,
   SelectionActionBar,
   SuggestedTags,
   TagSuggestions,
@@ -709,6 +711,7 @@ function SummaryCard({
   }, [showTagPicker]);
 
   const isReady = s.status === "completed";
+  const byline = clipByline(s);
 
   function handleCardClick() {
     if (hasSelection) {
@@ -751,7 +754,7 @@ function SummaryCard({
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <p className="text-sm font-bold text-(--color-text) m-0 line-clamp-1">
-              {s.videoTitle || s.excerpt || s.sourceUrl || s.videoId}
+              {clipListTitle(s)}
             </p>
             <button
               onClick={(e) => {
@@ -770,14 +773,14 @@ function SummaryCard({
             </button>
           </div>
           <div className="flex items-center gap-1 text-[10px] text-(--color-text-faint) mt-0.5 m-0">
-            {s.videoChannel && <span>{s.videoChannel}</span>}
-            {s.videoChannel && s.videoDurationSeconds != null && s.videoDurationSeconds > 0 && (
+            {byline && <span>{byline}</span>}
+            {byline && s.videoDurationSeconds != null && s.videoDurationSeconds > 0 && (
               <span>&middot;</span>
             )}
             {s.videoDurationSeconds != null && s.videoDurationSeconds > 0 && (
               <span>{formatTimeSaved(s.videoDurationSeconds)}</span>
             )}
-            {(s.videoChannel || (s.videoDurationSeconds != null && s.videoDurationSeconds > 0)) && (
+            {(byline || (s.videoDurationSeconds != null && s.videoDurationSeconds > 0)) && (
               <span>&middot;</span>
             )}
             <span>{relativeDate(s.createdAt)}</span>

@@ -23,3 +23,4 @@ export * from "./coach";
 export * from "./clipImage";
 export * from "./creators";
 export * from "./review";
+export * from "./clipText";
