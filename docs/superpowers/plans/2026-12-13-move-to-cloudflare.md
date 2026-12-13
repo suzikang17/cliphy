@@ -31,9 +31,11 @@ improvement for later, not a blocker. Proxy uses `PROXY_RELAY_URL` when set.
 Done first (2026-12-13): `lib/jobs.ts` is the interface every job uses
 (`jobs.define`, `jobs.send`, `step.run`, `step.sleep`); runners in
 `lib/job-runners/`: `inline` (tests, `JOB_RUNNER=inline` local dev) and a
-temporary `inngest` runner so main keeps deploying to Vercel unchanged. Left:
-the Cloudflare runner — concurrency per key and overall (Durable Object
-lock/slots), debounce (Durable Object alarm per key), priority ignored.
+temporary `inngest` runner so main keeps deploying to Vercel unchanged. Cloudflare runner done 2026-12-13 (`lib/job-runners/cloudflare.ts`,
+`src/worker/jobs.ts`): one `JobWorkflow` per run, a `JobGate` Durable Object
+per key for concurrency (lease semaphore) and debounce (alarm), cron
+triggers in wrangler.jsonc. Proven locally: the \*/10 cron swept a stuck
+tweet, read it, wrote it back, and started the embed Workflow.
 
 - `lib/jobs.ts`: `createFunction(config, handler)`, `send(event | events)`,
   `step.run` → `step.do` with the function's retries; `onFailure` on final

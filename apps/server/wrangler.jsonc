@@ -15,6 +15,24 @@
     "undici": "./src/worker/no-undici.ts"
   },
   "rules": [{ "type": "Text", "globs": ["**/htmx.min.js"], "fallthrough": true }],
+  // Every job run is one instance of this Workflow (src/worker/jobs.ts).
+  "workflows": [{ "name": "cliphy-jobs", "binding": "JOBS", "class_name": "JobWorkflow" }],
+  // Concurrency slots and debounce, one object per key.
+  "durable_objects": { "bindings": [{ "name": "JOB_GATE", "class_name": "JobGate" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["JobGate"] }],
+  // Every cron schedule a job uses (checked by jobs-crons.test.ts).
+  "triggers": {
+    "crons": [
+      "* * * * *",
+      "*/5 * * * *",
+      "*/10 * * * *",
+      "*/15 * * * *",
+      "0 * * * *",
+      "0 */6 * * *",
+      "30 3 * * *",
+      "0 15 * * 0"
+    ]
+  },
   "vars": {
     "NODE_ENV": "production"
   }
