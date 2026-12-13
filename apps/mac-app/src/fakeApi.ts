@@ -317,8 +317,45 @@ const voiceNote = clip("clip-voice", {
   sourceMetadata: { storagePath: "voice/preview/a.wav", seconds: 1, audioUrl: SILENCE },
 });
 
+// Pictures for the Library's image, post and link cards. They come from
+// picsum.photos, so these cards need the network; the rest of the preview doesn't.
+const photo = (seed: string, w: number, h: number) =>
+  `https://picsum.photos/seed/${seed}/${w}/${h}`;
+
 const library = [
+  clip("clip-image", {
+    sourceType: "image",
+    heroImageUrl: photo("porch", 600, 800),
+    excerpt: "Porch at dusk, warm string lights",
+    sourceMetadata: { kind: "visual", storagePath: "p/1.jpg", width: 600, height: 800 },
+  }),
+  clip("clip-tweet", {
+    sourceType: "tweet",
+    author: "maren.studio",
+    content:
+      "Finished the Alder House shoot today. The north light in that kitchen does all the work.",
+    sourceMetadata: {
+      handle: "maren.studio",
+      avatarUrl: photo("maren", 96, 96),
+      media: [{ type: "photo", url: photo("kitchen", 800, 600) }],
+    },
+  }),
   voiceNote,
+  clip("clip-web", {
+    sourceType: "web",
+    videoTitle: "Small houses with big kitchens",
+    sourceUrl: "https://example.com/small-houses",
+    heroImageUrl: photo("house", 800, 500),
+    excerpt: "Twelve floor plans that give the kitchen the best light in the house.",
+    sourceMetadata: { kind: "article", siteName: "Dwell", readingTimeMin: 6 },
+  }),
+  clip("clip-youtube", {
+    sourceType: "youtube",
+    videoId: "jNQXAC9IVRw",
+    videoTitle: "Me at the zoo",
+    videoChannel: "jawed",
+    tags: ["history"],
+  }),
   clip("clip-note", {
     sourceType: "note",
     videoTitle: "Idea: a gallery page for the porch shoot",
@@ -338,12 +375,24 @@ const library = [
     status: "processing",
     sourceMetadata: { storagePath: "voice/preview/b.wav", seconds: 4, audioUrl: SILENCE },
   }),
+  clip("clip-image-2", {
+    sourceType: "image",
+    heroImageUrl: photo("tile", 800, 600),
+    excerpt: "Green tile sample for the bathroom",
+    sourceMetadata: { kind: "visual", storagePath: "p/2.jpg", width: 800, height: 600 },
+  }),
+  clip("clip-tweet-2", {
+    sourceType: "tweet",
+    author: "lenaplans",
+    content: "A room feels finished when the lamps are on before the overheads. Every time.",
+    sourceMetadata: { handle: "lenaplans", avatarUrl: photo("lena", 96, 96) },
+  }),
 ];
 
 const ROUTES: [RegExp, unknown][] = [
   [/^\/api\/queue$/, { items: library }],
   [/^\/api\/usage$/, { usage: { used: 3, limit: 100, plan: "pro" } }],
-  [/^\/api\/summaries\/clip-new$/, { summary: library[2] }],
+  [/^\/api\/summaries\/clip-new$/, { summary: library.find((c) => c.id === "clip-new") }],
   [/^\/api\/summaries\/[^/]+\/related$/, { clips: [] }],
   [/^\/api\/summaries\/[^/]+$/, { summary: voiceNote }],
   [/^\/api\/coach\/chat$/, { messages: [...chat, ...said], activity: [] }],

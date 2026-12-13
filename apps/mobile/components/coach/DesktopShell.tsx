@@ -12,6 +12,8 @@ const TITLE_STRIP = MAC_WINDOW ? 34 : 12;
 /** Screens were drawn for a phone; past this they stop widening. */
 const CONTENT_WIDTH = 760;
 const WIDE_WIDTH = 1280;
+/** Screens that use the window's width: Projects, and the Library's grid. */
+const WIDE_SCREENS = new Set(["/projects", "/coach/library"]);
 /** Below this width the nav moves to the bottom. */
 const NARROW = 720;
 
@@ -220,8 +222,8 @@ export function DesktopShell({ children }: { children: ReactNode }) {
             style={{
               flex: 1,
               width: "100%",
-              // The Projects screen lays work out across the window; the rest are columns.
-              maxWidth: pathname === "/projects" ? WIDE_WIDTH : CONTENT_WIDTH,
+              // Projects and the Library's grid lay out across the window; the rest are columns.
+              maxWidth: WIDE_SCREENS.has(pathname) ? WIDE_WIDTH : CONTENT_WIDTH,
             }}
           >
             {children}

@@ -1,7 +1,9 @@
-import { View } from "react-native";
+import { useState } from "react";
+import { View, useWindowDimensions } from "react-native";
 import type { Summary } from "@cliphy/shared";
 import { splitColumns } from "@cliphy/shared";
 import { ClipCard } from "./ClipCard";
+import { feedColumns } from "../lib/libraryLayout";
 
 export function MasonryFeed({
   items,
@@ -10,19 +12,23 @@ export function MasonryFeed({
   items: Summary[];
   onArchive?: (id: string) => void;
 }) {
-  const [colA, colB] = splitColumns(items);
+  // The grid's own width (the Mac app's side nav takes part of the window);
+  // the window's until it has been measured.
+  const window = useWindowDimensions();
+  const [width, setWidth] = useState<number | null>(null);
+  const columns = splitColumns(items, feedColumns(width ?? window.width));
   return (
-    <View className="flex-row gap-3 px-4 py-4">
-      <View className="flex-1 gap-3">
-        {colA.map((c) => (
-          <ClipCard key={c.id} item={c} onArchive={onArchive} />
-        ))}
-      </View>
-      <View className="flex-1 gap-3">
-        {colB.map((c) => (
-          <ClipCard key={c.id} item={c} onArchive={onArchive} />
-        ))}
-      </View>
+    <View
+      className="flex-row gap-3 px-4 py-4"
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+    >
+      {columns.map((column, i) => (
+        <View key={i} className="flex-1 gap-3">
+          {column.map((c) => (
+            <ClipCard key={c.id} item={c} onArchive={onArchive} />
+          ))}
+        </View>
+      ))}
     </View>
   );
 }
