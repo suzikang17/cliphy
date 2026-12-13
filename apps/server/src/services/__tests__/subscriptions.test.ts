@@ -38,8 +38,8 @@ vi.mock("../../lib/supabase.js", () => ({
   ),
 }));
 
-vi.mock("../../lib/inngest.js", () => ({
-  inngest: { send: vi.fn() },
+vi.mock("../../lib/jobs.js", () => ({
+  jobs: { send: vi.fn() },
 }));
 
 const fetchMyPlaylists = vi.fn();

@@ -8,7 +8,7 @@ vi.mock("../../../lib/supabase.js", () => ({ supabase: { from: (t: string) => db
 vi.mock("../../../lib/storage.js", () => ({
   signImageUrl: vi.fn(async (p: string) => `https://signed/${p}`),
 }));
-vi.mock("../../../lib/inngest.js", () => ({ inngest: { send: vi.fn() } }));
+vi.mock("../../../lib/jobs.js", () => ({ jobs: { send: vi.fn() } }));
 const createImageClip = vi.fn();
 vi.mock("../../../services/imageClip.js", () => ({
   createImageClip: (...a: unknown[]) => createImageClip(...a),

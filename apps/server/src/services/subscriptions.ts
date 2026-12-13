@@ -1,5 +1,5 @@
 import { MAX_SUBSCRIPTIONS_PER_USER, PLAN_LIMITS } from "@cliphy/shared";
-import { inngest } from "../lib/inngest.js";
+import { jobs } from "../lib/jobs.js";
 import { logger } from "../lib/logger.js";
 import { supabase } from "../lib/supabase.js";
 import {
@@ -348,7 +348,7 @@ export async function pollAndQueueSubscription(subscriptionId: string): Promise<
       continue;
     }
 
-    await inngest.send({
+    await jobs.send({
       name: "video/summarize.requested",
       data: {
         summaryId: row.id as string,

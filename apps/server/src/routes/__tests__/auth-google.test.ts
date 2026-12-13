@@ -56,8 +56,8 @@ vi.mock("../../middleware/auth.js", () => ({
   }),
 }));
 
-vi.mock("../../lib/inngest.js", () => ({
-  inngest: { send: vi.fn().mockResolvedValue(undefined) },
+vi.mock("../../lib/jobs.js", () => ({
+  jobs: { send: vi.fn().mockResolvedValue(undefined) },
 }));
 
 const mockFetch = vi.fn();

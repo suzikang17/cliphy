@@ -79,8 +79,8 @@ vi.mock("../../services/summarizer.js", () => ({
   }),
 }));
 
-vi.mock("../../lib/inngest.js", () => ({
-  inngest: {
+vi.mock("../../lib/jobs.js", () => ({
+  jobs: {
     send: vi.fn().mockResolvedValue({ ids: [] }),
   },
 }));
@@ -207,9 +207,9 @@ describe("Queue", () => {
     it("fires the summarize event once, with an idempotent id", async () => {
       answering({ data: { outcome: "ok", row, position: 1 } });
       await post(VIDEO);
-      const { inngest } = await import("../../lib/inngest.js");
-      expect(inngest.send).toHaveBeenCalledTimes(1);
-      expect(inngest.send).toHaveBeenCalledWith(
+      const { jobs } = await import("../../lib/jobs.js");
+      expect(jobs.send).toHaveBeenCalledTimes(1);
+      expect(jobs.send).toHaveBeenCalledWith(
         expect.objectContaining({
           id: "summarize-sum-1",
           name: "video/summarize.requested",
@@ -291,8 +291,8 @@ describe("Queue", () => {
       const res = await post(VIDEO);
       expect(res.status).toBe(409);
       expect((await res.json()).code).toBe("DUPLICATE");
-      const { inngest } = await import("../../lib/inngest.js");
-      expect(inngest.send).not.toHaveBeenCalled();
+      const { jobs } = await import("../../lib/jobs.js");
+      expect(jobs.send).not.toHaveBeenCalled();
     });
 
     it("returns 429 with the limit and plan when the month is used up", async () => {
@@ -306,8 +306,8 @@ describe("Queue", () => {
       answering({ data: null, error: { message: "boom" } });
       const res = await post(VIDEO);
       expect(res.status).toBe(500);
-      const { inngest } = await import("../../lib/inngest.js");
-      expect(inngest.send).not.toHaveBeenCalled();
+      const { jobs } = await import("../../lib/jobs.js");
+      expect(jobs.send).not.toHaveBeenCalled();
     });
   });
 

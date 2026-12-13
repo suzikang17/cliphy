@@ -6,9 +6,9 @@ import type { Interpretation } from "../../services/coach/interpret.js";
 let db: FakeDb;
 vi.mock("../../lib/supabase.js", () => ({ supabase: { from: (t: string) => db.from(t) } }));
 const inngestSend = vi.fn();
-vi.mock("../../lib/inngest.js", () => ({
-  inngest: {
-    createFunction: (_c: unknown, fn: unknown) => fn,
+vi.mock("../../lib/jobs.js", () => ({
+  jobs: {
+    define: (_c: unknown, fn: unknown) => fn,
     send: (...a: unknown[]) => inngestSend(...a),
   },
 }));

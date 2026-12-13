@@ -4,7 +4,7 @@ import {
   type ReminderKind,
   type TaskKind,
 } from "@cliphy/shared";
-import { inngest } from "../lib/inngest.js";
+import { jobs } from "../lib/jobs.js";
 import { supabase } from "../lib/supabase.js";
 import { logger } from "../lib/logger.js";
 import { sendPush, type PushMessage } from "../services/push.js";
@@ -149,7 +149,7 @@ type Step = { run: <T>(name: string, fn: () => Promise<T>) => Promise<T> };
  * second run can never pick up the same reminder, and each send is its own
  * step, so a retry of this run does not repeat sends that already happened.
  */
-export const fireReminders = inngest.createFunction(
+export const fireReminders = jobs.define(
   FIRE_JOB as never,
   (async ({ step }: { step: Step }) => {
     const claimed = await step.run("claim", async () => {
@@ -270,7 +270,7 @@ export const fireReminders = inngest.createFunction(
  * Undated tasks get no reminders of their own; once a week, at the user's
  * chosen day and hour, they hear how many are waiting.
  */
-export const weeklyReview = inngest.createFunction(
+export const weeklyReview = jobs.define(
   { id: "coach-weekly-review", retries: 1, triggers: [{ cron: "0 * * * *" }] },
   async ({ step }) => {
     const sent = await step.run("review", async () => {
@@ -320,7 +320,7 @@ export const weeklyReview = inngest.createFunction(
  * with no reminder at all (a write failed, or it was dated before the
  * timezone was known). Every ten minutes, plan what is missing.
  */
-export const reconcileReminders = inngest.createFunction(
+export const reconcileReminders = jobs.define(
   { id: "coach-reconcile-reminders", retries: 1, triggers: [{ cron: "*/10 * * * *" }] },
   async ({ step }) => {
     const repaired = await step.run("reconcile", async () => {

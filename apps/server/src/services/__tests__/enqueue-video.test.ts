@@ -10,7 +10,7 @@ const send = vi.fn();
 vi.mock("../../lib/supabase.js", () => ({
   supabase: { from: (...a: unknown[]) => from(...a), rpc: (...a: unknown[]) => rpc(...a) },
 }));
-vi.mock("../../lib/inngest.js", () => ({ inngest: { send: (...a: unknown[]) => send(...a) } }));
+vi.mock("../../lib/jobs.js", () => ({ jobs: { send: (...a: unknown[]) => send(...a) } }));
 
 const { enqueueVideo } = await import("../enqueue-video.js");
 

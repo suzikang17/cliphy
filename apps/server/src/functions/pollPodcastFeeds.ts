@@ -1,5 +1,5 @@
-import type { EventPayload } from "inngest";
-import { inngest } from "../lib/inngest.js";
+import type { EventPayload } from "../lib/jobs.js";
+import { jobs } from "../lib/jobs.js";
 import { logger } from "../lib/logger.js";
 import { supabase } from "../lib/supabase.js";
 import { parseFeedEpisodes } from "../services/rss.js";
@@ -8,7 +8,7 @@ const log = logger.child({ fn: "poll-podcast-feeds" });
 
 // ─── Cron: fires every 6 hours, fans out one event per active feed ──────────
 
-export const pollPodcastFeedsCron = inngest.createFunction(
+export const pollPodcastFeedsCron = jobs.define(
   { id: "poll-podcast-feeds-cron", triggers: [{ cron: "0 */6 * * *" }] },
   async () => {
     const { data: feeds, error } = await supabase.from("podcast_feeds").select("id");
@@ -23,7 +23,7 @@ export const pollPodcastFeedsCron = inngest.createFunction(
 
     const rows = feeds ?? [];
     if (rows.length > 0) {
-      await inngest.send(
+      await jobs.send(
         rows.map((feed) => ({
           name: "podcast/feed.poll" as const,
           data: { feedId: feed.id as string },
@@ -38,7 +38,7 @@ export const pollPodcastFeedsCron = inngest.createFunction(
 
 // ─── Worker: process a single feed poll ─────────────────────────────────────
 
-export const processPodcastFeedPoll = inngest.createFunction(
+export const processPodcastFeedPoll = jobs.define(
   {
     id: "process-podcast-feed-poll",
     retries: 2,
@@ -172,7 +172,7 @@ export const processPodcastFeedPoll = inngest.createFunction(
 
       // Fire transcription events for all auto-queued episodes
       if (toTranscribe.length > 0) {
-        await inngest.send(
+        await jobs.send(
           toTranscribe.map((episodeId) => ({
             name: "podcast/episode.transcribe" as const,
             data: { episodeId },

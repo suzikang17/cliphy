@@ -38,7 +38,7 @@ vi.mock("../../lib/supabase.js", () => ({
     },
   ),
 }));
-vi.mock("../../lib/inngest.js", () => ({ inngest: { send: vi.fn() } }));
+vi.mock("../../lib/jobs.js", () => ({ jobs: { send: vi.fn() } }));
 vi.mock("../../middleware/auth.js", () => ({
   authMiddleware: vi.fn(
     async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {
@@ -78,7 +78,7 @@ vi.mock("../../services/enqueue-video.js", () => ({
 
 const { clipsRoutes } = await import("../clips.js");
 const { detectSourceType } = await import("../../services/detectSourceType.js");
-const { inngest } = await import("../../lib/inngest.js");
+const { jobs } = await import("../../lib/jobs.js");
 const { extractWebClip } = await import("../../services/extractors/web.js");
 
 function app() {
@@ -134,7 +134,7 @@ describe("POST /clips universal ingest", () => {
       }),
     );
     expect(extractWebClip).not.toHaveBeenCalled();
-    expect(inngest.send).toHaveBeenCalledWith({
+    expect(jobs.send).toHaveBeenCalledWith({
       id: "extract-c1",
       name: "clip/extract.requested",
       data: { clipId: "c1" },

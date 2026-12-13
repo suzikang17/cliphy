@@ -1,7 +1,7 @@
 import { APIConnectionError, APIError } from "@anthropic-ai/sdk";
 import { SUMMARY_LANGUAGES } from "@cliphy/shared";
-import { NonRetriableError } from "inngest";
-import { inngest } from "../lib/inngest.js";
+import { NonRetriableError } from "../lib/job-errors.js";
+import { jobs } from "../lib/jobs.js";
 import { logger } from "../lib/logger.js";
 import { Sentry } from "../lib/sentry.js";
 import { supabase } from "../lib/supabase.js";
@@ -40,7 +40,7 @@ function classifyError(message: string): string {
   return "unknown";
 }
 
-export const summarizeVideo = inngest.createFunction(
+export const summarizeVideo = jobs.define(
   {
     id: "summarize-video",
     retries: 3,
@@ -283,7 +283,7 @@ export const summarizeVideo = inngest.createFunction(
 
     // Step 5: Request embedding generation
     await step.run("request-embedding", async () => {
-      await inngest.send({
+      await jobs.send({
         name: "clip/embed.requested",
         data: { clipId: summaryId },
       });

@@ -84,8 +84,8 @@ vi.mock("../../services/subscriptions.js", () => ({
 
 const mockInngestSend = vi.fn().mockResolvedValue(undefined);
 
-vi.mock("../../lib/inngest.js", () => ({
-  inngest: { send: (...args: unknown[]) => mockInngestSend(...args) },
+vi.mock("../../lib/jobs.js", () => ({
+  jobs: { send: (...args: unknown[]) => mockInngestSend(...args) },
 }));
 
 const { subscriptionRoutes } = await import("../subscriptions.js");

@@ -1,5 +1,5 @@
 import { readCreatorVideo } from "../services/creator-transcripts.js";
-import { inngest } from "../lib/inngest.js";
+import { jobs } from "../lib/jobs.js";
 import { supabase } from "../lib/supabase.js";
 import {
   creatorPage,
@@ -9,7 +9,7 @@ import {
   type CreatorPlatform,
 } from "../services/creator-research.js";
 
-export const researchCreator = inngest.createFunction(
+export const researchCreator = jobs.define(
   {
     id: "research-creator",
     retries: 2,

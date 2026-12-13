@@ -3,7 +3,7 @@ import type { AppEnv } from "../env.js";
 import { authMiddleware } from "../middleware/auth.js";
 import { requirePro } from "../middleware/require-pro.js";
 import { supabase } from "../lib/supabase.js";
-import { inngest } from "../lib/inngest.js";
+import { jobs } from "../lib/jobs.js";
 import { extractVideoId, PLAN_LIMITS, PRO_FEATURES } from "@cliphy/shared";
 import { toSummary } from "../lib/mappers.js";
 import { enqueueVideo } from "../services/enqueue-video.js";
@@ -218,7 +218,7 @@ queueRoutes.post("/batch", requirePro(PRO_FEATURES.BATCH_QUEUE), async (c) => {
   }
 
   // Fire Inngest events for each inserted row
-  await inngest.send(
+  await jobs.send(
     rows.map((row) => ({
       name: "video/summarize.requested" as const,
       data: {
@@ -311,7 +311,7 @@ queueRoutes.post("/:id/retry", async (c) => {
     })
     .eq("id", id);
 
-  await inngest.send({
+  await jobs.send({
     name: "video/summarize.requested",
     data: {
       summaryId: id,

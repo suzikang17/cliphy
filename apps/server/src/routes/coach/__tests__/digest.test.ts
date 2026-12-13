@@ -12,7 +12,7 @@ vi.mock("../../../lib/supabase.js", () => ({ supabase: { from: (t: string) => db
 vi.mock("../../../lib/storage.js", () => ({
   signImageUrl: vi.fn(async (p: string) => `https://signed/${p}`),
 }));
-vi.mock("../../../lib/inngest.js", () => ({ inngest: { send: vi.fn() } }));
+vi.mock("../../../lib/jobs.js", () => ({ jobs: { send: vi.fn() } }));
 vi.mock("../../../services/coach/digest.js", async (orig) => ({
   ...(await orig<typeof import("../../../services/coach/digest.js")>()),
   findRequests: (...a: unknown[]) => findRequests(...a),

@@ -1,5 +1,5 @@
-import type { EventPayload } from "inngest";
-import { inngest } from "../lib/inngest.js";
+import type { EventPayload } from "../lib/jobs.js";
+import { jobs } from "../lib/jobs.js";
 import { logger } from "../lib/logger.js";
 import { supabase } from "../lib/supabase.js";
 import { discoverCliphyPlaylists, pollAndQueueSubscription } from "../services/subscriptions.js";
@@ -16,7 +16,7 @@ const ACTIVE_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
 // YouTube-quota backoff: subscriptions of users dormant >14 days poll only on
 // the daily (00:00 UTC) cycle. The app-open refresh endpoint covers returning
 // users instantly either way.
-export const pollSubscriptionsCron = inngest.createFunction(
+export const pollSubscriptionsCron = jobs.define(
   { id: "poll-subscriptions-cron", triggers: [{ cron: "0 * * * *" }] },
   async () => {
     const now = new Date();
@@ -45,7 +45,7 @@ export const pollSubscriptionsCron = inngest.createFunction(
       return new Date(lastActive).getTime() >= activeCutoff || dailyCycle;
     });
     if (rows.length > 0) {
-      await inngest.send(
+      await jobs.send(
         rows.map((sub) => ({
           name: "subscription/poll.requested" as const,
           data: { subscriptionId: sub.id as string },
@@ -59,7 +59,7 @@ export const pollSubscriptionsCron = inngest.createFunction(
     const users = tokenRows ?? [];
     const discoveryCount = users.length;
     if (users.length > 0) {
-      await inngest.send(
+      await jobs.send(
         users.map((u) => ({
           name: "subscription/discover.requested" as const,
           data: { userId: u.user_id as string },
@@ -77,7 +77,7 @@ export const pollSubscriptionsCron = inngest.createFunction(
 );
 
 // Worker: scans one user's playlists for "cliphy"-named ones and auto-subscribes
-export const processPlaylistDiscovery = inngest.createFunction(
+export const processPlaylistDiscovery = jobs.define(
   {
     id: "process-playlist-discovery",
     retries: 1,
@@ -91,7 +91,7 @@ export const processPlaylistDiscovery = inngest.createFunction(
 );
 
 // Worker: processes a single subscription poll
-export const processSubscriptionPoll = inngest.createFunction(
+export const processSubscriptionPoll = jobs.define(
   {
     id: "process-subscription-poll",
     retries: 2,

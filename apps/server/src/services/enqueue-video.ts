@@ -4,7 +4,7 @@ import {
   MAX_VIDEO_DURATION_SECONDS,
   PLAN_LIMITS,
 } from "@cliphy/shared";
-import { inngest } from "../lib/inngest.js";
+import { jobs } from "../lib/jobs.js";
 import { supabase } from "../lib/supabase.js";
 import { MAX_LENGTHS } from "../lib/validation.js";
 
@@ -114,7 +114,7 @@ export async function enqueueVideo(input: EnqueueVideoInput): Promise<EnqueueVid
   // event won't trigger a second summarization. Keyed on the row id (unique per
   // enqueue), so it never collides with a retry of the same summary (the retry
   // path sends its own event) — re-summarizing still runs.
-  await inngest.send({
+  await jobs.send({
     id: `summarize-${row.id as string}`,
     name: "video/summarize.requested",
     data: {

@@ -9,7 +9,7 @@ vi.mock("../../../lib/supabase.js", () => ({ supabase: { from: (t: string) => db
 vi.mock("../../../lib/storage.js", () => ({
   signImageUrl: vi.fn(async (p: string) => `https://signed/${p}`),
 }));
-vi.mock("../../../lib/inngest.js", () => ({ inngest: { send: vi.fn() } }));
+vi.mock("../../../lib/jobs.js", () => ({ jobs: { send: vi.fn() } }));
 vi.mock("../../../middleware/auth.js", () => passAuth);
 vi.mock("../../../middleware/require-coach.js", () => passCoach);
 vi.mock("../../../services/coach/batchSummary.js", async (original) => ({

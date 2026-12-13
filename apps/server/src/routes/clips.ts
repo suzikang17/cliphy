@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import type { AppEnv } from "../env.js";
 import { authMiddleware } from "../middleware/auth.js";
 import { supabase } from "../lib/supabase.js";
-import { inngest } from "../lib/inngest.js";
+import { jobs } from "../lib/jobs.js";
 import { toClip } from "../lib/mappers.js";
 import { detectSourceType } from "../services/detectSourceType.js";
 import { extractWebMetadata } from "../services/extractors/webMetadata.js";
@@ -137,7 +137,7 @@ clipsRoutes.post("/", async (c) => {
       .select("*")
       .single();
     if (error || !row) return c.json({ error: "Failed to save clip" }, 500);
-    await inngest.send({ name: "clip/embed.requested", data: { clipId: row.id } });
+    await jobs.send({ name: "clip/embed.requested", data: { clipId: row.id } });
     return c.json({ clip: toClip(row) }, 201);
   }
 
@@ -159,7 +159,7 @@ clipsRoutes.post("/", async (c) => {
       .select("*")
       .single();
     if (error || !row) return c.json({ error: "Failed to save clip" }, 500);
-    await inngest.send({
+    await jobs.send({
       id: `extract-${row.id as string}`,
       name: "clip/extract.requested",
       data: { clipId: row.id },
@@ -183,7 +183,7 @@ clipsRoutes.post("/", async (c) => {
     .single();
   if (error || !row) return c.json({ error: "Failed to save clip" }, 500);
 
-  await inngest.send({ name: "clip/embed.requested", data: { clipId: row.id } });
+  await jobs.send({ name: "clip/embed.requested", data: { clipId: row.id } });
   return c.json({ clip: toClip(row) }, 201);
 });
 

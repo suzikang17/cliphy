@@ -1,4 +1,4 @@
-import { inngest } from "../lib/inngest.js";
+import { jobs } from "../lib/jobs.js";
 import { supabase } from "../lib/supabase.js";
 import { logger } from "../lib/logger.js";
 import { downloadImage } from "../lib/storage.js";
@@ -8,7 +8,7 @@ import { extractTweetClip } from "../services/extractors/tweet.js";
 
 const log = logger.child({ fn: "vision-clip" });
 
-export const visionClip = inngest.createFunction(
+export const visionClip = jobs.define(
   { id: "vision-clip", retries: 2, triggers: [{ event: "clip/vision.requested" }] },
   async ({ event, step }) => {
     const { clipId } = event.data as { clipId: string };
@@ -101,7 +101,7 @@ export const visionClip = inngest.createFunction(
     });
 
     await step.run("request-embed", async () => {
-      await inngest.send({ name: "clip/embed.requested", data: { clipId } });
+      await jobs.send({ name: "clip/embed.requested", data: { clipId } });
     });
 
     log.info("Vision clip complete", { clipId });

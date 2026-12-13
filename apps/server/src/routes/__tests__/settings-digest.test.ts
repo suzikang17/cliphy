@@ -8,7 +8,7 @@ let db: FakeDb;
 vi.mock("../../lib/supabase.js", () => ({ supabase: { from: (t: string) => db.from(t) } }));
 vi.mock("../../middleware/auth.js", () => passAuth);
 const send = vi.fn();
-vi.mock("../../lib/inngest.js", () => ({ inngest: { send: (...a: unknown[]) => send(...a) } }));
+vi.mock("../../lib/jobs.js", () => ({ jobs: { send: (...a: unknown[]) => send(...a) } }));
 
 const { settingsRoutes } = await import("../settings.js");
 const app = () => new Hono().route("/settings", settingsRoutes);

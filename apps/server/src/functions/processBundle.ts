@@ -1,5 +1,5 @@
 import type { Attachment, InboundMessage } from "@cliphy/shared";
-import { inngest } from "../lib/inngest.js";
+import { jobs } from "../lib/jobs.js";
 import { supabase } from "../lib/supabase.js";
 import { logger } from "../lib/logger.js";
 import { downloadImage } from "../lib/storage.js";
@@ -443,15 +443,15 @@ export const RETRY_JOB = {
   onFailure,
 } as const;
 
-export const processBundle = inngest.createFunction(BUNDLE_JOB as never, runBundle as never);
-export const reprocessBundle = inngest.createFunction(RETRY_JOB as never, runBundle as never);
+export const processBundle = jobs.define(BUNDLE_JOB as never, runBundle as never);
+export const reprocessBundle = jobs.define(RETRY_JOB as never, runBundle as never);
 
 /**
  * Safety net: nothing captured may sit unread. Re-announces bundles that were
  * stored but never read (the upload died before announcing them, or the job
  * died mid-run) and failed bundles that still have attempts left.
  */
-export const sweepBundles = inngest.createFunction(
+export const sweepBundles = jobs.define(
   { id: "coach-sweep-bundles", triggers: [{ cron: "*/10 * * * *" }] },
   async ({ step }) => {
     const stale = await step.run("find-stale", async () => {
@@ -475,7 +475,7 @@ export const sweepBundles = inngest.createFunction(
     });
 
     for (const b of stale) {
-      await inngest.send({
+      await jobs.send({
         name: "coach/bundle.retry",
         data: { bundleId: b.id, userId: b.user_id },
       });

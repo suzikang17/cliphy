@@ -6,7 +6,7 @@ import { makeDb, eqValue, passAuth, passCoach, json, type FakeDb, type Op } from
 let db: FakeDb;
 vi.mock("../../../lib/supabase.js", () => ({ supabase: { from: (t: string) => db.from(t) } }));
 vi.mock("../../../lib/storage.js", () => ({ signImageUrl: vi.fn() }));
-vi.mock("../../../lib/inngest.js", () => ({ inngest: { send: vi.fn() } }));
+vi.mock("../../../lib/jobs.js", () => ({ jobs: { send: vi.fn() } }));
 const syncMock = vi.fn();
 vi.mock("../../../services/coach/reminders.js", async (orig) => ({
   ...(await orig<typeof import("../../../services/coach/reminders.js")>()),

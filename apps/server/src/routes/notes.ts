@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import type { AppEnv } from "../env.js";
 import { authMiddleware } from "../middleware/auth.js";
 import { supabase } from "../lib/supabase.js";
-import { inngest } from "../lib/inngest.js";
+import { jobs } from "../lib/jobs.js";
 import { toClip } from "../lib/mappers.js";
 
 export const notesRoutes = new Hono<AppEnv>();
@@ -83,7 +83,7 @@ notesRoutes.post("/append", async (c) => {
   }
 
   // Re-embed on every write so semantic search reflects the note as it stands.
-  await inngest.send({ name: "clip/embed.requested", data: { clipId: row.id as string } });
+  await jobs.send({ name: "clip/embed.requested", data: { clipId: row.id as string } });
   return c.json({ note: toClip(row) });
 });
 
@@ -113,7 +113,7 @@ notesRoutes.post("/", async (c) => {
   if (error || !data) return c.json({ error: "Failed to save note" }, 500);
   const row = data as Record<string, unknown>;
   // The same job that makes it searchable also reads it and tags it.
-  await inngest.send({ name: "clip/embed.requested", data: { clipId: row.id as string } });
+  await jobs.send({ name: "clip/embed.requested", data: { clipId: row.id as string } });
   return c.json({ note: toClip(row) }, 201);
 });
 
@@ -183,7 +183,7 @@ notesRoutes.post("/voice", async (c) => {
     .single();
   if (error || !data) return c.json({ error: "Failed to save voice note" }, 500);
   const row = data as Record<string, unknown>;
-  await inngest.send({ name: "voice/note.transcribe", data: { clipId: row.id as string } });
+  await jobs.send({ name: "voice/note.transcribe", data: { clipId: row.id as string } });
   return c.json({ note: toClip(row) }, 201);
 });
 
@@ -225,6 +225,6 @@ notesRoutes.patch("/:id", async (c) => {
     .single();
   if (error || !data) return c.json({ error: "Note not found" }, 404);
 
-  await inngest.send({ name: "clip/embed.requested", data: { clipId: id } });
+  await jobs.send({ name: "clip/embed.requested", data: { clipId: id } });
   return c.json({ note: toClip(data as Record<string, unknown>) });
 });

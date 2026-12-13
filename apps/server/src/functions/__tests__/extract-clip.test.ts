@@ -11,9 +11,9 @@ vi.mock("../../lib/supabase.js", () => ({ supabase: { from: (t: string) => db.fr
 const send = vi.fn();
 type Handler = (ctx: unknown) => Promise<unknown>;
 let onFailure: Handler;
-vi.mock("../../lib/inngest.js", () => ({
-  inngest: {
-    createFunction: (config: { onFailure?: Handler }, fn: Handler) => {
+vi.mock("../../lib/jobs.js", () => ({
+  jobs: {
+    define: (config: { onFailure?: Handler }, fn: Handler) => {
       if (config.onFailure) onFailure = config.onFailure;
       return fn;
     },

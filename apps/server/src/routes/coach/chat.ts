@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import type { ChatButton } from "@cliphy/shared";
 import type { AppEnv } from "../../env.js";
 import { supabase } from "../../lib/supabase.js";
-import { inngest } from "../../lib/inngest.js";
+import { jobs } from "../../lib/jobs.js";
 import { signImageUrl } from "../../lib/storage.js";
 import { executeAction, FAILED, type ActionResult } from "../../services/coach/actions.js";
 import { loadActivity } from "../../services/coach/activity.js";
@@ -50,7 +50,7 @@ chatRoutes.post("/", async (c) => {
 
   const messageId = await postUserMessage(userId, text);
   if (!messageId) return c.json({ error: "Failed to save message" }, 500);
-  await inngest.send({ name: "coach/chat.message", data: { userId, messageId } });
+  await jobs.send({ name: "coach/chat.message", data: { userId, messageId } });
   return c.json({ messageId }, 202);
 });
 

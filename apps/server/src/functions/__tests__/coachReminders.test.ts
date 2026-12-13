@@ -4,8 +4,8 @@ import { makeDb, eqValue, type FakeDb, type Op } from "../../routes/coach/__test
 
 let db: FakeDb;
 vi.mock("../../lib/supabase.js", () => ({ supabase: { from: (t: string) => db.from(t) } }));
-vi.mock("../../lib/inngest.js", () => ({
-  inngest: { createFunction: (_c: unknown, fn: unknown) => fn, send: vi.fn() },
+vi.mock("../../lib/jobs.js", () => ({
+  jobs: { define: (_c: unknown, fn: unknown) => fn, send: vi.fn() },
 }));
 vi.mock("../../lib/logger.js", () => ({
   logger: { child: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }) },

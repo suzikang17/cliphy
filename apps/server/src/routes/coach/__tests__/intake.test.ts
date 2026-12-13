@@ -12,8 +12,8 @@ vi.mock("../../../lib/supabase.js", () => ({
   },
 }));
 const inngestSend = vi.fn();
-vi.mock("../../../lib/inngest.js", () => ({
-  inngest: { send: (...a: unknown[]) => inngestSend(...a) },
+vi.mock("../../../lib/jobs.js", () => ({
+  jobs: { send: (...a: unknown[]) => inngestSend(...a) },
 }));
 vi.mock("../../../middleware/auth.js", () => passAuth);
 vi.mock("../../../middleware/require-coach.js", () => passCoach);

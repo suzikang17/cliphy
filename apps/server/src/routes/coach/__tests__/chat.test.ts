@@ -9,8 +9,8 @@ vi.mock("../../../lib/storage.js", () => ({
   signImageUrl: vi.fn(async (p: string) => `https://signed/${p}`),
 }));
 const inngestSend = vi.fn();
-vi.mock("../../../lib/inngest.js", () => ({
-  inngest: { send: (...a: unknown[]) => inngestSend(...a) },
+vi.mock("../../../lib/jobs.js", () => ({
+  jobs: { send: (...a: unknown[]) => inngestSend(...a) },
 }));
 const syncMock = vi.fn();
 vi.mock("../../../services/coach/reminders.js", async (orig) => ({

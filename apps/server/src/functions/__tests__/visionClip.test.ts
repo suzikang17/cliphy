@@ -20,8 +20,8 @@ const fromMock = vi.fn(() => ({
 }));
 vi.mock("../../lib/supabase.js", () => ({ supabase: { from: fromMock } }));
 const sendMock = vi.fn();
-vi.mock("../../lib/inngest.js", () => ({
-  inngest: { createFunction: (_c: unknown, fn: unknown) => fn, send: sendMock },
+vi.mock("../../lib/jobs.js", () => ({
+  jobs: { define: (_c: unknown, fn: unknown) => fn, send: sendMock },
 }));
 vi.mock("../../lib/logger.js", () => ({
   logger: { child: () => ({ info: vi.fn(), error: vi.fn() }) },
@@ -45,7 +45,7 @@ vi.mock("../../services/vision.js", () => ({
 vi.mock("../../services/extractors/tweet.js", () => ({ extractTweetClip: vi.fn() }));
 
 const { visionClip } = await import("../visionClip.js");
-const { inngest } = await import("../../lib/inngest.js");
+const { jobs } = await import("../../lib/jobs.js");
 
 function runStep() {
   return { run: async (_n: string, fn: () => Promise<unknown>) => fn() };
@@ -65,7 +65,7 @@ describe("visionClip worker", () => {
       step: runStep(),
     });
     expect(updateEq).toHaveBeenCalled();
-    expect(inngest.send).toHaveBeenCalledWith({
+    expect(jobs.send).toHaveBeenCalledWith({
       name: "clip/embed.requested",
       data: { clipId: "c1" },
     });

@@ -1,6 +1,6 @@
-import type { EventPayload } from "inngest";
-import { NonRetriableError } from "inngest";
-import { inngest } from "../lib/inngest.js";
+import type { EventPayload } from "../lib/jobs.js";
+import { NonRetriableError } from "../lib/job-errors.js";
+import { jobs } from "../lib/jobs.js";
 import { logger } from "../lib/logger.js";
 import { supabase } from "../lib/supabase.js";
 import { fetchTranscript } from "../services/rss.js";
@@ -10,7 +10,7 @@ const log = logger.child({ fn: "transcribe-podcast-episode" });
 const WHISPER_SERVICE_URL = process.env.WHISPER_SERVICE_URL ?? "";
 const WHISPER_API_KEY = process.env.WHISPER_API_KEY ?? "";
 
-export const transcribePodcastEpisode = inngest.createFunction(
+export const transcribePodcastEpisode = jobs.define(
   {
     id: "transcribe-podcast-episode",
     retries: 2,
@@ -157,7 +157,7 @@ export const transcribePodcastEpisode = inngest.createFunction(
 
     // Step 5: Fire the existing summarization event
     await step.run("request-summary", async () => {
-      await inngest.send({
+      await jobs.send({
         name: "video/summarize.requested",
         data: {
           summaryId: clipId,

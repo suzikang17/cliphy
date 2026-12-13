@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import type { AppEnv } from "../env.js";
 import { authMiddleware } from "../middleware/auth.js";
 import { supabase } from "../lib/supabase.js";
-import { inngest } from "../lib/inngest.js";
+import { jobs } from "../lib/jobs.js";
 import { sanitizeSearchQuery } from "../lib/validation.js";
 import {
   FREE_HISTORY_DAYS,
@@ -592,7 +592,7 @@ summaryRoutes.post("/:id/enrich", async (c) => {
     .select("id")
     .single();
   if (error || !data) return c.json({ error: "Failed to enrich clip" }, 500);
-  await inngest.send({ name: "clip/embed.requested", data: { clipId: id } });
+  await jobs.send({ name: "clip/embed.requested", data: { clipId: id } });
   return c.json({ ok: true });
 });
 

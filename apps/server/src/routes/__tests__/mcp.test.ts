@@ -10,7 +10,7 @@ let db: FakeDb;
 const seenKeys: (string | undefined)[] = [];
 vi.mock("../../lib/supabase.js", () => ({ supabase: { from: (t: string) => db.from(t) } }));
 vi.mock("../../lib/storage.js", () => ({ signImageUrl: vi.fn() }));
-vi.mock("../../lib/inngest.js", () => ({ inngest: { send: vi.fn() } }));
+vi.mock("../../lib/jobs.js", () => ({ jobs: { send: vi.fn() } }));
 vi.mock("../../middleware/auth.js", () => ({
   authMiddleware: vi.fn(
     async (

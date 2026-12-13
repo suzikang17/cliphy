@@ -6,7 +6,7 @@ import { makeDb, eqValue, type FakeDb, type Op } from "../../routes/coach/__test
 
 let db: FakeDb;
 vi.mock("../../lib/supabase.js", () => ({ supabase: { from: (t: string) => db.from(t) } }));
-vi.mock("../../lib/inngest.js", () => ({ inngest: { send: vi.fn() } }));
+vi.mock("../../lib/jobs.js", () => ({ jobs: { send: vi.fn() } }));
 
 const fetchLikedVideos = vi.fn();
 vi.mock("../youtube.js", () => ({

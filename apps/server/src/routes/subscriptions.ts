@@ -3,7 +3,7 @@ import { MAX_SUBSCRIPTIONS_PER_USER, PRO_FEATURES } from "@cliphy/shared";
 import type { AppEnv } from "../env.js";
 import { authMiddleware } from "../middleware/auth.js";
 import { requirePro } from "../middleware/require-pro.js";
-import { inngest } from "../lib/inngest.js";
+import { jobs } from "../lib/jobs.js";
 import { supabase } from "../lib/supabase.js";
 import { toSubscription } from "../lib/mappers.js";
 import {
@@ -164,7 +164,7 @@ subscriptionRoutes.post("/", requirePro(PRO_FEATURES.AUTO_SUBSCRIBE), async (c) 
 
   if (importCount > 0) {
     try {
-      await inngest.send({
+      await jobs.send({
         name: "subscription/poll.requested",
         data: { subscriptionId: row.id as string },
       });
@@ -195,7 +195,7 @@ subscriptionRoutes.post("/refresh", async (c) => {
   );
 
   if (due.length > 0) {
-    await inngest.send(
+    await jobs.send(
       due.map((s) => ({
         name: "subscription/poll.requested" as const,
         data: { subscriptionId: s.id as string },

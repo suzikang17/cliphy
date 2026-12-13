@@ -14,8 +14,8 @@ let tables: Record<string, ReturnType<typeof chain>[]> = {};
 vi.mock("../../lib/supabase.js", () => ({
   supabase: { from: (t: string) => tables[t]?.shift() ?? chain() },
 }));
-vi.mock("../../lib/inngest.js", () => ({
-  inngest: { send: vi.fn().mockResolvedValue(undefined) },
+vi.mock("../../lib/jobs.js", () => ({
+  jobs: { send: vi.fn().mockResolvedValue(undefined) },
 }));
 const enqueueMock = vi.fn();
 vi.mock("../enqueue-video.js", () => ({ enqueueVideo: (...a: unknown[]) => enqueueMock(...a) }));

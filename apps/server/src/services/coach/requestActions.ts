@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { CoachRequest, CoachTask } from "@cliphy/shared";
 import { supabase } from "../../lib/supabase.js";
-import { inngest } from "../../lib/inngest.js";
+import { jobs } from "../../lib/jobs.js";
 import { toRequest, toTask } from "../../lib/coachMappers.js";
 import { isBlocked, materializeChain } from "./chain.js";
 import { syncTaskReminders } from "./reminders.js";
@@ -203,7 +203,7 @@ export async function confirmRequest(
 /** Tell the learning job a question was answered, so it can propose a rule. */
 export async function announceAnswer(userId: string, requestId: string): Promise<void> {
   try {
-    await inngest.send({ name: "coach/answer.given", data: { userId, requestId } });
+    await jobs.send({ name: "coach/answer.given", data: { userId, requestId } });
   } catch {
     // Learning is a nicety; never fail a confirm over it.
   }
@@ -232,7 +232,7 @@ export async function fixRequest(userId: string, id: string, rawNote: unknown): 
   // Start the re-read before discarding the misreading: if it cannot be
   // started, the request must still be there to try again.
   try {
-    await inngest.send({ name: "coach/bundle.fix", data: { bundleId, userId } });
+    await jobs.send({ name: "coach/bundle.fix", data: { bundleId, userId } });
   } catch {
     return { status: 500, body: { error: "Could not start the re-read" } };
   }
@@ -279,7 +279,7 @@ export async function reopenRequest(userId: string, id: string): Promise<ReopenR
 
   await setBundle({ historical: false, status: "collecting", kind: null, fix_note: REOPEN_NOTE });
   try {
-    await inngest.send({ name: "coach/bundle.retry", data: { bundleId, userId } });
+    await jobs.send({ name: "coach/bundle.retry", data: { bundleId, userId } });
   } catch {
     // Back to history, so the button still works next time.
     await setBundle({ historical: true, status: "done", fix_note: null });

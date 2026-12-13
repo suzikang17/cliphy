@@ -1,4 +1,4 @@
-import { inngest } from "../lib/inngest.js";
+import { jobs } from "../lib/jobs.js";
 import { supabase } from "../lib/supabase.js";
 import { logger } from "../lib/logger.js";
 import { generateEmbedding } from "../services/embedding.js";
@@ -38,7 +38,7 @@ export function buildEmbedText(clip: ClipRow): string {
   return (clip.video_title ?? "").trim();
 }
 
-export const embedClip = inngest.createFunction(
+export const embedClip = jobs.define(
   { id: "embed-clip", retries: 3, triggers: [{ event: "clip/embed.requested" }] },
   async ({ event, step }) => {
     const { clipId } = event.data as { clipId: string };

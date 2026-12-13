@@ -1,5 +1,5 @@
 import { MAX_TAGS_PER_SUMMARY, matchAllKeywordTags, type SummaryJson } from "@cliphy/shared";
-import { inngest } from "../lib/inngest.js";
+import { jobs } from "../lib/jobs.js";
 import { logger } from "../lib/logger.js";
 import { supabase } from "../lib/supabase.js";
 import { detectSourceType } from "./detectSourceType.js";
@@ -150,7 +150,7 @@ export async function quickSave(input: QuickSaveInput): Promise<QuickSaveResult>
     return { ok: false, status: 500, body: { error: "Failed to save clip" } };
   }
 
-  await inngest.send({ name: "clip/embed.requested", data: { clipId: row.id } }).catch(() => {});
+  await jobs.send({ name: "clip/embed.requested", data: { clipId: row.id } }).catch(() => {});
   log.info("Quick-saved", {
     keywordTags: keywordTags.length,
     jevTags: jevTags.length,

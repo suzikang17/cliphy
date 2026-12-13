@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Hono } from "hono";
 const { from, eq, send } = vi.hoisted(() => ({ from: vi.fn(), eq: vi.fn(), send: vi.fn() }));
 vi.mock("../../lib/supabase.js", () => ({ supabase: { from } }));
-vi.mock("../../lib/inngest.js", () => ({ inngest: { send } }));
+vi.mock("../../lib/jobs.js", () => ({ jobs: { send } }));
 vi.mock("../../middleware/auth.js", () => ({
   authMiddleware: async (c: { set(k: string, v: string): void }, next: () => Promise<void>) => {
     c.set("userId", "owner");

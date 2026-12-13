@@ -6,9 +6,9 @@ type Handler = (ctx: unknown) => Promise<unknown>;
 const capturedHandlers: Record<string, Handler> = {};
 const mockInngestSend = vi.fn().mockResolvedValue(undefined);
 
-vi.mock("../../lib/inngest.js", () => ({
-  inngest: {
-    createFunction: vi.fn((config: { id: string; triggers?: unknown[] }, handler: Handler) => {
+vi.mock("../../lib/jobs.js", () => ({
+  jobs: {
+    define: vi.fn((config: { id: string; triggers?: unknown[] }, handler: Handler) => {
       capturedHandlers[config.id] = handler;
       return { id: config.id };
     }),

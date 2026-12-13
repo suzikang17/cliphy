@@ -1,5 +1,5 @@
 import type { CoachRun } from "@cliphy/shared";
-import { inngest } from "../lib/inngest.js";
+import { jobs } from "../lib/jobs.js";
 import { supabase } from "../lib/supabase.js";
 import { logger } from "../lib/logger.js";
 import { runnerQuiet } from "../services/coach/botMessages.js";
@@ -94,7 +94,7 @@ export async function sweepRuns(now: Date): Promise<{ failed: number; quiet: num
   return { failed, quiet };
 }
 
-export const sweepRunsJob = inngest.createFunction(
+export const sweepRunsJob = jobs.define(
   RUN_SWEEP_JOB as never,
   (async ({ step }: { step: Step }) => step.run("sweep", () => sweepRuns(new Date()))) as never,
 );

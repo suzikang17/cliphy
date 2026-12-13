@@ -22,6 +22,13 @@ commit. Production keeps running on Vercel until phase 5.
 
 ## Phase 1 — Jobs off Inngest
 
+Done first (2026-12-13): `lib/jobs.ts` is the interface every job uses
+(`jobs.define`, `jobs.send`, `step.run`, `step.sleep`); runners in
+`lib/job-runners/`: `inline` (tests, `JOB_RUNNER=inline` local dev) and a
+temporary `inngest` runner so main keeps deploying to Vercel unchanged. Left:
+the Cloudflare runner — concurrency per key and overall (Durable Object
+lock/slots), debounce (Durable Object alarm per key), priority ignored.
+
 - `lib/jobs.ts`: `createFunction(config, handler)`, `send(event | events)`,
   `step.run` → `step.do` with the function's retries; `onFailure` on final
   failure; `id` on send = Workflow instance id (dedupe).

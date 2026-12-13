@@ -8,10 +8,10 @@ import { makeDb, eqValue, type FakeDb, type Op } from "../../routes/coach/__test
 let db: FakeDb;
 vi.mock("../../lib/supabase.js", () => ({ supabase: { from: (t: string) => db.from(t) } }));
 const send = vi.fn();
-vi.mock("../../lib/inngest.js", () => ({
-  inngest: {
+vi.mock("../../lib/jobs.js", () => ({
+  jobs: {
     send: (...a: unknown[]) => send(...a),
-    createFunction: (_opts: unknown, fn: unknown) => fn,
+    define: (_opts: unknown, fn: unknown) => fn,
   },
 }));
 vi.mock("../../lib/logger.js", () => ({

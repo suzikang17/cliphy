@@ -1,5 +1,5 @@
 import { extractVideoId } from "@cliphy/shared";
-import { inngest } from "../lib/inngest.js";
+import { jobs } from "../lib/jobs.js";
 import { toClip, toPinnedItem } from "../lib/mappers.js";
 import { supabase } from "../lib/supabase.js";
 import { detectSourceType } from "./detectSourceType.js";
@@ -65,7 +65,7 @@ export async function pinPage({ userId, url, title, note }: PinPageInput) {
       .single();
     if (error || !data) throw new Error("Failed to save clip");
     clipRow = data as Record<string, unknown>;
-    await inngest
+    await jobs
       .send({ name: "clip/embed.requested", data: { clipId: data.id as string } })
       .catch(() => {});
   }

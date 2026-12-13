@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import type { AppEnv } from "../env.js";
 import { authMiddleware } from "../middleware/auth.js";
 import { supabase } from "../lib/supabase.js";
-import { inngest } from "../lib/inngest.js";
+import { jobs } from "../lib/jobs.js";
 import { parseFeedMetadata } from "../services/rss.js";
 import type {
   PodcastEpisode,
@@ -269,7 +269,7 @@ podcastRoutes.post("/feeds/:id/refresh", async (c) => {
     return c.json({ error: "Podcast feed not found" }, 404);
   }
 
-  await inngest.send({ name: "podcast/feed.poll", data: { feedId: id, userId } });
+  await jobs.send({ name: "podcast/feed.poll", data: { feedId: id, userId } });
 
   return c.json({ queued: true });
 });
@@ -306,7 +306,7 @@ podcastRoutes.post("/episodes/:id/queue", async (c) => {
     return c.json({ error: "Failed to queue episode" }, 500);
   }
 
-  await inngest.send({ name: "podcast/episode.transcribe", data: { episodeId: id } });
+  await jobs.send({ name: "podcast/episode.transcribe", data: { episodeId: id } });
 
   return c.json({ episode: toPodcastEpisode(row as Record<string, unknown>) });
 });

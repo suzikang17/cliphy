@@ -4,7 +4,7 @@ import { Hono } from "hono";
 import { CHANNELS, type Channel, type Direction } from "@cliphy/shared";
 import type { AppEnv } from "../../env.js";
 import { supabase } from "../../lib/supabase.js";
-import { inngest } from "../../lib/inngest.js";
+import { jobs } from "../../lib/jobs.js";
 import { pickBundle, type OpenBundle } from "../../services/coach/bundling.js";
 
 export const intakeRoutes = new Hono<AppEnv>();
@@ -222,7 +222,7 @@ intakeRoutes.post("/messages", async (c) => {
       .eq("status", "collecting")
       .in("id", seenBundleIds);
     for (const b of (waiting as { id: string }[]) ?? []) {
-      await inngest.send({ name: "coach/bundle.touched", data: { bundleId: b.id, userId } });
+      await jobs.send({ name: "coach/bundle.touched", data: { bundleId: b.id, userId } });
     }
   }
   if (fresh.length === 0) return c.json({ stored: 0, duplicates, bundleIds: [] });
@@ -326,7 +326,7 @@ intakeRoutes.post("/messages", async (c) => {
 
   for (const bundleId of touched) {
     // `historical` lets the job read history cheaply and after live bundles.
-    await inngest.send({ name: "coach/bundle.touched", data: { bundleId, userId, historical } });
+    await jobs.send({ name: "coach/bundle.touched", data: { bundleId, userId, historical } });
   }
 
   return c.json({ stored, duplicates, bundleIds: touched });

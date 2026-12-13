@@ -80,11 +80,11 @@ vi.mock("../../services/auto-tag.js", () => ({
   autoTagClip: (...args: unknown[]) => mockAutoTagClip(...args),
 }));
 
-vi.mock("../../lib/inngest.js", () => ({
-  inngest: {
+vi.mock("../../lib/jobs.js", () => ({
+  jobs: {
     send: (...args: unknown[]) => mockInngestSend(...args),
     // Inngest v4: createFunction(config, handler) — triggers live inside config
-    createFunction: vi.fn((config, handler) => {
+    define: vi.fn((config, handler) => {
       capturedConfig = config;
       return handler;
     }),

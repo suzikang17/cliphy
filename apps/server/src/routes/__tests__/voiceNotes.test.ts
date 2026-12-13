@@ -15,7 +15,7 @@ vi.mock("../../lib/supabase.js", () => ({
   },
 }));
 const send = vi.fn();
-vi.mock("../../lib/inngest.js", () => ({ inngest: { send: (...a: unknown[]) => send(...a) } }));
+vi.mock("../../lib/jobs.js", () => ({ jobs: { send: (...a: unknown[]) => send(...a) } }));
 vi.mock("../../middleware/auth.js", () => passAuth);
 
 const { notesRoutes } = await import("../notes.js");

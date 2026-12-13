@@ -2,8 +2,8 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { layer, epic, feature } from "allure-js-commons";
 
 vi.mock("../../lib/supabase.js", () => ({ supabase: {} }));
-vi.mock("../../lib/inngest.js", () => ({
-  inngest: { createFunction: (_cfg: unknown, fn: unknown) => fn },
+vi.mock("../../lib/jobs.js", () => ({
+  jobs: { define: (_cfg: unknown, fn: unknown) => fn },
 }));
 vi.mock("../../services/embedding.js", () => ({ generateEmbedding: vi.fn() }));
 vi.mock("../../services/enrich.js", () => ({ enrichClip: vi.fn() }));

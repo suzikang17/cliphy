@@ -3,7 +3,7 @@ import type { CreatorSource } from "@cliphy/shared";
 import type { AppEnv } from "../env.js";
 import { authMiddleware } from "../middleware/auth.js";
 import { supabase } from "../lib/supabase.js";
-import { inngest } from "../lib/inngest.js";
+import { jobs } from "../lib/jobs.js";
 import { checkRateLimit } from "../lib/rateLimit.js";
 import { creatorConfigured, creatorHandle, researchText } from "../services/creator-research.js";
 export const creatorRoutes = new Hono<AppEnv>();
@@ -47,7 +47,7 @@ creatorRoutes.post("/", async (c) => {
     .single();
   if (error || !data) return c.json({ error: "Could not create research" }, 500);
   try {
-    await inngest.send({
+    await jobs.send({
       name: "creator/research.requested",
       data: { dossierId: data.id, userId },
     });

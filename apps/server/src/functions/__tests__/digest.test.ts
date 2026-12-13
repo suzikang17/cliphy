@@ -7,9 +7,9 @@ let db: FakeDb;
 vi.mock("../../lib/supabase.js", () => ({ supabase: { from: (t: string) => db.from(t) } }));
 const send = vi.fn();
 type Handler = (ctx: unknown) => Promise<unknown>;
-vi.mock("../../lib/inngest.js", () => ({
-  inngest: {
-    createFunction: (_config: unknown, fn: Handler) => fn,
+vi.mock("../../lib/jobs.js", () => ({
+  jobs: {
+    define: (_config: unknown, fn: Handler) => fn,
     send: (...a: unknown[]) => send(...a),
   },
 }));

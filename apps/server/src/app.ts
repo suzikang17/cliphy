@@ -7,8 +7,10 @@ import { HTTPException } from "hono/http-exception";
 import { logger as honoLogger } from "hono/logger";
 import { secureHeaders } from "hono/secure-headers";
 import { serve } from "inngest/hono";
+import { setJobRunner } from "./lib/jobs.js";
+import { inlineRunner } from "./lib/job-runners/inline.js";
+import { inngestClient, inngestFunctions, inngestRunner } from "./lib/job-runners/inngest.js";
 import type { AppEnv } from "./env.js";
-import { inngest } from "./lib/inngest.js";
 import { logger } from "./lib/logger.js";
 import { Sentry } from "./lib/sentry.js";
 import { summarizeVideo } from "./functions/summarize-video.js";
@@ -96,39 +98,47 @@ app.use("*", async (c, next) => {
 // Every save request is counted, stored or refused (ADR 0073).
 app.use("*", trackSaves);
 
+// Every background job (ADR 0074). Listed here so each module is loaded and
+// its job declared before anything is sent.
+const ALL_JOBS = [
+  summarizeVideo,
+  pollSubscriptionsCron,
+  processSubscriptionPoll,
+  processPlaylistDiscovery,
+  embedClip,
+  researchCreator,
+  pollPodcastFeedsCron,
+  processPodcastFeedPoll,
+  transcribePodcastEpisode,
+  transcribeVoiceNote,
+  visionClip,
+  extractClip,
+  sweepStuckExtracts,
+  weeklyDigestCron,
+  buildDigest,
+  purgeTrailCron,
+  processBundle,
+  reprocessBundle,
+  sweepBundles,
+  fireReminders,
+  weeklyReview,
+  reconcileReminders,
+  chatReply,
+  learnJob,
+  checkIns,
+  sweepRunsJob,
+];
+
+// Until the cutover to Cloudflare, production runs the jobs on Inngest.
+// JOB_RUNNER=inline runs them in this process (local dev without Inngest).
+setJobRunner(process.env.JOB_RUNNER === "inline" ? inlineRunner() : inngestRunner);
+
 app.on(
   ["GET", "PUT", "POST"],
   "/inngest",
   serve({
-    client: inngest,
-    functions: [
-      summarizeVideo,
-      pollSubscriptionsCron,
-      processSubscriptionPoll,
-      processPlaylistDiscovery,
-      embedClip,
-      researchCreator,
-      pollPodcastFeedsCron,
-      processPodcastFeedPoll,
-      transcribePodcastEpisode,
-      transcribeVoiceNote,
-      visionClip,
-      extractClip,
-      sweepStuckExtracts,
-      weeklyDigestCron,
-      buildDigest,
-      purgeTrailCron,
-      processBundle,
-      reprocessBundle,
-      sweepBundles,
-      fireReminders,
-      weeklyReview,
-      reconcileReminders,
-      chatReply,
-      learnJob,
-      checkIns,
-      sweepRunsJob,
-    ],
+    client: inngestClient,
+    functions: inngestFunctions(ALL_JOBS),
     serveOrigin: process.env.INNGEST_SERVE_HOST || "https://api.cliphy.app",
     servePath: "/api/inngest",
   }),

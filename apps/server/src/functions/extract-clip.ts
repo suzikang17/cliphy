@@ -1,4 +1,4 @@
-import { inngest } from "../lib/inngest.js";
+import { jobs } from "../lib/jobs.js";
 import { supabase } from "../lib/supabase.js";
 import { logger } from "../lib/logger.js";
 import { extractWebClip } from "../services/extractors/web.js";
@@ -78,7 +78,7 @@ export async function extractAndStore(clipId: string): Promise<"completed" | "sk
   return "completed";
 }
 
-export const extractClip = inngest.createFunction(
+export const extractClip = jobs.define(
   {
     id: "extract-clip",
     retries: 2,
@@ -106,7 +106,7 @@ export const extractClip = inngest.createFunction(
 
     if (outcome === "completed") {
       await step.run("request-embed", async () => {
-        await inngest.send({ name: "clip/embed.requested", data: { clipId } });
+        await jobs.send({ name: "clip/embed.requested", data: { clipId } });
       });
     }
 
@@ -122,7 +122,7 @@ export const STUCK_AFTER_MS = 10 * 60_000;
 // saved is read here, directly, whatever kept extract-clip from reading it.
 // One that cannot be read is marked failed with the reason, so it is tried
 // once by the sweep and never again.
-export const sweepStuckExtracts = inngest.createFunction(
+export const sweepStuckExtracts = jobs.define(
   { id: "sweep-stuck-extracts", triggers: [{ cron: "*/10 * * * *" }] },
   async ({ step }) => {
     const stuck = await step.run("find-stuck", async () => {
@@ -158,7 +158,7 @@ export const sweepStuckExtracts = inngest.createFunction(
       if (outcome === "completed") {
         read++;
         await step.run(`embed-${clipId}`, async () => {
-          await inngest.send({ name: "clip/embed.requested", data: { clipId } });
+          await jobs.send({ name: "clip/embed.requested", data: { clipId } });
         });
       } else if (outcome === "failed") failed++;
     }

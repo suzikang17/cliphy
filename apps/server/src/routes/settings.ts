@@ -3,7 +3,7 @@ import { SUMMARY_LANGUAGES } from "@cliphy/shared";
 import type { SummaryLanguageCode } from "@cliphy/shared";
 import type { AppEnv } from "../env.js";
 import { authMiddleware } from "../middleware/auth.js";
-import { inngest } from "../lib/inngest.js";
+import { jobs } from "../lib/jobs.js";
 import { supabase } from "../lib/supabase.js";
 
 const settings = new Hono<AppEnv>();
@@ -72,7 +72,7 @@ settings.patch("/", async (c) => {
   // Turning the digest on builds the first one now, not next Sunday.
   if (body.weeklyDigest === true) {
     try {
-      await inngest.send({ name: "digest/build.requested", data: { userId } });
+      await jobs.send({ name: "digest/build.requested", data: { userId } });
     } catch {
       // Non-fatal: the weekly run builds it anyway
     }

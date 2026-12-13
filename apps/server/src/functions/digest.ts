@@ -1,5 +1,5 @@
 import { SUMMARY_LANGUAGES } from "@cliphy/shared";
-import { inngest } from "../lib/inngest.js";
+import { jobs } from "../lib/jobs.js";
 import { logger } from "../lib/logger.js";
 import { supabase } from "../lib/supabase.js";
 import { DIGEST_SIZE, MAX_ATTEMPTS, findCandidates, scoreCandidates } from "../services/digest.js";
@@ -10,7 +10,7 @@ import { TranscriptNotAvailableError, fetchTranscript } from "../services/transc
 const log = logger.child({ fn: "digest" });
 
 // Cron: Sundays 15:00 UTC, one event per person who turned the digest on.
-export const weeklyDigestCron = inngest.createFunction(
+export const weeklyDigestCron = jobs.define(
   { id: "weekly-digest-cron", triggers: [{ cron: "0 15 * * 0" }] },
   async () => {
     const { data, error } = await supabase
@@ -20,7 +20,7 @@ export const weeklyDigestCron = inngest.createFunction(
     if (error) throw new Error(`Could not list digest users: ${error.message}`);
     const users = data ?? [];
     if (users.length > 0) {
-      await inngest.send(
+      await jobs.send(
         users.map((u) => ({
           name: "digest/build.requested" as const,
           data: { userId: u.user_id as string },
@@ -33,7 +33,7 @@ export const weeklyDigestCron = inngest.createFunction(
 );
 
 // Worker: builds one person's digest. Also sent when they turn the digest on.
-export const buildDigest = inngest.createFunction(
+export const buildDigest = jobs.define(
   {
     id: "build-digest",
     retries: 2,

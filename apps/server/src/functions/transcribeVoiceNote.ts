@@ -1,5 +1,5 @@
-import { NonRetriableError } from "inngest";
-import { inngest } from "../lib/inngest.js";
+import { NonRetriableError } from "../lib/job-errors.js";
+import { jobs } from "../lib/jobs.js";
 import { supabase } from "../lib/supabase.js";
 import { logger } from "../lib/logger.js";
 import { signImageUrl } from "../lib/storage.js";
@@ -19,7 +19,7 @@ const MAX_LOOKS = 120;
  * its content, and the clip is handed to the job that tags and indexes every
  * clip, so a voice note is filed like anything else that was saved.
  */
-export const transcribeVoiceNote = inngest.createFunction(
+export const transcribeVoiceNote = jobs.define(
   { id: "transcribe-voice-note", retries: 3, triggers: [{ event: "voice/note.transcribe" }] },
   async ({ event, step }) => {
     const { clipId } = event.data as { clipId: string };
@@ -102,7 +102,7 @@ export const transcribeVoiceNote = inngest.createFunction(
 
     // Tagged, summarized and made searchable by the same job as every clip.
     await step.run("request-embed", async () => {
-      await inngest.send({ name: "clip/embed.requested", data: { clipId } });
+      await jobs.send({ name: "clip/embed.requested", data: { clipId } });
     });
     return { clipId, seconds: result.seconds };
   },

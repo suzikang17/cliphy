@@ -1,4 +1,4 @@
-import { inngest } from "../lib/inngest.js";
+import { jobs } from "../lib/jobs.js";
 import { supabase } from "../lib/supabase.js";
 import { logger } from "../lib/logger.js";
 import { checkIn } from "../services/coach/botMessages.js";
@@ -128,7 +128,7 @@ async function checkInWith(userId: string, now: Date): Promise<boolean> {
  * runs in the same window say it once; the notification only goes out when
  * the message was actually new.
  */
-export const checkIns = inngest.createFunction(
+export const checkIns = jobs.define(
   CHECKIN_JOB as never,
   (async ({ step }: { step: Step }) => {
     const sent = await step.run("check-in", async () => {

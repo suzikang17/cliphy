@@ -1,4 +1,4 @@
-import { inngest } from "../lib/inngest.js";
+import { jobs } from "../lib/jobs.js";
 import { supabase } from "../lib/supabase.js";
 import { learnFromAnswer, runAgent } from "../services/coach/agent.js";
 import { postBotMessage } from "../services/coach/chat.js";
@@ -36,7 +36,7 @@ export const CHAT_JOB = {
  * The user typed something. Run the agent on it and post its reply.
  * The reply is keyed on the user's message, so a retry cannot answer twice.
  */
-export const chatReply = inngest.createFunction(
+export const chatReply = jobs.define(
   CHAT_JOB as never,
   (async ({ event, step }: { event: { data: unknown }; step: Step }) => {
     const { userId, messageId } = event.data as { userId: string; messageId: string };
@@ -77,7 +77,7 @@ export const LEARN_JOB = {
   triggers: [{ event: "coach/answer.given" }],
 } as const;
 
-export const learnJob = inngest.createFunction(
+export const learnJob = jobs.define(
   LEARN_JOB as never,
   (async ({ event, step }: { event: { data: unknown }; step: Step }) => {
     const { userId, requestId } = event.data as { userId: string; requestId: string };

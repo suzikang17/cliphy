@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { randomUUID } from "crypto";
 import type { AppEnv } from "../env.js";
 import { authMiddleware } from "../middleware/auth.js";
-import { inngest } from "../lib/inngest.js";
+import { jobs } from "../lib/jobs.js";
 import { supabase } from "../lib/supabase.js";
 import { resumeGoogleSubscriptions } from "../services/subscriptions.js";
 
@@ -149,7 +149,7 @@ authGoogleRoutes.get("/callback", async (c) => {
 
   // Kick off playlist auto-discovery right away (also re-runs every poll cycle)
   try {
-    await inngest.send({
+    await jobs.send({
       name: "subscription/discover.requested",
       data: { userId },
     });
