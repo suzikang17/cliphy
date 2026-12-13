@@ -11,7 +11,7 @@ const log = logger.child({ fn: "digest" });
 
 // Cron: Sundays 15:00 UTC, one event per person who turned the digest on.
 export const weeklyDigestCron = jobs.define(
-  { id: "weekly-digest-cron", triggers: [{ cron: "0 15 * * 0" }] },
+  { id: "weekly-digest-cron", triggers: [{ cron: "0 15 * * SUN" }] },
   async () => {
     const { data, error } = await supabase
       .from("user_settings")

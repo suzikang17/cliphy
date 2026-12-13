@@ -14,13 +14,20 @@ function describeFetchError(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
+/** How the Worker names itself to the relay: Cloudflare challenges tool-like names. */
+export const RELAY_CLIENT_UA = "Cliphy-Relay-Client/1.0";
+
 /**
  * On Cloudflare, fetch cannot go through an HTTP proxy, so requests go to a
  * small relay on the devbox that forwards them through the proxy (ADR 0074).
- * The relay gets the target in `x-relay-target` and checks `x-relay-secret`.
+ * The relay gets the target in `x-relay-target`, checks `x-relay-secret`, and
+ * sends the caller's own User-Agent (`x-relay-user-agent`) on to the target.
  */
 async function fetchViaRelay(relayUrl: string, url: string, init?: RequestInit) {
   const headers = new Headers(init?.headers);
+  const userAgent = headers.get("user-agent");
+  if (userAgent) headers.set("x-relay-user-agent", userAgent);
+  headers.set("user-agent", RELAY_CLIENT_UA);
   headers.set("x-relay-target", url);
   headers.set("x-relay-secret", process.env.PROXY_RELAY_SECRET ?? "");
   return fetch(relayUrl, { ...init, headers });

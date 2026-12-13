@@ -36,7 +36,7 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["JobGate", "CoachTimerObject"] }],
   // Every cron schedule a job uses (checked by jobs-crons.test.ts).
   "triggers": {
-    "crons": ["*/10 * * * *", "0 * * * *", "0 */6 * * *", "30 3 * * *", "0 15 * * 0"],
+    "crons": ["*/10 * * * *", "0 * * * *", "0 */6 * * *", "30 3 * * *", "0 15 * * SUN"],
   },
   "vars": {
     "NODE_ENV": "production",

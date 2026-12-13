@@ -51,9 +51,12 @@ createServer(async (req, res) => {
 
   const headers = new Headers();
   for (const [name, value] of Object.entries(req.headers)) {
-    if (DROP_REQUEST.test(name) || value === undefined) continue;
+    if (DROP_REQUEST.test(name) || name === "user-agent" || value === undefined) continue;
     headers.set(name, Array.isArray(value) ? value.join(", ") : value);
   }
+  // The caller's own User-Agent; the request's is the Worker naming itself to us.
+  const userAgent = req.headers["x-relay-user-agent"];
+  if (userAgent) headers.set("user-agent", String(userAgent));
   // Bodies here are small JSON; buffered so they go out with a length, not chunked.
   const chunks = [];
   if (req.method !== "GET" && req.method !== "HEAD") for await (const c of req) chunks.push(c);

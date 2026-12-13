@@ -1,0 +1,11 @@
+[Unit]
+Description=Cloudflare Tunnel for the Cliphy proxy relay (relay.cliphy.app)
+After=network-online.target cliphy-proxy-relay.service
+
+[Service]
+ExecStart=%h/.local/bin/cloudflared --no-autoupdate tunnel --config %h/.cloudflared/cliphy-relay.yml run
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

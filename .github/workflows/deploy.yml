@@ -61,4 +61,4 @@ jobs:
       - name: Check it answers
         run: |
           curl -sS --fail-with-body -m 30 --retry 5 --retry-delay 5 --retry-all-errors \
-            https://api.cliphy.app/api/health
+            -A "Cliphy-Deploy-Check/1.0" https://api.cliphy.app/api/health
