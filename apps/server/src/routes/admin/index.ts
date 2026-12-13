@@ -14,7 +14,12 @@ export const adminRoutes = new Hono();
 // In production (Vercel serverless), node_modules is unavailable at runtime —
 // the build script copies htmx.min.js next to the bundle (__dirname).
 // In dev, fall back to reading from node_modules directly.
+// On Cloudflare there is no file to read: the Worker entry imports htmx as
+// text and hands it over with setHtmxSource().
 let htmxJs: string | null = null;
+export function setHtmxSource(text: string): void {
+  htmxJs = text;
+}
 function getHtmxJs(): string {
   if (!htmxJs) {
     try {

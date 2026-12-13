@@ -6,11 +6,12 @@
   "scripts": {
     "dev": "tsx watch --env-file=../../.env src/index.ts",
     "build": "tsc",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.worker.json",
     "test-proxy": "tsx --env-file=.env.local scripts/test-proxy-fetch.ts",
     "migrate": "tsx --env-file=.env.local scripts/migrate.ts",
     "migrate:check": "tsx scripts/migrate.ts check",
-    "migrate:deploy": "tsx scripts/migrate.ts"
+    "migrate:deploy": "tsx scripts/migrate.ts",
+    "dev:worker": "wrangler dev"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.39.0",
@@ -18,7 +19,9 @@
     "@hono/node-server": "^1.13.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@mozilla/readability": "^0.6.0",
-    "@sentry/node": "^10.42.0",
+    "@sentry/cloudflare": "^10.78.0",
+    "@sentry/core": "^10.78.0",
+    "@sentry/node": "^10.78.0",
     "@supabase/supabase-js": "^2.47.0",
     "@typesafe-ai/sdk": "0.6.0",
     "hono": "^4.12.5",
@@ -30,6 +33,7 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261210.1",
     "@electric-sql/pglite": "^0.5.17",
     "@types/node": "^22.0.0",
     "@types/pg": "^8.20.0",
@@ -37,6 +41,7 @@
     "promptfoo": "^0.120.26",
     "tsx": "^4.19.0",
     "typescript": "^5.7.0",
-    "undici": "^7.22.0"
+    "undici": "^7.22.0",
+    "wrangler": "^4.173.1"
   }
 }

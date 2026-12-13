@@ -9,6 +9,12 @@ commit. Production keeps running on Vercel until phase 5.
 
 ## Phase 0 — Worker that runs the existing app (local)
 
+Done 2026-12-13: `wrangler.jsonc`, `src/worker.ts`; `wrangler dev` serves
+/api/health, auth, admin htmx. Sentry via `@sentry/core` (all Sentry packages
+pinned to one version). sharp/undici aliased to stubs in the Worker: images
+skip tiling there, exactly as on Vercel today, so Cloudflare Images is an
+improvement for later, not a blocker. Proxy uses `PROXY_RELAY_URL` when set.
+
 - `wrangler` dev dependency; `apps/server/wrangler.jsonc` (`nodejs_compat`,
   recent `compatibility_date` so `process.env` holds bindings).
 - `src/worker.ts`: `fetch` → the Hono app; `scheduled`; Workflow + DO exports.

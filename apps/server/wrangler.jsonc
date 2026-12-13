@@ -1,0 +1,21 @@
+// Cliphy API + background jobs on Cloudflare Workers (ADR 0074).
+// Secrets: `wrangler secret put NAME`. Locally: .dev.vars (not committed).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "cliphy",
+  "account_id": "d0711a745e496df40798ac00714041c6",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  // nodejs_compat: Buffer, crypto, process.env filled from vars and secrets.
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "limits": { "cpu_ms": 300000 },
+  "alias": {
+    "sharp": "./src/worker/no-sharp.ts",
+    "undici": "./src/worker/no-undici.ts"
+  },
+  "rules": [{ "type": "Text", "globs": ["**/htmx.min.js"], "fallthrough": true }],
+  "vars": {
+    "NODE_ENV": "production"
+  }
+}

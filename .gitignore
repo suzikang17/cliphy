@@ -43,3 +43,7 @@ apps/extension/icons-backup/
 
 # superpowers brainstorm mockups
 .superpowers/
+
+# Cloudflare (wrangler)
+.dev.vars
+.wrangler/

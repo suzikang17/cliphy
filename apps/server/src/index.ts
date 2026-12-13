@@ -1,4 +1,4 @@
-import { initSentry } from "./lib/sentry.js";
+import { initSentry } from "./lib/sentry-node.js";
 initSentry();
 
 import "./lib/env.js";
