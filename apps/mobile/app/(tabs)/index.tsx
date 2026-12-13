@@ -39,6 +39,7 @@ import { Logo } from "../../components/Logo";
 import { brutalShadowSm } from "../../lib/theme";
 import { onCaptureRequested } from "../../lib/captureBus";
 import { useCoach } from "../../lib/coachStore";
+import { readLibraryCache, writeLibraryCache } from "../../lib/libraryCache";
 
 export default function QueueScreen() {
   const router = useRouter();
@@ -59,12 +60,25 @@ export default function QueueScreen() {
   // The bottom bar's plus opens the capture sheet that lives here.
   useEffect(() => onCaptureRequested(() => setCaptureOpen(true)), []);
 
+  // Who is signed in, from the session on the phone (no network call).
+  const [userId, setUserId] = useState<string | null>(null);
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => {
-      const email = data.user?.email;
-      if (email) setInitial(email[0].toUpperCase());
+    void supabase.auth.getSession().then(({ data }) => {
+      const user = data.session?.user;
+      if (user?.email) setInitial(user.email[0].toUpperCase());
+      if (user?.id) setUserId(user.id);
     });
   }, []);
+
+  // Open on the Library as last loaded; the server's answer replaces it.
+  useEffect(() => {
+    if (!userId) return;
+    void readLibraryCache(userId).then((cached) => {
+      if (!cached?.length) return;
+      setItems((current) => (current.length ? current : cached));
+      setLoading(false);
+    });
+  }, [userId]);
 
   const visibleItems = selectedCategory
     ? items.filter((item) => item.category === selectedCategory)
@@ -85,15 +99,25 @@ export default function QueueScreen() {
     return () => clearTimeout(t);
   }, [searchQuery]);
 
+  const hasItemsRef = useRef(false);
+  hasItemsRef.current = items.length > 0;
+
   const fetchData = useCallback(async () => {
+    // Usage is for the header; the list never waits on it.
+    getUsage()
+      .then((res) => setUsage(res.usage))
+      .catch(() => {});
     try {
       setError(false);
-      const [queueRes, usageRes] = await Promise.all([getQueue(), getUsage()]);
+      const queueRes = await getQueue();
       setItems(queueRes.items);
-      setUsage(usageRes.usage);
+      const { data } = await supabase.auth.getSession();
+      const id = data.session?.user.id;
+      if (id) void writeLibraryCache(id, queueRes.items);
     } catch (err) {
       console.error("Failed to fetch queue:", err);
-      setError(true);
+      // With the last list on screen, a failed refresh isn't worth an error page.
+      if (!hasItemsRef.current) setError(true);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -104,7 +128,9 @@ export default function QueueScreen() {
     fetchData();
     // Kick subscription polls so fresh likes/saves land without waiting for
     // the cron — results stream in via Realtime. Server-throttled, best-effort.
-    refreshSubscriptions().catch(() => {});
+    // After the list has had the network to itself for a moment.
+    const t = setTimeout(() => refreshSubscriptions().catch(() => {}), 3000);
+    return () => clearTimeout(t);
   }, [fetchData]);
 
   const onRefresh = useCallback(() => {

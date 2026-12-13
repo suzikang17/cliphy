@@ -132,7 +132,8 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
 }
 
 // Queue
-export const getQueue = () => apiFetch<{ items: Summary[] }>("/api/queue");
+/** The Library list, light (a card's worth of each clip): a clip's page fetches the rest. */
+export const getQueue = () => apiFetch<{ items: Summary[] }>("/api/queue?lean=1");
 
 export const addToQueue = (body: { videoUrl: string; videoTitle?: string }) =>
   apiFetch<{ summary: Summary; position: number }>("/api/queue", {
