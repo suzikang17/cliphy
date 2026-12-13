@@ -46,7 +46,7 @@ describe("registerDupeInterceptor", () => {
     const fresh = { id: 9, windowId: 1, url: existing.url, title: "ENG-1", active: true };
     browserMock.tabs.query.mockResolvedValue([existing, fresh]);
 
-    onCreated({ id: 9 });
+    onCreated({ id: 9, pendingUrl: existing.url });
     onUpdated(9, { url: fresh.url, status: "complete" }, fresh);
     await new Promise((r) => setTimeout(r, 180));
 
@@ -61,7 +61,7 @@ describe("registerDupeInterceptor", () => {
   it("waits for redirects to finish before comparing pages", async () => {
     const fresh = { id: 19, windowId: 1, url: existing.url, active: true };
     browserMock.tabs.query.mockResolvedValue([existing, fresh]);
-    onCreated({ id: 19 });
+    onCreated({ id: 19, pendingUrl: existing.url });
     onUpdated(19, { url: fresh.url, status: "loading" }, fresh);
     await flush();
     expect(browserMock.tabs.remove).not.toHaveBeenCalled();
@@ -79,7 +79,7 @@ describe("registerDupeInterceptor", () => {
     const restored = { id: 9, windowId: 1, url: existing.url, title: "ENG-1", active: false };
     browserMock.tabs.query.mockResolvedValue([existing, restored]);
 
-    onCreated({ id: 9 });
+    onCreated({ id: 9, pendingUrl: existing.url });
     onUpdated(9, { url: restored.url, status: "complete" }, restored);
     await flush();
     await flush();
@@ -103,11 +103,52 @@ describe("registerDupeInterceptor", () => {
     const fresh = { id: 9, windowId: 1, url: existing.url, title: "ENG-1", active: true };
     browserMock.tabs.query.mockResolvedValue([existing, fresh]);
 
-    onCreated({ id: 9 });
+    onCreated({ id: 9, pendingUrl: existing.url });
     onUpdated(9, { url: fresh.url, status: "complete" }, fresh);
     await flush();
     await flush();
 
+    expect(browserMock.tabs.remove).not.toHaveBeenCalled();
+  });
+
+  it("leaves alone an address typed into a blank new tab", async () => {
+    const typed = { id: 9, windowId: 1, url: existing.url, title: "ENG-1", active: true };
+    browserMock.tabs.query.mockResolvedValue([existing, typed]);
+
+    onCreated({ id: 9, url: "chrome://newtab/", pendingUrl: "chrome://newtab/" });
+    onUpdated(9, { url: typed.url, status: "complete" }, typed);
+    await new Promise((r) => setTimeout(r, 180));
+
+    expect(browserMock.tabs.update).not.toHaveBeenCalled();
+    expect(browserMock.tabs.remove).not.toHaveBeenCalled();
+  });
+
+  it("doesn't switch you away when the new tab has already moved on", async () => {
+    const fresh = { id: 9, windowId: 1, url: existing.url, title: "ENG-1", active: true };
+    browserMock.tabs.query.mockResolvedValue([existing, fresh]);
+    browserMock.tabs.get.mockImplementation(async (id: number) =>
+      id === 9 ? { ...fresh, url: "https://linear.app/i/ENG-2" } : existing,
+    );
+
+    onCreated({ id: 9, pendingUrl: existing.url });
+    onUpdated(9, { url: fresh.url, status: "complete" }, fresh);
+    await new Promise((r) => setTimeout(r, 180));
+
+    expect(browserMock.tabs.update).not.toHaveBeenCalled();
+    expect(browserMock.windows.update).not.toHaveBeenCalled();
+    expect(browserMock.tabs.remove).not.toHaveBeenCalled();
+  });
+
+  it("keeps both tabs when the other window won't come forward", async () => {
+    browserMock.windows.get.mockResolvedValue({ id: 2, focused: false });
+    const fresh = { id: 9, windowId: 1, url: existing.url, title: "ENG-1", active: true };
+    browserMock.tabs.query.mockResolvedValue([existing, fresh]);
+
+    onCreated({ id: 9, pendingUrl: existing.url });
+    onUpdated(9, { url: fresh.url, status: "complete" }, fresh);
+    await new Promise((r) => setTimeout(r, 180));
+
+    expect(browserMock.tabs.move).not.toHaveBeenCalled();
     expect(browserMock.tabs.remove).not.toHaveBeenCalled();
   });
 

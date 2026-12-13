@@ -6,7 +6,9 @@ import { isWebUrl, toOpenTab, type OpenTab } from "./types";
 
 // Background-side duplicate interception. A *newly created* tab that lands on a
 // page already open elsewhere is closed; foreground ones switch you to the
-// existing copy. Only a tab's first web URL is checked — navigating an existing
+// existing copy. Only tabs created already pointing at a web page count (a link,
+// another app): an address typed into a blank new tab is the user going there
+// on purpose. Only a tab's first web URL is checked — navigating an existing
 // tab is never intercepted. All local: no network, so it's instant.
 
 export const DEDUPE_ENABLED_KEY = "tabs:dedupe:enabled"; // storage.local, default on
@@ -78,7 +80,9 @@ export function registerDupeInterceptor(): void {
     })
     .catch(() => 0);
   browser.tabs.onCreated.addListener((tab: Tabs.Tab) => {
-    if (tab.id != null) {
+    // A blank new tab (⌘T) has no web address yet; whatever is typed into it is
+    // deliberate, so it is never treated as a duplicate.
+    if (tab.id != null && isWebUrl(tab.pendingUrl ?? tab.url)) {
       newTabs.set(tab.id, Date.now());
       void browser.storage.session.set({ [`${NEW_PREFIX}${tab.id}`]: Date.now() }).catch(() => {});
     }
@@ -138,20 +142,16 @@ async function checkNewTab(tabId: number, tab: Tabs.Tab): Promise<void> {
   if (decision.action === "none") return;
 
   const { existing } = decision;
+  // Navigation can change while storage or querying is in flight. Check before
+  // switching, so you're never taken away from a tab that has moved on.
+  if (!(await bothStillOn(tabId, existing.id, newTab.url))) return;
   if (decision.action === "switch") {
-    await activateTab(existing, newTab.windowId);
+    // Never carry a tab between windows for you: if its window won't come
+    // forward, leave the new tab open where you are.
+    if (!(await activateTab(existing, newTab.windowId, { move: false }))) return;
+    // And again after focusing, which takes a moment.
+    if (!(await bothStillOn(tabId, existing.id, newTab.url))) return;
   }
-  // Navigation can change while storage, querying or focus is in flight.
-  // Never close a tab that has moved on to another view.
-  const [current, target] = await Promise.all([
-    browser.tabs.get(tabId),
-    browser.tabs.get(existing.id),
-  ]);
-  if (
-    interceptKey(current.url ?? "") !== interceptKey(newTab.url) ||
-    interceptKey(target.url ?? "") !== interceptKey(newTab.url)
-  )
-    return;
   await browser.tabs.remove(tabId);
 
   const last: LastIntercept = { url: newTab.url, title: newTab.title, at: now };
@@ -163,4 +163,14 @@ async function checkNewTab(tabId: number, tab: Tabs.Tab): Promise<void> {
       ?.executeScript({ target: { tabId: existing.id }, func: showDupeToast, args: [newTab.url] })
       .catch(() => {});
   }
+}
+
+/** Whether the new tab and the existing copy both still show `url`. */
+async function bothStillOn(tabId: number, existingId: number, url: string): Promise<boolean> {
+  const [current, target] = await Promise.all([
+    browser.tabs.get(tabId),
+    browser.tabs.get(existingId),
+  ]);
+  const key = interceptKey(url);
+  return interceptKey(current.url ?? "") === key && interceptKey(target.url ?? "") === key;
 }

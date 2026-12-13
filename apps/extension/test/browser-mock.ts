@@ -15,6 +15,7 @@ export const browserMock = {
     create: vi.fn(),
     update: vi.fn().mockResolvedValue(undefined),
     remove: vi.fn(),
+    move: vi.fn().mockResolvedValue({}),
   },
   windows: {
     update: vi.fn().mockResolvedValue(undefined),
