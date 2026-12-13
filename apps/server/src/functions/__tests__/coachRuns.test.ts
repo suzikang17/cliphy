@@ -16,8 +16,7 @@ vi.mock("../../services/coach/chat.js", () => ({
   postBotMessage: (...a: unknown[]) => postBot(...a),
 }));
 
-const { sweepRuns, sweepRunsJob, RUN_SWEEP_JOB, RUN_STALE_MS, RUN_UNCLAIMED_MS } =
-  await import("../coachRuns.js");
+const { sweepRuns, RUN_STALE_MS, RUN_UNCLAIMED_MS } = await import("../coachRuns.js");
 
 const NOW = new Date("2026-11-15T12:00:00Z");
 const ago = (ms: number) => new Date(NOW.getTime() - ms).toISOString();
@@ -72,10 +71,6 @@ describe("runs nobody is looking after", () => {
   it("waits 15 minutes for a working runner and 30 for anyone to pick a run up", () => {
     expect(RUN_STALE_MS).toBe(15 * 60_000);
     expect(RUN_UNCLAIMED_MS).toBe(30 * 60_000);
-    expect(RUN_SWEEP_JOB).toMatchObject({
-      id: "coach-runs-sweep",
-      triggers: [{ cron: "*/5 * * * *" }],
-    });
   });
 
   it("fails a working run whose runner has been silent for 16 minutes, and says so", async () => {
@@ -143,12 +138,5 @@ describe("runs nobody is looking after", () => {
       "u1",
       expect.objectContaining({ kind: "run_finished", refId: "run1" }),
     );
-  });
-
-  it("runs as a job", async () => {
-    db = world([]);
-    const step = { run: async (_n: string, fn: () => Promise<unknown>) => fn() };
-    const result = await (sweepRunsJob as unknown as (a: unknown) => Promise<unknown>)({ step });
-    expect(result).toEqual({ failed: 0, quiet: 0 });
   });
 });

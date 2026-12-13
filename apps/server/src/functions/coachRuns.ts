@@ -1,5 +1,4 @@
 import type { CoachRun } from "@cliphy/shared";
-import { jobs } from "../lib/jobs.js";
 import { supabase } from "../lib/supabase.js";
 import { logger } from "../lib/logger.js";
 import { runnerQuiet } from "../services/coach/botMessages.js";
@@ -9,7 +8,6 @@ import { announceFinished, toRun } from "../services/coach/runs.js";
 const log = logger.child({ fn: "coach-runs-sweep" });
 
 type Row = Record<string, unknown>;
-type Step = { run: <T>(name: string, fn: () => Promise<T>) => Promise<T> };
 
 /** A working run whose runner has not checked in for this long has lost its runner. */
 export const RUN_STALE_MS = 15 * 60_000;
@@ -18,12 +16,6 @@ export const RUN_UNCLAIMED_MS = 30 * 60_000;
 
 /** How far back the sweep looks for ended runs Chat may not have heard about. */
 const RETELL_MS = 60 * 60_000;
-
-export const RUN_SWEEP_JOB = {
-  id: "coach-runs-sweep",
-  retries: 1,
-  triggers: [{ cron: "*/5 * * * *" }],
-} as const;
 
 /**
  * Nothing fails silently: a run whose runner went quiet is failed and Chat is
@@ -93,8 +85,3 @@ export async function sweepRuns(now: Date): Promise<{ failed: number; quiet: num
   }
   return { failed, quiet };
 }
-
-export const sweepRunsJob = jobs.define(
-  RUN_SWEEP_JOB as never,
-  (async ({ step }: { step: Step }) => step.run("sweep", () => sweepRuns(new Date()))) as never,
-);

@@ -449,37 +449,29 @@ export const reprocessBundle = jobs.define(RETRY_JOB as never, runBundle as neve
 /**
  * Safety net: nothing captured may sit unread. Re-announces bundles that were
  * stored but never read (the upload died before announcing them, or the job
- * died mid-run) and failed bundles that still have attempts left.
+ * died mid-run) and failed bundles that still have attempts left. Run by the
+ * hourly coach safety job.
  */
-export const sweepBundles = jobs.define(
-  { id: "coach-sweep-bundles", triggers: [{ cron: "*/10 * * * *" }] },
-  async ({ step }) => {
-    const stale = await step.run("find-stale", async () => {
-      const cutoff = new Date(Date.now() - STUCK_AFTER_MS).toISOString();
-      const [stuck, failed] = await Promise.all([
-        supabase
-          .from("coach_bundles")
-          .select("id, user_id")
-          .eq("status", "collecting")
-          .lt("last_message_at", cutoff)
-          .limit(100),
-        supabase
-          .from("coach_bundles")
-          .select("id, user_id")
-          .eq("status", "failed")
-          .lt("attempts", MAX_BUNDLE_ATTEMPTS)
-          .limit(100),
-      ]);
-      type Stale = { id: string; user_id: string };
-      return [...((stuck.data as Stale[]) ?? []), ...((failed.data as Stale[]) ?? [])];
-    });
-
-    for (const b of stale) {
-      await jobs.send({
-        name: "coach/bundle.retry",
-        data: { bundleId: b.id, userId: b.user_id },
-      });
-    }
-    return { resent: stale.length };
-  },
-);
+export async function sweepBundles(): Promise<number> {
+  const cutoff = new Date(Date.now() - STUCK_AFTER_MS).toISOString();
+  const [stuck, failed] = await Promise.all([
+    supabase
+      .from("coach_bundles")
+      .select("id, user_id")
+      .eq("status", "collecting")
+      .lt("last_message_at", cutoff)
+      .limit(100),
+    supabase
+      .from("coach_bundles")
+      .select("id, user_id")
+      .eq("status", "failed")
+      .lt("attempts", MAX_BUNDLE_ATTEMPTS)
+      .limit(100),
+  ]);
+  type Stale = { id: string; user_id: string };
+  const stale = [...((stuck.data as Stale[]) ?? []), ...((failed.data as Stale[]) ?? [])];
+  for (const b of stale) {
+    await jobs.send({ name: "coach/bundle.retry", data: { bundleId: b.id, userId: b.user_id } });
+  }
+  return stale.length;
+}

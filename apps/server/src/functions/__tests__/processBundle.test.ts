@@ -5,11 +5,11 @@ import type { Interpretation } from "../../services/coach/interpret.js";
 
 let db: FakeDb;
 vi.mock("../../lib/supabase.js", () => ({ supabase: { from: (t: string) => db.from(t) } }));
-const inngestSend = vi.fn();
+const jobsSend = vi.fn();
 vi.mock("../../lib/jobs.js", () => ({
   jobs: {
     define: (_c: unknown, fn: unknown) => fn,
-    send: (...a: unknown[]) => inngestSend(...a),
+    send: (...a: unknown[]) => jobsSend(...a),
   },
 }));
 vi.mock("../../lib/logger.js", () => ({
@@ -603,13 +603,10 @@ describe("coach bundle sweep", () => {
     layer("unit");
     epic("Coach");
     feature("Process bundle");
-    inngestSend.mockReset();
+    jobsSend.mockReset();
   });
 
-  const sweep = () =>
-    (sweepBundles as unknown as (a: unknown) => Promise<{ resent: number }>)({
-      step: { run: async (_n: string, fn: () => Promise<unknown>) => fn() },
-    });
+  const sweep = async () => ({ resent: await sweepBundles() });
 
   it("re-announces bundles that were never read and failed ones that still have attempts left", async () => {
     db = makeDb((op: Op) => {
@@ -620,11 +617,11 @@ describe("coach bundle sweep", () => {
     });
     const out = await sweep();
     expect(out.resent).toBe(2);
-    expect(inngestSend).toHaveBeenCalledWith({
+    expect(jobsSend).toHaveBeenCalledWith({
       name: "coach/bundle.retry",
       data: { bundleId: "b-stuck", userId: "u1" },
     });
-    expect(inngestSend).toHaveBeenCalledWith({
+    expect(jobsSend).toHaveBeenCalledWith({
       name: "coach/bundle.retry",
       data: { bundleId: "b-failed", userId: "u2" },
     });
@@ -643,6 +640,6 @@ describe("coach bundle sweep", () => {
   it("does nothing when there is nothing to sweep", async () => {
     db = makeDb(() => ({ data: [] }));
     expect((await sweep()).resent).toBe(0);
-    expect(inngestSend).not.toHaveBeenCalled();
+    expect(jobsSend).not.toHaveBeenCalled();
   });
 });

@@ -195,6 +195,12 @@ describe("coach reminders routes", () => {
       work_start: "09:00",
       work_end: "17:00",
     });
+    // Working hours move the coach timer: the coach is woken to set it again.
+    const { jobs } = await import("../../../lib/jobs.js");
+    expect(jobs.send).toHaveBeenCalledWith({
+      name: "coach/wake",
+      data: { userId: "test-user-id" },
+    });
   });
 
   it("clears working hours, which stops check-ins", async () => {

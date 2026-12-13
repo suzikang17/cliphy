@@ -17,10 +17,9 @@ vi.mock("../../services/coach/chat.js", () => ({
   postBotMessage: (...a: unknown[]) => postBot(...a),
 }));
 
-const { checkIns, CHECKIN_JOB } = await import("../coachCheckins.js");
+const { checkInWith } = await import("../coachCheckins.js");
 
-const step = { run: async (_n: string, fn: () => Promise<unknown>) => fn() };
-const run = () => (checkIns as unknown as (a: unknown) => Promise<{ sent: number }>)({ step });
+const run = async () => ({ sent: (await checkInWith("u1", new Date())) ? 1 : 0 });
 
 const settings = (over: Record<string, unknown> = {}) => ({
   user_id: "u1",
@@ -76,7 +75,7 @@ function world(w: World = {}) {
   });
 }
 
-describe("coach check-ins job", () => {
+describe("coach check-ins", () => {
   beforeEach(() => {
     layer("unit");
     epic("Coach");
@@ -201,13 +200,10 @@ describe("coach check-ins job", () => {
     expect((await run()).sent).toBe(0);
   });
 
-  it("carries on with everyone else when one person's settings are broken", async () => {
-    db = world({
-      users: [{ id: "broken" }, { id: "u1" }],
-      settingsFor: { broken: settings({ user_id: "broken", timezone: "Not/AZone" }) },
-    });
-    expect((await run()).sent).toBe(1);
-    expect(postBot).toHaveBeenCalledWith("u1", expect.objectContaining({ kind: "checkin" }));
+  it("fails loudly on a broken timezone instead of guessing one", async () => {
+    db = world({ settings: settings({ timezone: "Not/AZone" }) });
+    await expect(run()).rejects.toThrow();
+    expect(postBot).not.toHaveBeenCalled();
   });
 
   it("asks for a photo in the last half hour", async () => {
@@ -220,9 +216,5 @@ describe("coach check-ins job", () => {
       text: "Photo of where you got to?",
       refId: "2026-11-16:end",
     });
-  });
-
-  it("runs every 15 minutes", () => {
-    expect(CHECKIN_JOB).toMatchObject({ triggers: [{ cron: "*/15 * * * *" }] });
   });
 });

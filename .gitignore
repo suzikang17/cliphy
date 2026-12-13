@@ -47,3 +47,4 @@ apps/extension/icons-backup/
 # Cloudflare (wrangler)
 .dev.vars
 .wrangler/
+apps/server/.site/

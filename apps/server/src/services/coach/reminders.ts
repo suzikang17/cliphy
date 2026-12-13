@@ -1,6 +1,7 @@
 import { DEFAULT_COACH_SETTINGS, type CoachSettings, type WorkHours } from "@cliphy/shared";
 import { supabase } from "../../lib/supabase.js";
 import { logger } from "../../lib/logger.js";
+import { wakeCoach } from "../../lib/coachTimer.js";
 import { planReminders } from "./reminderPlan.js";
 import { hhmm } from "./time.js";
 
@@ -153,6 +154,12 @@ export async function syncTaskReminders(
       .eq("id", id)
       .eq("user_id", userId);
     if (error) ok = false;
+  }
+  if (upserts.length > 0 || cancelIds.length > 0) {
+    // The user's coach timer is set from their reminders: set it again.
+    await wakeCoach(userId).catch((err) =>
+      log.warn("Could not wake the coach after planning", { userId, err: String(err) }),
+    );
   }
   return ok;
 }

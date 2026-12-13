@@ -44,9 +44,7 @@ import { trailRoutes } from "./routes/trail.js";
 import { coachRoutes } from "./routes/coach/index.js";
 import { pairRoutes } from "./routes/pair.js";
 import { chatReply, learnJob } from "./functions/coachChat.js";
-import { checkIns } from "./functions/coachCheckins.js";
-import { sweepRunsJob } from "./functions/coachRuns.js";
-import { fireReminders, reconcileReminders, weeklyReview } from "./functions/coachReminders.js";
+import { coachSafety, coachWake } from "./functions/coachWake.js";
 import { purgeTrailCron } from "./functions/purge-trail.js";
 import { pollPodcastFeedsCron, processPodcastFeedPoll } from "./functions/pollPodcastFeeds.js";
 import { transcribePodcastEpisode } from "./functions/transcribePodcastEpisode.js";
@@ -54,7 +52,7 @@ import { transcribeVoiceNote } from "./functions/transcribeVoiceNote.js";
 import { visionClip } from "./functions/visionClip.js";
 import { extractClip, sweepStuckExtracts } from "./functions/extract-clip.js";
 import { buildDigest, weeklyDigestCron } from "./functions/digest.js";
-import { processBundle, reprocessBundle, sweepBundles } from "./functions/processBundle.js";
+import { processBundle, reprocessBundle } from "./functions/processBundle.js";
 
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS ?? "")
   .split(",")
@@ -119,14 +117,10 @@ const ALL_JOBS = [
   purgeTrailCron,
   processBundle,
   reprocessBundle,
-  sweepBundles,
-  fireReminders,
-  weeklyReview,
-  reconcileReminders,
+  coachWake,
+  coachSafety,
   chatReply,
   learnJob,
-  checkIns,
-  sweepRunsJob,
 ];
 
 // Until the cutover to Cloudflare, production runs the jobs on Inngest.

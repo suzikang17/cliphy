@@ -1,6 +1,4 @@
-import { jobs } from "../lib/jobs.js";
 import { supabase } from "../lib/supabase.js";
-import { logger } from "../lib/logger.js";
 import { checkIn } from "../services/coach/botMessages.js";
 import { postBotMessage } from "../services/coach/chat.js";
 import {
@@ -13,22 +11,25 @@ import { workHoursOf } from "../services/coach/reminders.js";
 import { sendPush } from "../services/push.js";
 import { hhmm, inQuietHours, localParts, zonedToUtc } from "../services/coach/time.js";
 
-const log = logger.child({ fn: "coach-checkins" });
-
 type Row = Record<string, unknown>;
-type Step = { run: <T>(name: string, fn: () => Promise<T>) => Promise<T> };
 
 /** Do not interrupt someone who wrote to the bot this recently. */
 const RECENTLY_MS = 10 * 60_000;
 
-export const CHECKIN_JOB = {
-  id: "coach-checkins",
-  retries: 1,
-  triggers: [{ cron: "*/15 * * * *" }],
-} as const;
-
-/** Check in with one user if it is the moment to. Returns whether a check-in went out. */
-async function checkInWith(userId: string, now: Date): Promise<boolean> {
+/**
+ * Inside the hours she set, check in: what are you on, still on it, a photo at
+ * the end. Nothing happens without working hours or a timezone, outside those
+ * hours, while she is mid-conversation with the bot, or once a couple of
+ * check-ins have gone unanswered that day. Called when her coach timer wakes
+ * (coachWake.ts), which wakes every 15 minutes inside working hours.
+ *
+ * A check-in is a chat message keyed on the day and its place in it, so two
+ * wakes in the same window say it once; the notification only goes out when
+ * the message was actually new.
+ *
+ * Check in with one user if it is the moment to. Returns whether a check-in went out.
+ */
+export async function checkInWith(userId: string, now: Date): Promise<boolean> {
   const { data: settingsRow } = await supabase
     .from("coach_settings")
     .select("*")
@@ -117,34 +118,3 @@ async function checkInWith(userId: string, now: Date): Promise<boolean> {
   }).catch(() => {});
   return true;
 }
-
-/**
- * Inside the hours she set, check in: what are you on, still on it, a photo at
- * the end. Nothing happens without working hours or a timezone, outside those
- * hours, while she is mid-conversation with the bot, or once a couple of
- * check-ins have gone unanswered that day.
- *
- * A check-in is a chat message keyed on the day and its place in it, so two
- * runs in the same window say it once; the notification only goes out when
- * the message was actually new.
- */
-export const checkIns = jobs.define(
-  CHECKIN_JOB as never,
-  (async ({ step }: { step: Step }) => {
-    const sent = await step.run("check-in", async () => {
-      const now = new Date();
-      const { data: users } = await supabase.from("users").select("id").eq("coach_enabled", true);
-      let count = 0;
-      for (const user of (users as { id: string }[]) ?? []) {
-        try {
-          if (await checkInWith(user.id, now)) count++;
-        } catch (err) {
-          // One person's bad settings must not stop everyone after them.
-          log.warn("Check-in failed", { userId: user.id, err: String(err) });
-        }
-      }
-      return count;
-    });
-    return { sent };
-  }) as never,
-);

@@ -1,3 +1,4 @@
+import { wakeCoach } from "../../lib/coachTimer.js";
 import { Hono } from "hono";
 import type { CoachHealth } from "@cliphy/shared";
 import type { AppEnv } from "../../env.js";
@@ -101,6 +102,8 @@ settingsRoutes.patch("/", async (c) => {
     const ids = ((data as { id: string }[]) ?? []).map((t) => t.id);
     if (ids.length > 0) await syncTaskReminders(userId, ids);
   }
+  // Quiet hours, working hours and the review time all move the coach timer.
+  await wakeCoach(userId).catch(() => {});
 
   return c.json({ settings: await loadSettings(userId) });
 });

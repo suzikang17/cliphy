@@ -23,22 +23,19 @@ vi.mock("../../services/coach/reminders.js", async (orig) => ({
   syncTaskReminders: (...a: unknown[]) => syncReminders(...a),
 }));
 
-const { fireReminders, weeklyReview, reconcileReminders, FIRE_JOB } =
-  await import("../coachReminders.js");
+const { fireDue, reviewUser, reconcileReminders } = await import("../coachReminders.js");
 
 // Saturday 14 Nov 2026, 09:00 in Los Angeles.
 const NOW = "2026-11-14T17:00:00.000Z";
 const steps: string[] = [];
 const step = {
-  run: async (name: string, fn: () => Promise<unknown>) => {
+  run: async <T>(name: string, fn: () => Promise<T>): Promise<T> => {
     steps.push(name);
     return fn();
   },
 };
-const fire = () =>
-  (fireReminders as unknown as (a: unknown) => Promise<Record<string, number>>)({ step });
-const review = () =>
-  (weeklyReview as unknown as (a: unknown) => Promise<{ sent: number }>)({ step });
+const fire = () => fireDue(step, "u1");
+const review = async () => ({ sent: (await reviewUser("u1", new Date())) ? 1 : 0 });
 
 const task = (over: Record<string, unknown> = {}) => ({
   id: "t1",
@@ -92,7 +89,7 @@ function world(w: World = {}) {
 const reminderUpdates = () =>
   db.ops.filter((o) => o.table === "coach_reminders" && o.action === "update");
 
-describe("coach fireReminders", () => {
+describe("coach fireDue", () => {
   beforeEach(() => {
     layer("unit");
     epic("Coach");
@@ -149,7 +146,7 @@ describe("coach fireReminders", () => {
     });
     await fire();
     expect(steps).toEqual(["claim", "send-r1", "send-r2", "resend"]);
-    expect(FIRE_JOB).toMatchObject({ concurrency: 1, triggers: [{ cron: "* * * * *" }] });
+    expect(reminderUpdates()[0].filters).toContainEqual(["eq", "user_id", "u1"]);
   });
 
   it("puts every reminder it sends into the chat thread too, with buttons", async () => {
@@ -439,7 +436,7 @@ describe("coach fireReminders", () => {
   });
 });
 
-describe("coach weeklyReview", () => {
+describe("coach reviewUser", () => {
   beforeEach(() => {
     layer("unit");
     epic("Coach");
@@ -527,8 +524,7 @@ describe("coach reminder reconcile", () => {
     syncReminders.mockResolvedValue(true);
   });
 
-  const reconcile = () =>
-    (reconcileReminders as unknown as (a: unknown) => Promise<{ repaired: number }>)({ step });
+  const reconcile = async () => ({ repaired: await reconcileReminders() });
 
   it("plans reminders for a dated open task that has none", async () => {
     db = makeDb((op: Op) => {
