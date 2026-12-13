@@ -55,3 +55,10 @@ title: "Day 78 — The duplicate-tab blocker stopped hijacking new tabs"
 - Pushing a migration applies it in production on the Vercel build; 055 is name-independent (drops whatever check covers `scope`) and tested in pglite.
 - `expo-share-intent` is pinned to 6.0.0 because the patch is keyed to that version.
 - The new JS ships OTA only to builds with the new native fingerprint; older installs keep the old behaviour until they update from TestFlight.
+
+## Later: Library a page at a time
+
+- `GET /queue` takes `?limit`, `?offset`, `?category` and answers `nextOffset` (9b4288e); without `limit` it is unchanged for the extension and web.
+- The phone loads 30 clips, then the next 30 near the end of the scroll; category chips filter on the server; a refresh replaces the top page and keeps what was scrolled to (`lib/libraryPages.ts`). The skeleton cards are replaced by `ClipLoader` (three hopping cards and changing lines; holds still with Reduce Motion) (2cc8334).
+- Checked in the Mac app's browser preview (fake data) with the list request held back: loader, then list.
+- TestFlight build from 02d601c succeeded (run 49143862314), so the patched share-extension Swift compiles.
