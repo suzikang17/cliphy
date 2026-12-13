@@ -5,6 +5,7 @@ import {
   ipcMain,
   Menu,
   nativeImage,
+  Notification,
   protocol,
   shell,
   Tray,
@@ -42,6 +43,7 @@ import {
 } from "../../mac-helper/src/store.js";
 import { ApiError, syncOnce } from "../../mac-helper/src/sync.js";
 import { createAppServer } from "./appServer.js";
+import { dropFiles, dropText, readImageFile, type DropDeps, type PageChoice } from "./drop.js";
 import { claudeCode, mcpCommand, type ClaudeCodeStatus, type ShellResult } from "./claudeCode.js";
 import { fakeApi } from "./fakeApi.js";
 import { Controller, type AddHistory, type AppState, type NewPerson } from "./controller.js";
@@ -266,6 +268,39 @@ function drawTray(state: AppState): void {
   );
 }
 
+/** What a drop on the menu-bar icon uses: the Mac's key, a notification, and a menu for pages. */
+function dropDeps(icon: Tray): DropDeps {
+  return {
+    apiUrl: API_URL,
+    apiKey: () => loadConfig(DIR)?.apiKey ?? null,
+    fetch: (url, init) => fetch(url, init),
+    readImage: (file) => readImageFile(file),
+    notify: (title, body) => new Notification({ title, body }).show(),
+    choose: (url, count) =>
+      new Promise<PageChoice>((resolve) => {
+        const host = (() => {
+          try {
+            return new URL(url).hostname;
+          } catch {
+            return url;
+          }
+        })();
+        const menu = Menu.buildFromTemplate([
+          { label: host, enabled: false },
+          { label: "Save link", click: () => resolve("link") },
+          {
+            label: count ? `Save ${count} image${count === 1 ? "" : "s"}` : "No images found",
+            enabled: !!count,
+            click: () => resolve("images"),
+          },
+        ]);
+        // A click lands after the menu closes; closing without one is a no.
+        menu.once("menu-will-close", () => setTimeout(() => resolve(null), 300));
+        icon.popUpContextMenu(menu);
+      }),
+  };
+}
+
 /** Setup is finished once the Mac is connected and may read Messages. */
 const setupDone = (): boolean => Boolean(loadConfig(DIR)) && canReadMessages();
 
@@ -484,6 +519,10 @@ if (!app.requestSingleInstanceLock()) {
     );
     icon.setTemplateImage(true);
     tray = new Tray(icon);
+    // Drop images or links on the icon to save them.
+    const drops = dropDeps(tray);
+    tray.on("drop-files", (_event, files) => void dropFiles(files, drops));
+    tray.on("drop-text", (_event, text) => void dropText(text, drops));
     log(`Started ${app.getVersion()} (${loadConfig(DIR) ? "connected" : "not connected"}).`);
     drawTray(controller.state);
 
