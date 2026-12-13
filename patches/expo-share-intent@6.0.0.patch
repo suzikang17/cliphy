@@ -1,0 +1,264 @@
+diff --git a/plugin/build/ios/ShareExtensionViewController.swift b/plugin/build/ios/ShareExtensionViewController.swift
+index 0911a9e80f9556353e47324a7244daee704aaf71..6683aef240b23365278fae0a3f71ed76f4d51212 100644
+--- a/plugin/build/ios/ShareExtensionViewController.swift
++++ b/plugin/build/ios/ShareExtensionViewController.swift
+@@ -4,10 +4,12 @@
+  * inspired by :
+  *  - https://ajith-ab.github.io/react-native-receive-sharing-intent/docs/ios#create-share-extension
+  */
++import ImageIO
+ import MobileCoreServices
+ import Photos
+ import Social
+ import UIKit
++import UniformTypeIdentifiers
+ 
+ class ShareViewController: UIViewController {
+   let hostAppGroupIdentifier = "<GROUPIDENTIFIER>"
+@@ -40,6 +42,13 @@ class ShareViewController: UIViewController {
+         dismissWithError(message: "No content found")
+         return
+       }
++      // Cliphy: save here when we can, so sharing never opens the app.
++      if await CliphyFastShare.trySave(
++        controller: self, context: extensionContext, attachments: attachments,
++        groupId: self.hostAppGroupIdentifier)
++      {
++        return
++      }
+       for (index, attachment) in (attachments).enumerated() {
+         if attachment.hasItemConformingToTypeIdentifier(imageContentType) {
+           await handleImages(content: content, attachment: attachment, index: index)
+@@ -781,3 +790,232 @@ extension Array {
+     return Int(index) < count ? self[Int(index)] : nil
+   }
+ }
++
++// MARK: - Cliphy fast share
++//
++// Saves a shared link or image straight to Cliphy from the share sheet, with
++// the share-only key the app leaves in the App Group (apps/mobile/modules/
++// cliphy-share-store). Returns false to fall back to opening the app: no key
++// yet, or the share might be meant for Chat (the coach is on and it is more
++// than a link). A link that can't be sent now is queued for the app to send.
++enum CliphyFastShare {
++  static let keyName = "cliphyShareKey"
++  static let apiUrlName = "cliphyApiUrl"
++  static let coachName = "cliphyCoachOn"
++  static let queueName = "cliphyShareQueue"
++  static let filesFolder = "CliphyShares"
++  static let cardTag = 7_071
++
++  @MainActor
++  static func trySave(
++    controller: UIViewController, context: NSExtensionContext, attachments: [NSItemProvider],
++    groupId: String
++  ) async -> Bool {
++    guard let defaults = UserDefaults(suiteName: groupId),
++      let key = defaults.string(forKey: keyName), !key.isEmpty,
++      let apiUrl = defaults.string(forKey: apiUrlName), !apiUrl.isEmpty
++    else { return false }
++    let coachOn = defaults.bool(forKey: coachName)
++
++    let imageType = UTType.image.identifier
++    let images = attachments.filter { $0.hasItemConformingToTypeIdentifier(imageType) }
++    if !images.isEmpty {
++      // Only pictures, and only when they can't be meant for Chat.
++      guard images.count == attachments.count, !coachOn else { return false }
++      var files: [URL] = []
++      for provider in images {
++        guard let file = await prepareImage(provider, groupId: groupId) else { return false }
++        files.append(file)
++      }
++      for file in files { uploadImage(file: file, apiUrl: apiUrl, key: key, groupId: groupId) }
++      showCard(controller, text: files.count == 1 ? "Saved to Cliphy" : "Saved \(files.count) to Cliphy", done: true)
++      finish(context, after: 0.7)
++      return true
++    }
++
++    guard let shared = await sharedText(attachments),
++      let link = linkToSave(shared, coachOn: coachOn)
++    else { return false }
++    showCard(controller, text: "Saving…", done: false)
++    let sent = await postLink(link, apiUrl: apiUrl, key: key, defaults: defaults)
++    if !sent { enqueue(kind: "link", value: link, defaults: defaults) }
++    showCard(controller, text: "Saved to Cliphy", done: true)
++    finish(context, after: 0.6)
++    return true
++  }
++
++  /// The link in what was shared, if it's one to save without asking (as the app decides).
++  static func linkToSave(_ text: String, coachOn: Bool) -> String? {
++    let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
++    guard let range = t.range(of: "https?://[^\\s]+", options: .regularExpression) else { return nil }
++    let url = String(t[range])
++    if t == url { return url }
++    let xPost = "https?://(www\\.)?(x\\.com|twitter\\.com)/[^\\s/]+/status/[0-9]+"
++    if t.range(of: xPost, options: [.regularExpression, .caseInsensitive]) != nil { return url }
++    return coachOn ? nil : url
++  }
++
++  static func sharedText(_ attachments: [NSItemProvider]) async -> String? {
++    let urlType = UTType.url.identifier
++    let fileUrlType = UTType.fileURL.identifier
++    let textType = UTType.text.identifier
++    for provider in attachments {
++      if provider.hasItemConformingToTypeIdentifier(urlType)
++        && !provider.hasItemConformingToTypeIdentifier(fileUrlType)
++      {
++        if let item = await load(provider, urlType) {
++          if let url = item as? URL { return url.absoluteString }
++          if let text = item as? String { return text }
++        }
++      } else if provider.hasItemConformingToTypeIdentifier(textType) {
++        if let text = await load(provider, textType) as? String { return text }
++      }
++    }
++    return nil
++  }
++
++  static func load(_ provider: NSItemProvider, _ type: String) async -> NSSecureCoding? {
++    return try? await provider.loadItem(forTypeIdentifier: type)
++  }
++
++  /// POST /api/clips. True when Cliphy has it (saved, or already saved).
++  static func postLink(_ link: String, apiUrl: String, key: String, defaults: UserDefaults) async -> Bool {
++    guard let endpoint = URL(string: apiUrl + "/api/clips"),
++      let body = try? JSONSerialization.data(withJSONObject: ["url": link])
++    else { return false }
++    var request = URLRequest(url: endpoint, timeoutInterval: 5)
++    request.httpMethod = "POST"
++    request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
++    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
++    request.httpBody = body
++    guard let (_, response) = try? await URLSession.shared.data(for: request),
++      let status = (response as? HTTPURLResponse)?.statusCode
++    else { return false }
++    // A key that no longer works: forget it, so shares open the app until it makes a new one.
++    if status == 401 || status == 403 { defaults.removeObject(forKey: keyName) }
++    return (200..<300).contains(status) || status == 409
++  }
++
++  static func enqueue(kind: String, value: String, defaults: UserDefaults) {
++    var queue = defaults.array(forKey: queueName) as? [[String: String]] ?? []
++    queue.append(["kind": kind, "value": value])
++    defaults.set(queue, forKey: queueName)
++  }
++
++  static func folder(_ groupId: String) -> URL? {
++    guard
++      let container = FileManager.default.containerURL(
++        forSecurityApplicationGroupIdentifier: groupId)
++    else { return nil }
++    let folder = container.appendingPathComponent(filesFolder)
++    try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
++    // Uploads finish in the background; clear out copies older than two days.
++    let old = Date().addingTimeInterval(-2 * 24 * 60 * 60)
++    if let files = try? FileManager.default.contentsOfDirectory(
++      at: folder, includingPropertiesForKeys: [.contentModificationDateKey])
++    {
++      for file in files {
++        let modified = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?
++          .contentModificationDate
++        if let modified = modified, modified < old { try? FileManager.default.removeItem(at: file) }
++      }
++    }
++    return folder
++  }
++
++  /// A JPEG copy at most 2000 px on its long side, in the shared container.
++  static func prepareImage(_ provider: NSItemProvider, groupId: String) async -> URL? {
++    let item = await load(provider, UTType.image.identifier)
++    var source: CGImageSource?
++    if let url = item as? URL {
++      source = CGImageSourceCreateWithURL(url as CFURL, nil)
++    } else if let data = item as? Data {
++      source = CGImageSourceCreateWithData(data as CFData, nil)
++    } else if let image = item as? UIImage, let data = image.jpegData(compressionQuality: 0.9) {
++      source = CGImageSourceCreateWithData(data as CFData, nil)
++    }
++    guard let imageSource = source else { return nil }
++    let options: [CFString: Any] = [
++      kCGImageSourceCreateThumbnailFromImageAlways: true,
++      kCGImageSourceCreateThumbnailWithTransform: true,
++      kCGImageSourceThumbnailMaxPixelSize: 2000,
++    ]
++    guard let cgImage = CGImageSourceCreateThumbnailAtIndex(imageSource, 0, options as CFDictionary),
++      let jpeg = UIImage(cgImage: cgImage).jpegData(compressionQuality: 0.8),
++      let folder = folder(groupId)
++    else { return nil }
++    let file = folder.appendingPathComponent(UUID().uuidString + ".jpg")
++    do { try jpeg.write(to: file) } catch { return nil }
++    return file
++  }
++
++  /// POST /api/clips/image in a background session: it goes on after the sheet closes.
++  static func uploadImage(file: URL, apiUrl: String, key: String, groupId: String) {
++    guard let endpoint = URL(string: apiUrl + "/api/clips/image") else { return }
++    var request = URLRequest(url: endpoint)
++    request.httpMethod = "POST"
++    request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
++    request.setValue("image/jpeg", forHTTPHeaderField: "Content-Type")
++    let config = URLSessionConfiguration.background(
++      withIdentifier: "com.cliphy.share." + UUID().uuidString)
++    config.sharedContainerIdentifier = groupId
++    let session = URLSession(configuration: config)
++    session.uploadTask(with: request, fromFile: file).resume()
++    session.finishTasksAndInvalidate()
++  }
++
++  @MainActor
++  static func showCard(_ controller: UIViewController, text: String, done: Bool) {
++    let root = controller.view!
++    root.viewWithTag(cardTag)?.removeFromSuperview()
++    root.backgroundColor = UIColor.black.withAlphaComponent(0.2)
++
++    let card = UIView()
++    card.tag = cardTag
++    card.backgroundColor = .systemBackground
++    card.layer.cornerRadius = 18
++    card.translatesAutoresizingMaskIntoConstraints = false
++
++    let stack = UIStackView()
++    stack.axis = .vertical
++    stack.alignment = .center
++    stack.spacing = 10
++    stack.translatesAutoresizingMaskIntoConstraints = false
++
++    if done {
++      let icon = UIImageView(image: UIImage(systemName: "checkmark.circle.fill"))
++      icon.tintColor = .systemGreen
++      icon.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 36)
++      stack.addArrangedSubview(icon)
++    } else {
++      let spinner = UIActivityIndicatorView(style: .large)
++      spinner.startAnimating()
++      stack.addArrangedSubview(spinner)
++    }
++    let label = UILabel()
++    label.text = text
++    label.font = .preferredFont(forTextStyle: .headline)
++    label.textColor = .label
++    stack.addArrangedSubview(label)
++
++    card.addSubview(stack)
++    root.addSubview(card)
++    NSLayoutConstraint.activate([
++      card.centerXAnchor.constraint(equalTo: root.centerXAnchor),
++      card.centerYAnchor.constraint(equalTo: root.centerYAnchor),
++      card.widthAnchor.constraint(greaterThanOrEqualToConstant: 200),
++      stack.topAnchor.constraint(equalTo: card.topAnchor, constant: 22),
++      stack.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -22),
++      stack.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 28),
++      stack.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -28),
++    ])
++  }
++
++  @MainActor
++  static func finish(_ context: NSExtensionContext, after delay: Double) {
++    DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
++      context.completeRequest(returningItems: [], completionHandler: nil)
++    }
++  }
++}
++

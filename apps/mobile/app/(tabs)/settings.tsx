@@ -3,6 +3,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useEffect, useState } from "react";
 import * as WebBrowser from "expo-web-browser";
 import { signOut } from "../../lib/auth";
+import { forgetShareSheet } from "../../lib/shareSheet";
+import { clearLibraryCache } from "../../lib/libraryCache";
 import { supabase } from "../../lib/supabase";
 import { getUsage, createPortal } from "../../lib/api";
 import { brutalShadowSm } from "../../lib/theme";
@@ -23,6 +25,11 @@ export default function SettingsScreen() {
 
   async function handleSignOut() {
     try {
+      // While still signed in: the share sheet's key is revoked, and this
+      // account's Library copy leaves the phone.
+      const { data } = await supabase.auth.getSession();
+      await forgetShareSheet().catch(() => {});
+      if (data.session?.user.id) await clearLibraryCache(data.session.user.id);
       await signOut();
     } catch (err: unknown) {
       Alert.alert("Error", err instanceof Error ? err.message : "Unknown error");

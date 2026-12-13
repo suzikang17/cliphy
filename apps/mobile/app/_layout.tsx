@@ -23,6 +23,7 @@ import {
 } from "../lib/coachNotifications";
 import { couldBeRequest, setPendingShare, type PendingShare } from "../lib/shareStore";
 import { shareOutbox } from "../lib/savedShares";
+import { setUpShareSheet, takeQueuedShares } from "../lib/shareSheet";
 import { SendToChatSheet } from "../components/coach/SendToChatSheet";
 import { DesktopShell } from "../components/coach/DesktopShell";
 import { useCoachTheme } from "../components/coach/ui";
@@ -211,14 +212,28 @@ export default function RootLayout() {
 
   // Links still waiting from an earlier share (the app was put away, or there
   // was no network) go out when signed in and each time the app comes forward.
+  // What the share sheet couldn't send itself joins them.
   useEffect(() => {
     if (!session || DESKTOP) return;
-    void shareOutbox.flush();
+    const send = async () => {
+      for (const item of takeQueuedShares()) await shareOutbox.add(item.url, item.kind);
+      await shareOutbox.flush();
+    };
+    void send().catch(() => {});
     const sub = AppState.addEventListener("change", (next) => {
-      if (next === "active") void shareOutbox.flush();
+      if (next === "active") void send().catch(() => {});
     });
     return () => sub.remove();
   }, [session]);
+
+  // The share sheet saves without opening the app once it holds a key for
+  // this account (iOS). With the coach on, images and longer text still come
+  // here, to ask whether they go to Chat or to the Library.
+  const shareSheetUser = session?.user.id ?? null;
+  useEffect(() => {
+    if (!shareSheetUser || DESKTOP || coachStatus === "unknown") return;
+    void setUpShareSheet(shareSheetUser, coachStatus === "on").catch(() => {});
+  }, [shareSheetUser, coachStatus]);
 
   // On cliphy.app, an account without the coach has nothing to see here.
   useEffect(() => {

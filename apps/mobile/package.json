@@ -32,7 +32,7 @@
     "expo-notifications": "~55.0.18",
     "expo-router": "^55.0.12",
     "expo-secure-store": "^55.0.13",
-    "expo-share-intent": "^6.0.0",
+    "expo-share-intent": "6.0.0",
     "expo-splash-screen": "^55.0.17",
     "expo-status-bar": "~55.0.5",
     "expo-updates": "~55.0.24",

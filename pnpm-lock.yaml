@@ -8,6 +8,11 @@ overrides:
   react: 19.2.0
   react-dom: 19.2.0
 
+patchedDependencies:
+  expo-share-intent@6.0.0:
+    hash: 1f7e32eba13194f1904374ffbae442162d0c4a341720574b0c7ba3fac1069015
+    path: patches/expo-share-intent@6.0.0.patch
+
 importers:
 
   .:
@@ -213,8 +218,8 @@ importers:
         specifier: ^55.0.13
         version: 55.0.13(expo@55.0.14)
       expo-share-intent:
-        specifier: ^6.0.0
-        version: 6.0.0(expo-constants@55.0.13)(expo-linking@55.0.12)(expo@55.0.14)(react-native@0.83.4(@babel/core@7.29.0)(@react-native/metro-config@0.85.0(@babel/core@7.29.0))(@types/react@19.2.14)(react@19.2.0))(react@19.2.0)
+        specifier: 6.0.0
+        version: 6.0.0(patch_hash=1f7e32eba13194f1904374ffbae442162d0c4a341720574b0c7ba3fac1069015)(expo-constants@55.0.13)(expo-linking@55.0.12)(expo@55.0.14)(react-native@0.83.4(@babel/core@7.29.0)(@react-native/metro-config@0.85.0(@babel/core@7.29.0))(@types/react@19.2.14)(react@19.2.0))(react@19.2.0)
       expo-splash-screen:
         specifier: ^55.0.17
         version: 55.0.17(expo@55.0.14)(typescript@5.9.3)
@@ -19234,7 +19239,7 @@ snapshots:
 
   expo-server@55.0.7: {}
 
-  expo-share-intent@6.0.0(expo-constants@55.0.13)(expo-linking@55.0.12)(expo@55.0.14)(react-native@0.83.4(@babel/core@7.29.0)(@react-native/metro-config@0.85.0(@babel/core@7.29.0))(@types/react@19.2.14)(react@19.2.0))(react@19.2.0):
+  expo-share-intent@6.0.0(patch_hash=1f7e32eba13194f1904374ffbae442162d0c4a341720574b0c7ba3fac1069015)(expo-constants@55.0.13)(expo-linking@55.0.12)(expo@55.0.14)(react-native@0.83.4(@babel/core@7.29.0)(@react-native/metro-config@0.85.0(@babel/core@7.29.0))(@types/react@19.2.14)(react@19.2.0))(react@19.2.0):
     dependencies:
       '@expo/config-plugins': 55.0.8
       expo: 55.0.14(@babel/core@7.29.0)(@expo/dom-webview@55.0.5)(@expo/metro-runtime@55.0.9)(expo-router@55.0.12)(react-dom@19.2.0(react@19.2.0))(react-native-worklets@0.8.1(@babel/core@7.29.0)(@react-native/metro-config@0.85.0(@babel/core@7.29.0))(react-native@0.83.4(@babel/core@7.29.0)(@react-native/metro-config@0.85.0(@babel/core@7.29.0))(@types/react@19.2.14)(react@19.2.0))(react@19.2.0))(react-native@0.83.4(@babel/core@7.29.0)(@react-native/metro-config@0.85.0(@babel/core@7.29.0))(@types/react@19.2.14)(react@19.2.0))(react@19.2.0)(typescript@5.9.3)
