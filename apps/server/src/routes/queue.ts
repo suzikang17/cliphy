@@ -6,8 +6,9 @@ import { supabase } from "../lib/supabase.js";
 import { jobs } from "../lib/jobs.js";
 import { extractVideoId, PLAN_LIMITS, PRO_FEATURES } from "@cliphy/shared";
 import { toSummary } from "../lib/mappers.js";
+import type { Summary } from "@cliphy/shared";
 import { enqueueVideo } from "../services/enqueue-video.js";
-import { resolveClipImage } from "../lib/storage.js";
+import { resolveClipImages } from "../lib/storage.js";
 
 // Columns to select on list/search queries — omits heavy vector + raw transcript columns.
 const CLIP_LIST_COLS =
@@ -20,9 +21,30 @@ export const queueRoutes = new Hono<AppEnv>();
 // All queue routes require authentication
 queueRoutes.use("*", authMiddleware);
 
-// GET / — List user's queue items
+/** A clip's text in the lean list: enough for a card, not the whole article. */
+const LEAN_CONTENT_CHARS = 800;
+
+/**
+ * The list without what only a clip's own page shows: text cut to a card's
+ * worth, no translations, the summary without key points or timestamps. The
+ * page fetches the whole clip (GET /summaries/:id).
+ */
+function lean(item: Summary): Summary {
+  const out: Summary = { ...item };
+  if (out.content && out.content.length > LEAN_CONTENT_CHARS) {
+    out.content = out.content.slice(0, LEAN_CONTENT_CHARS);
+  }
+  delete (out as { translations?: unknown }).translations;
+  if (out.summaryJson) {
+    out.summaryJson = { summary: out.summaryJson.summary, keyPoints: [], timestamps: [] };
+  }
+  return out;
+}
+
+// GET / — List user's queue items. ?lean=1: the light list (the phone's Library).
 queueRoutes.get("/", async (c) => {
   const userId = c.get("userId");
+  const leanList = c.req.query("lean") === "1";
 
   const { data: rows, error } = await supabase
     .from("clips")
@@ -35,7 +57,8 @@ queueRoutes.get("/", async (c) => {
     return c.json({ error: "Failed to fetch queue" }, 500);
   }
 
-  const items = await Promise.all((rows ?? []).map((r) => resolveClipImage(toSummary(r))));
+  const all = (rows ?? []).map((r) => toSummary(r));
+  const items = await resolveClipImages(leanList ? all.map(lean) : all);
   return c.json({ items });
 });
 

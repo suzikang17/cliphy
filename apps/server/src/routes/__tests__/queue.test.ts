@@ -44,6 +44,7 @@ vi.mock("../../lib/supabase.js", () => ({
     {
       get(_, prop) {
         if (prop === "auth") return { getUser: vi.fn() };
+        if (prop === "storage") return (supabaseMock as unknown as { storage: unknown }).storage;
         if (prop === "rpc")
           return (...args: unknown[]) =>
             (supabaseMock.rpc as (...a: unknown[]) => unknown)(...args);
@@ -486,6 +487,74 @@ describe("Queue", () => {
       const json = await res.json();
       expect(json.items).toHaveLength(1);
       expect(json.items[0].videoId).toBe("abc12345678");
+    });
+
+    const longText = "x".repeat(5000);
+    const fullRows = [
+      {
+        id: "web-1",
+        user_id: "test-user-id",
+        source_type: "web",
+        content: longText,
+        translations: { es: { summary: "hola", keyPoints: ["a"], timestamps: [] } },
+        summary_json: { summary: "short", keyPoints: ["k1", "k2"], timestamps: [] },
+        status: "completed",
+        created_at: "2026-02-20T10:00:00Z",
+        updated_at: "2026-02-20T10:00:00Z",
+      },
+      ...["u/1.jpg", "u/2.jpg"].map((path, i) => ({
+        id: `img-${i}`,
+        user_id: "test-user-id",
+        source_type: "image",
+        hero_image_url: path,
+        status: "completed",
+        created_at: "2026-02-20T10:00:00Z",
+        updated_at: "2026-02-20T10:00:00Z",
+      })),
+    ];
+
+    function withStorage() {
+      const createSignedUrls = vi.fn(async (paths: string[]) => ({
+        data: paths.map((p) => ({ path: p, signedUrl: `https://signed/${p}` })),
+        error: null,
+      }));
+      supabaseMock = {
+        from: vi.fn().mockReturnValue(mockChain({ data: fullRows.map((r) => ({ ...r })) })),
+        rpc: vi.fn(),
+        storage: { from: vi.fn(() => ({ createSignedUrls })) },
+      } as unknown as ReturnType<typeof mockChain>;
+      return createSignedUrls;
+    }
+
+    it("signs every image in one storage call", async () => {
+      const createSignedUrls = withStorage();
+      const app = await createApp();
+      const json = await (await app.request("/queue")).json();
+      expect(createSignedUrls).toHaveBeenCalledTimes(1);
+      expect(createSignedUrls).toHaveBeenCalledWith(["u/1.jpg", "u/2.jpg"], 3600);
+      expect(json.items[1].heroImageUrl).toBe("https://signed/u/1.jpg");
+    });
+
+    it("the full list is unchanged without ?lean", async () => {
+      withStorage();
+      const app = await createApp();
+      const json = await (await app.request("/queue")).json();
+      expect(json.items[0].content).toHaveLength(5000);
+      expect(json.items[0].summaryJson.keyPoints).toEqual(["k1", "k2"]);
+    });
+
+    it("?lean=1 sends a card's worth: text cut, no translations, short summary", async () => {
+      withStorage();
+      const app = await createApp();
+      const json = await (await app.request("/queue?lean=1")).json();
+      expect(json.items[0].content).toHaveLength(800);
+      expect(json.items[0].translations).toBeUndefined();
+      expect(json.items[0].summaryJson).toEqual({
+        summary: "short",
+        keyPoints: [],
+        timestamps: [],
+      });
+      expect(json.items[2].heroImageUrl).toBe("https://signed/u/2.jpg");
     });
   });
 

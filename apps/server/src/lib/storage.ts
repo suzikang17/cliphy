@@ -31,6 +31,36 @@ export async function resolveClipImage<T extends { sourceType: string; heroImage
   return clip;
 }
 
+/**
+ * The same for a whole list, in one storage call instead of one per image
+ * (a library with many images otherwise waits on each signing in turn).
+ */
+export async function resolveClipImages<T extends { sourceType: string; heroImageUrl?: string }>(
+  clips: T[],
+): Promise<T[]> {
+  const paths = [
+    ...new Set(
+      clips
+        .filter(
+          (c) => c.sourceType === "image" && c.heroImageUrl && !/^https?:/.test(c.heroImageUrl),
+        )
+        .map((c) => c.heroImageUrl as string),
+    ),
+  ];
+  if (paths.length === 0) return clips;
+  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrls(paths, 60 * 60);
+  if (error || !data) return clips;
+  const signed = new Map(
+    data.filter((d) => d.signedUrl && d.path).map((d) => [d.path as string, d.signedUrl]),
+  );
+  for (const c of clips) {
+    if (c.sourceType === "image" && c.heroImageUrl) {
+      c.heroImageUrl = signed.get(c.heroImageUrl) ?? c.heroImageUrl;
+    }
+  }
+  return clips;
+}
+
 /** Give a voice note a short-lived address its recording can be played from. */
 export async function resolveClipAudio<
   T extends { sourceType: string; sourceMetadata?: Record<string, unknown> },
