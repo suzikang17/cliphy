@@ -9,17 +9,20 @@ import { supabase } from "../../lib/supabase";
 import { getUsage, createPortal } from "../../lib/api";
 import { brutalShadowSm } from "../../lib/theme";
 import { UpgradePrompt } from "../../components/UpgradePrompt";
+import { UsageBar } from "../../components/UsageBar";
+import type { UsageInfo } from "@cliphy/shared";
 
 export default function SettingsScreen() {
   const [email, setEmail] = useState("");
-  const [plan, setPlan] = useState<string>("free");
+  const [usage, setUsage] = useState<UsageInfo | null>(null);
+  const plan = usage?.plan ?? "free";
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
       setEmail(data.session?.user.email ?? "");
     });
     getUsage()
-      .then((res) => setPlan(res.usage.plan))
+      .then((res) => setUsage(res.usage))
       .catch(() => {});
   }, []);
 
@@ -64,6 +67,15 @@ export default function SettingsScreen() {
             {email}
           </Text>
         </View>
+
+        {usage ? (
+          <View
+            className="border-2 border-black dark:border-[#505050] rounded-lg bg-[#f9fafb] dark:bg-[#282828] mb-6"
+            style={brutalShadowSm()}
+          >
+            <UsageBar usage={usage} className="p-4" />
+          </View>
+        ) : null}
 
         {plan === "free" ? (
           <UpgradePrompt />

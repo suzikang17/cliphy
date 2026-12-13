@@ -13,11 +13,10 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
-import type { Summary, UsageInfo, ClipCategory } from "@cliphy/shared";
+import type { Summary, ClipCategory } from "@cliphy/shared";
 import { neon, CLIP_CATEGORIES, tagPath } from "@cliphy/shared";
 import {
   getQueuePage,
-  getUsage,
   addToQueue,
   refreshSubscriptions,
   searchClips,
@@ -36,7 +35,6 @@ import { ClipLoader } from "../../components/ClipLoader";
 import { peekStoredSession } from "../../lib/storedSession";
 import { appendPage, nearEnd, PAGE_SIZE, replaceFirstPage } from "../../lib/libraryPages";
 import { EmptyState } from "../../components/EmptyState";
-import { UsageBar } from "../../components/UsageBar";
 import { Logo } from "../../components/Logo";
 import { brutalShadowSm } from "../../lib/theme";
 import { onCaptureRequested } from "../../lib/captureBus";
@@ -47,7 +45,6 @@ export default function QueueScreen() {
   const router = useRouter();
   const [initial, setInitial] = useState("·");
   const [items, setItems] = useState<Summary[]>([]);
-  const [usage, setUsage] = useState<UsageInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(false);
@@ -114,10 +111,6 @@ export default function QueueScreen() {
 
   // The first page, put on top of what is shown (or in its place).
   const fetchData = useCallback(async () => {
-    // Usage is for the header; the list never waits on it.
-    getUsage()
-      .then((res) => setUsage(res.usage))
-      .catch(() => {});
     const category = categoryRef.current;
     try {
       setError(false);
@@ -567,8 +560,6 @@ export default function QueueScreen() {
           </View>
         </Animated.View>
       )}
-
-      <UsageBar usage={usage} />
 
       <CaptureSheet
         visible={captureOpen}
