@@ -45,9 +45,16 @@ const isWeb = (url: string | undefined): url is string => !!url && /^https?:\/\/
  * animate the applied tags into the same toast. Every failure ends in visible
  * feedback — never a silent no-op.
  */
+export interface QuickSaveImage {
+  /** The image right-clicked; saved with this page as where it came from. */
+  src: string;
+  save: (src: string, pageUrl: string) => Promise<unknown>;
+}
+
 export async function runQuickSave(
   tab: { id: number; url?: string; title?: string },
   deps: QuickSaveDeps,
+  extra: { image?: QuickSaveImage } = {},
 ): Promise<void> {
   if (!isWeb(tab.url)) {
     deps.badge(tab.id, "✕", false);
@@ -56,7 +63,13 @@ export async function runQuickSave(
   const url = tab.url;
   const title = tab.title || url;
 
-  const hasToast = await deps.toast(tab.id, { phase: "saving", title }).catch(() => false);
+  const image = extra.image;
+  const hasToast = await deps
+    .toast(
+      tab.id,
+      image ? { phase: "saving", title, label: "Saving image" } : { phase: "saving", title },
+    )
+    .catch(() => false);
   const finish = async (state: SaveToastState, badgeText: string, ok: boolean) => {
     if (hasToast && (await deps.toast(tab.id, state).catch(() => false))) return;
     deps.badge(tab.id, badgeText, ok);
@@ -67,12 +80,36 @@ export async function runQuickSave(
     return;
   }
 
+  // The image first: it is what was asked for. The page is saved either way.
+  let imageError: string | null = null;
+  if (image) {
+    try {
+      await image.save(image.src, url);
+    } catch (err) {
+      imageError = (err instanceof Error && err.message) || "Error";
+    }
+  }
+
   const page = await deps.extract(tab.id).catch(() => null);
   const body = pageBody(url, title, page);
 
   try {
     const res = await deps.save(body);
-    if (res.duplicate) {
+    if (imageError) {
+      await finish({ phase: "error", message: imageError }, "!", false);
+    } else if (image) {
+      await finish(
+        {
+          phase: "saved",
+          title: body.title,
+          tags: res.tags,
+          suggested: res.duplicate ? [] : res.suggestedTags,
+          label: "Saved image + link",
+        },
+        "✓",
+        true,
+      );
+    } else if (res.duplicate) {
       await finish({ phase: "duplicate", title: body.title, tags: res.tags }, "✓", true);
     } else {
       await finish(

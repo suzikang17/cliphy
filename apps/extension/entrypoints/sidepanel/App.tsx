@@ -5,6 +5,7 @@ import { parseDurationToSeconds, WEB_ROUTES } from "@cliphy/shared";
 import { useEffect, useRef, useState } from "react";
 import { BatchTabsButton } from "../../components/BatchTabsButton";
 import { ImageCapture } from "../../components/ImageCapture";
+import { PageCard } from "../../components/PageCard";
 import { PinsBoard } from "../../components/pins/PinsBoard";
 import { Logo } from "../../components/Logo";
 import { Onboarding } from "../../components/Onboarding";
@@ -996,6 +997,7 @@ export function App() {
         </div>
       ) : (
         <div className="flex-1 overflow-y-auto px-4 pb-2">
+          <PageCard />
           <QueueList
             summaries={summaries}
             currentVideo={currentVideo}

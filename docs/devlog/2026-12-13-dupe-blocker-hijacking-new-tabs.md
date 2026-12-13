@@ -62,3 +62,9 @@ title: "Day 78 — The duplicate-tab blocker stopped hijacking new tabs"
 - The phone loads 30 clips, then the next 30 near the end of the scroll; category chips filter on the server; a refresh replaces the top page and keeps what was scrolled to (`lib/libraryPages.ts`). The skeleton cards are replaced by `ClipLoader` (three hopping cards and changing lines; holds still with Reduce Motion) (2cc8334).
 - Checked in the Mac app's browser preview (fake data) with the list request held back: loader, then list.
 - TestFlight build from 02d601c succeeded (run 49143862314), so the patched share-extension Swift compiles.
+
+## Later: saving a website like a video
+
+- The header's small "Save images" link was the wrong shape. The panel now opens on a page card for any website (not YouTube), like the video card: title, site, a full-width **Save to Cliphy** (as ⌘⇧S, with the page read in the tab) and **Save images from this page** (the picker, which saves the link too). `components/PageCard.tsx`; the picker opens through `requestPageImages()`.
+- Right-click: **Add to Cliphy** on any page saves it (still queues a video on YouTube); **Save image to Cliphy** saves the image with the page as its source, then the page as a link (`runQuickSave(..., { image })`, same toast). Menus are rebuilt with `removeAll()` on install and update.
+- Tests: 509 extension tests pass; not clicked through in a real browser (no extension loading here).

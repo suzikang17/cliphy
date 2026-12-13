@@ -14,6 +14,13 @@ import {
   type SaveReport,
 } from "../lib/save/images";
 
+const pageImageRequests = new Set<() => void>();
+
+/** Open the picker for the current page's images. Call it from a click (it may ask permission). */
+export function requestPageImages(): void {
+  for (const open of pageImageRequests) open();
+}
+
 const deps: SaveImageDeps = {
   saveImageFile,
   saveImageUrl,
@@ -154,22 +161,28 @@ export function ImageCapture() {
     }
   }
 
-  const busy = status.kind === "busy";
+  // The page card's "Save images from this page" (PageCard.tsx) opens the picker.
+  const findRef = useRef(findPageImages);
+  findRef.current = findPageImages;
+  useEffect(() => {
+    const open = () => void findRef.current();
+    pageImageRequests.add(open);
+    return () => {
+      pageImageRequests.delete(open);
+    };
+  }, []);
 
   return (
     <>
-      <button
-        onClick={() => void findPageImages()}
-        disabled={busy}
-        title="Save every image on this page"
-        className="text-[10px] font-bold text-(--color-text-faint) hover:text-(--color-text) bg-transparent border-0 cursor-pointer transition-colors disabled:opacity-50"
-      >
-        {busy ? status.text : "Save images"}
-      </button>
-
       {dragging && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-(--color-surface)/90 border-4 border-dashed border-neon-600 pointer-events-none">
           <span className="text-sm font-extrabold text-(--color-text)">Drop to save to Cliphy</span>
+        </div>
+      )}
+
+      {status.kind === "busy" && (
+        <div className="fixed bottom-3 left-3 right-3 z-40 bg-(--color-surface) border-2 border-(--color-border-hard) rounded-lg shadow-brutal-sm px-3 py-2 text-xs font-bold text-(--color-text)">
+          {status.text}
         </div>
       )}
 

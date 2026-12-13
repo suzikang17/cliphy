@@ -67,6 +67,28 @@ describe("runQuickSave (⌘⇧S)", () => {
     expect(order.indexOf("save")).toBeGreaterThan(0);
   });
 
+  it("right-click on an image: saves the image from this page, then the page", async () => {
+    const d = deps();
+    const save = vi.fn().mockResolvedValue({});
+    await runQuickSave(tab, d, { image: { src: "https://cdn/x.jpg", save } });
+    expect(states(d)[0]).toEqual({
+      phase: "saving",
+      title: "Refined Living",
+      label: "Saving image",
+    });
+    expect(save).toHaveBeenCalledWith("https://cdn/x.jpg", tab.url);
+    expect(d.save).toHaveBeenCalled();
+    expect(states(d).at(-1)).toMatchObject({ phase: "saved", label: "Saved image + link" });
+  });
+
+  it("an image that can't be saved says why; the page is still saved", async () => {
+    const d = deps();
+    const save = vi.fn().mockRejectedValue(new Error("Not an image"));
+    await runQuickSave(tab, d, { image: { src: "https://cdn/x", save } });
+    expect(d.save).toHaveBeenCalled();
+    expect(states(d).at(-1)).toEqual({ phase: "error", message: "Not an image" });
+  });
+
   it("says Already in Cliphy for a saved page", async () => {
     const d = deps({
       save: vi

@@ -16,9 +16,28 @@ import { registerTrailTracker } from "../lib/trail/tracker";
 import { runQuickSave, type QuickSaveDeps } from "../lib/save/quickSave";
 import { showSaveToast, updateSaveToast, type SaveToastState } from "../lib/save/saveToast";
 import { extractPage, type ExtractResult } from "../lib/tabs/extractPage";
-import { quickSaveClip, pinPage as pinPageApi } from "../lib/api";
+import {
+  quickSaveClip,
+  pinPage as pinPageApi,
+  saveImageFile,
+  saveImageUrl,
+  saveLink,
+} from "../lib/api";
+import { saveAddress, type SaveImageDeps } from "../lib/save/images";
 import { runPinPage } from "../lib/save/pinPage";
 import { getTabMeta } from "../lib/tabs/tabMeta";
+
+/** Saving an image by its address, from the background (right-click). */
+const imageSaveDeps: SaveImageDeps = {
+  saveImageFile,
+  saveImageUrl,
+  saveLink,
+  fetchImage: async (url) => {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`Request failed: ${res.status}`);
+    return res.blob();
+  },
+};
 
 /** Real browser wiring for ⌘⇧S (activeTab is granted by the keyboard command). */
 const quickSaveDeps: QuickSaveDeps = {
@@ -204,20 +223,31 @@ export default defineBackground(() => {
     if (details.reason === "install") track("extension_installed");
     else if (details.reason === "update") track("extension_updated");
 
-    // On a watch page: "Add to Cliphy" queues the current video
-    browser.contextMenus.create({
-      id: "add-to-cliphy",
-      title: "Add to Cliphy",
-      contexts: ["page"],
-      documentUrlPatterns: ["*://*.youtube.com/watch*"],
-    });
-    // On any YouTube video link (thumbnails, titles, sidebar): queue that video.
-    // Works everywhere — search, home, channel, sidebar — without DOM injection.
-    browser.contextMenus.create({
-      id: "add-link-to-cliphy",
-      title: "Add to Cliphy",
-      contexts: ["link"],
-      targetUrlPatterns: ["*://*.youtube.com/watch*", "*://*.youtube.com/shorts/*"],
+    // Recreated from scratch on every install and update, so ids never clash.
+    void browser.contextMenus.removeAll().then(() => {
+      // Any page: "Add to Cliphy" saves it, as ⌘⇧S does; on a watch page it
+      // queues the video.
+      browser.contextMenus.create({
+        id: "add-to-cliphy",
+        title: "Add to Cliphy",
+        contexts: ["page"],
+        documentUrlPatterns: ["http://*/*", "https://*/*"],
+      });
+      // An image: saved with the page it is on, which is saved as a link too.
+      browser.contextMenus.create({
+        id: "save-image-to-cliphy",
+        title: "Save image to Cliphy",
+        contexts: ["image"],
+        documentUrlPatterns: ["http://*/*", "https://*/*"],
+      });
+      // On any YouTube video link (thumbnails, titles, sidebar): queue that video.
+      // Works everywhere — search, home, channel, sidebar — without DOM injection.
+      browser.contextMenus.create({
+        id: "add-link-to-cliphy",
+        title: "Add to Cliphy",
+        contexts: ["link"],
+        targetUrlPatterns: ["*://*.youtube.com/watch*", "*://*.youtube.com/shorts/*"],
+      });
     });
   });
 
@@ -228,7 +258,14 @@ export default defineBackground(() => {
     const url =
       info.menuItemId === "add-link-to-cliphy" ? info.linkUrl : (info.pageUrl ?? tab?.url);
     const vid = url ? extractVideoId(url) : null;
-    if (!url || !vid) return;
+    if (!url) return;
+    // Not a video: save the page as ⌘⇧S does (the menu click grants activeTab).
+    if (!vid) {
+      if (info.menuItemId !== "add-to-cliphy" || tab?.id == null) return;
+      track("save_clicked", { source: "menu" });
+      void runQuickSave({ id: tab.id, url: tab.url ?? url, title: tab.title }, quickSaveDeps);
+      return;
+    }
 
     // Pull scraped metadata (title/channel/duration) from the content script as a
     // fast-path; the server also backfills title/channel via oEmbed if these are missing.
@@ -273,6 +310,22 @@ export default defineBackground(() => {
       }
       console.error("[Cliphy] Context menu queue failed:", err);
     }
+  });
+
+  // Right-click → "Save image to Cliphy": the image, and the page as a link.
+  browser.contextMenus.onClicked.addListener((info: Menus.OnClickData, tab?: Tabs.Tab) => {
+    if (info.menuItemId !== "save-image-to-cliphy" || tab?.id == null || !info.srcUrl) return;
+    track("save_clicked", { source: "menu_image" });
+    void runQuickSave(
+      { id: tab.id, url: tab.url ?? info.pageUrl, title: tab.title },
+      quickSaveDeps,
+      {
+        image: {
+          src: info.srcUrl,
+          save: (src, pageUrl) => saveAddress(src, imageSaveDeps, { pageUrl, imagesOnly: true }),
+        },
+      },
+    );
   });
 
   // ── Message handling ──────────────────────────────────────
