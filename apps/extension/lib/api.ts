@@ -165,7 +165,9 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
       });
     }
 
-    throw new Error(body.error || `Request failed: ${res.status}`);
+    throw Object.assign(new Error(body.error || `Request failed: ${res.status}`), {
+      status: res.status,
+    });
   }
 
   return res.json();
@@ -410,6 +412,34 @@ export async function addBookmark(url: string, label?: string) {
     label: label ?? clip.videoTitle,
   });
   return { clip, pin };
+}
+
+// ── Images ───────────────────────────────────────────────────
+
+/** Save image bytes (a dropped file) as an image clip. */
+export async function saveImageFile(image: Blob, pageUrl?: string) {
+  const query = pageUrl ? `?pageUrl=${encodeURIComponent(pageUrl)}` : "";
+  return request<{ clip: Summary }>(`${API_ROUTES.CLIPS.IMAGE}${query}`, {
+    method: "POST",
+    headers: { "Content-Type": image.type },
+    body: image,
+  });
+}
+
+/** Save an image by its address; the server fetches it. */
+export async function saveImageUrl(url: string, pageUrl?: string) {
+  return request<{ clip: Summary }>(API_ROUTES.CLIPS.IMAGE_URL, {
+    method: "POST",
+    body: JSON.stringify({ url, ...(pageUrl && { pageUrl }) }),
+  });
+}
+
+/** Save a page link as a clip (full tier: summarized like a saved page). */
+export async function saveLink(url: string) {
+  return request<{ clip: Summary }>(API_ROUTES.CLIPS.ADD, {
+    method: "POST",
+    body: JSON.stringify({ url }),
+  });
 }
 
 // ── Tabs view ────────────────────────────────────────────────

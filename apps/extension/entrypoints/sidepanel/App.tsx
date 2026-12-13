@@ -4,6 +4,7 @@ import type { Runtime } from "wxt/browser";
 import { parseDurationToSeconds, WEB_ROUTES } from "@cliphy/shared";
 import { useEffect, useRef, useState } from "react";
 import { BatchTabsButton } from "../../components/BatchTabsButton";
+import { ImageCapture } from "../../components/ImageCapture";
 import { PinsBoard } from "../../components/pins/PinsBoard";
 import { Logo } from "../../components/Logo";
 import { Onboarding } from "../../components/Onboarding";
@@ -622,67 +623,70 @@ export function App() {
         />
       )}
       {user && (
-        <div className="relative" ref={userMenuRef}>
-          <button
-            onClick={() => setShowUserMenu((v) => !v)}
-            className="text-[10px] font-bold text-(--color-text-faint) hover:text-(--color-text) bg-transparent border-0 cursor-pointer transition-colors truncate max-w-[160px]"
-          >
-            {user.email} &#9662;
-          </button>
-          {showUserMenu && (
-            <div className="absolute right-0 top-full mt-1 w-fit bg-(--color-surface) border-2 border-(--color-border-hard) rounded-lg shadow-brutal-sm py-1 z-20">
-              <LanguageSelector />
-              {user.plan === "pro" ? (
-                <div className="px-3 py-1.5 text-[10px] font-bold text-neon-600 text-left border-b border-(--color-border-soft) mb-1">
-                  Pro Plan
-                </div>
-              ) : (
+        <div className="flex items-center gap-3">
+          <ImageCapture />
+          <div className="relative" ref={userMenuRef}>
+            <button
+              onClick={() => setShowUserMenu((v) => !v)}
+              className="text-[10px] font-bold text-(--color-text-faint) hover:text-(--color-text) bg-transparent border-0 cursor-pointer transition-colors truncate max-w-[160px]"
+            >
+              {user.email} &#9662;
+            </button>
+            {showUserMenu && (
+              <div className="absolute right-0 top-full mt-1 w-fit bg-(--color-surface) border-2 border-(--color-border-hard) rounded-lg shadow-brutal-sm py-1 z-20">
+                <LanguageSelector />
+                {user.plan === "pro" ? (
+                  <div className="px-3 py-1.5 text-[10px] font-bold text-neon-600 text-left border-b border-(--color-border-soft) mb-1">
+                    Pro Plan
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => {
+                      setShowUserMenu(false);
+                      handleCheckout();
+                    }}
+                    className="w-full text-left text-xs px-3 py-1.5 bg-transparent border-0 border-b border-(--color-border-soft) cursor-pointer hover:bg-(--color-surface-raised) transition-colors font-bold text-neon-600 dark:text-neon-400 mb-1"
+                  >
+                    ✦ Upgrade to Pro
+                  </button>
+                )}
+                {user.plan === "pro" && (
+                  <button
+                    onClick={async () => {
+                      setShowUserMenu(false);
+                      try {
+                        const { url } = await createPortal();
+                        await browser.tabs.create({ url });
+                      } catch {
+                        // silently fail
+                      }
+                    }}
+                    className="w-full text-left text-xs px-3 py-1.5 bg-transparent border-0 cursor-pointer hover:bg-(--color-surface-raised) transition-colors text-(--color-text)"
+                  >
+                    Billing
+                  </button>
+                )}
                 <button
                   onClick={() => {
                     setShowUserMenu(false);
-                    handleCheckout();
-                  }}
-                  className="w-full text-left text-xs px-3 py-1.5 bg-transparent border-0 border-b border-(--color-border-soft) cursor-pointer hover:bg-(--color-surface-raised) transition-colors font-bold text-neon-600 dark:text-neon-400 mb-1"
-                >
-                  ✦ Upgrade to Pro
-                </button>
-              )}
-              {user.plan === "pro" && (
-                <button
-                  onClick={async () => {
-                    setShowUserMenu(false);
-                    try {
-                      const { url } = await createPortal();
-                      await browser.tabs.create({ url });
-                    } catch {
-                      // silently fail
-                    }
+                    openWebApp(WEB_ROUTES.DASHBOARD);
                   }}
                   className="w-full text-left text-xs px-3 py-1.5 bg-transparent border-0 cursor-pointer hover:bg-(--color-surface-raised) transition-colors text-(--color-text)"
                 >
-                  Billing
+                  Open Cliphub
                 </button>
-              )}
-              <button
-                onClick={() => {
-                  setShowUserMenu(false);
-                  openWebApp(WEB_ROUTES.DASHBOARD);
-                }}
-                className="w-full text-left text-xs px-3 py-1.5 bg-transparent border-0 cursor-pointer hover:bg-(--color-surface-raised) transition-colors text-(--color-text)"
-              >
-                Open Cliphub
-              </button>
-              <button
-                onClick={() => {
-                  setShowUserMenu(false);
-                  handleSignOut();
-                }}
-                className="w-full text-left text-xs px-3 py-1.5 bg-transparent border-0 cursor-pointer hover:bg-(--color-surface-raised) transition-colors text-(--color-text)"
-              >
-                Sign out
-              </button>
-            </div>
-          )}
+                <button
+                  onClick={() => {
+                    setShowUserMenu(false);
+                    handleSignOut();
+                  }}
+                  className="w-full text-left text-xs px-3 py-1.5 bg-transparent border-0 cursor-pointer hover:bg-(--color-surface-raised) transition-colors text-(--color-text)"
+                >
+                  Sign out
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>
