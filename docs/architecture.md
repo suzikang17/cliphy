@@ -454,6 +454,7 @@ One Cloudflare Worker (`apps/server/wrangler.jsonc`, entry `src/worker.ts`) serv
 - **Jobs** (`lib/jobs.ts`): `jobs.send` starts one Cloudflare Workflow run per job the event triggers (`lib/job-runners/cloudflare.ts`); `step.run` is a Workflow step with the job's retries. Concurrency and debounce: the `JobGate` Durable Object. Crons: `triggers.crons` in wrangler.jsonc, matched to jobs by their `cron` text (a test keeps the two lists equal). Local `pnpm dev:server` runs jobs in process (`inline` runner).
 - **Coach timers** (ADR 0076): one `CoachTimerObject` alarm per user.
 - **Deploy:** `.github/workflows/deploy.yml` runs on push to main (server, web, shared): typecheck → migrations → `scripts/build-site.sh` → `wrangler deploy` → health check. Needs repo secrets `CLOUDFLARE_API_TOKEN`, `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`.
+- **Admin pages** (`/api/admin*`) sit behind Cloudflare Access (Zero Trust Free, team `old-flower-f2da`): app "Cliphy admin", email one-time code, owner's address only, 1-week session; then the admin password. Access only applies to traffic through Cloudflare, so the Worker's `workers.dev` address is turned off once the domains point at it.
 - **Logs:** Cloudflare dashboard → Workers → cliphy → Logs, or `npx wrangler tail` in `apps/server`. Job runs: Workflows → cliphy-jobs.
 
 ### MCP
