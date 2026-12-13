@@ -14,6 +14,16 @@ const RUNNER_CALLS = [
   /^\/coach\/intake\/upload-url$/,
 ];
 
+// The whole of what the phone's share sheet key may do: save a link or an image.
+// It cannot read the library, so a key lifted from the phone reveals nothing.
+const SHARE_CALLS = [/^\/clips$/, /^\/clips\/image$/];
+
+export function shareMayCall(method: string, path: string): boolean {
+  if (method !== "POST") return false;
+  const route = path.replace(/^\/api(?=\/)/, "");
+  return SHARE_CALLS.some((pattern) => pattern.test(route));
+}
+
 export function runnerMayCall(method: string, path: string): boolean {
   if (method !== "POST") return false;
   const route = path.replace(/^\/api(?=\/)/, "");
@@ -63,8 +73,11 @@ export const authMiddleware: MiddlewareHandler<AppEnv> = async (c, next) => {
         () => {},
       );
 
-    const scope = keyRow.scope === "runner" ? "runner" : null;
+    const scope = keyRow.scope === "runner" || keyRow.scope === "share" ? keyRow.scope : null;
     if (scope === "runner" && !runnerMayCall(c.req.method, c.req.path)) {
+      return c.json({ error: "This key cannot do that" }, 403);
+    }
+    if (scope === "share" && !shareMayCall(c.req.method, c.req.path)) {
       return c.json({ error: "This key cannot do that" }, 403);
     }
 

@@ -52,8 +52,21 @@ apiKeyRoutes.post("/", async (c) => {
     // empty body is fine
   }
 
-  if (body.scope !== undefined && body.scope !== "runner") {
-    return c.json({ error: "scope must be runner" }, 400);
+  if (body.scope !== undefined && body.scope !== "runner" && body.scope !== "share") {
+    return c.json({ error: "scope must be runner or share" }, 400);
+  }
+  const name = body.name?.trim() || "Shortcut";
+
+  // A share key belongs to one install of the app: making a new one (signing
+  // in again, reinstalling) replaces the old one of that name, so they never
+  // pile up against the limit.
+  if (body.scope === "share") {
+    await supabase
+      .from("api_keys")
+      .delete()
+      .eq("user_id", userId)
+      .eq("scope", "share")
+      .eq("name", name);
   }
 
   const { count } = await supabase
@@ -75,9 +88,9 @@ apiKeyRoutes.post("/", async (c) => {
       user_id: userId,
       key_hash: keyHash,
       key_prefix: keyPrefix,
-      name: body.name?.trim() || "Shortcut",
+      name,
       // Only written when asked for, so an unlimited key needs no new column.
-      ...(body.scope === "runner" ? { scope: "runner" } : {}),
+      ...(body.scope ? { scope: body.scope } : {}),
     })
     .select("id, name, key_prefix, last_used_at, created_at")
     .single();

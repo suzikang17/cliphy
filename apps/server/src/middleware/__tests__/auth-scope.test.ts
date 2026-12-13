@@ -22,7 +22,7 @@ vi.mock("../../lib/supabase.js", () => ({
   },
 }));
 
-const { authMiddleware, runnerMayCall } = await import("../auth.js");
+const { authMiddleware, runnerMayCall, shareMayCall } = await import("../auth.js");
 
 function call(method: string, path: string) {
   const app = new Hono<AppEnv>();
@@ -92,5 +92,45 @@ describe("a key limited to the runner", () => {
       expect(res.status).toBe(200);
       expect(await res.json()).toEqual({ scope: null });
     }
+  });
+});
+
+describe("a key limited to the share sheet", () => {
+  beforeEach(() => {
+    layer("unit");
+    epic("Ingest");
+    feature("Share sheet");
+    vi.clearAllMocks();
+  });
+
+  it("may save a link or an image, with or without the /api prefix", () => {
+    for (const prefix of ["", "/api"]) {
+      expect(shareMayCall("POST", `${prefix}/clips`)).toBe(true);
+      expect(shareMayCall("POST", `${prefix}/clips/image`)).toBe(true);
+    }
+  });
+
+  it("may not read the library or do anything else", () => {
+    for (const [method, path] of [
+      ["GET", "/clips"],
+      ["GET", "/queue"],
+      ["POST", "/clips/image-url"],
+      ["POST", "/clips/page-images"],
+      ["POST", "/clips/quick"],
+      ["DELETE", "/clips"],
+      ["POST", "/api-keys"],
+      ["GET", "/coach/people"],
+    ] as const) {
+      expect(shareMayCall(method, path), `${method} ${path}`).toBe(false);
+    }
+  });
+
+  it("reaches a save, marked as a share key, and is refused elsewhere", async () => {
+    maybeSingle.mockResolvedValue({ data: { id: "k1", user_id: "u1", scope: "share" } });
+    const ok = await call("POST", "/api/clips");
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({ scope: "share" });
+    const refused = await call("GET", "/api/queue");
+    expect(refused.status).toBe(403);
   });
 });

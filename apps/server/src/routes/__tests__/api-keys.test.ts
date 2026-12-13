@@ -153,6 +153,37 @@ describe("POST /keys", () => {
     expect(insert.mock.calls[0][0]).not.toHaveProperty("scope");
   });
 
+  it("a share key replaces the earlier share key of the same name", async () => {
+    const removeOld = mockChain({ data: null, error: null });
+    const insert = mockChain({
+      data: {
+        id: "key-2",
+        name: "iPhone share sheet",
+        key_prefix: "cliphy_sk_abcd",
+        created_at: "x",
+      },
+      error: null,
+    });
+    supabaseMock = mockChain({ data: null, error: null });
+    (supabaseMock.from as ReturnType<typeof vi.fn>)
+      .mockReturnValueOnce(removeOld)
+      .mockReturnValueOnce(mockChain({ data: null, error: null, count: 1 }))
+      .mockReturnValueOnce(insert);
+    const res = await buildApp().request("/keys", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "iPhone share sheet", scope: "share" }),
+    });
+    expect(res.status).toBe(201);
+    expect(removeOld.delete).toHaveBeenCalled();
+    expect(removeOld.eq).toHaveBeenCalledWith("scope", "share");
+    expect(removeOld.eq).toHaveBeenCalledWith("name", "iPhone share sheet");
+    expect((insert.insert as ReturnType<typeof vi.fn>).mock.calls[0][0]).toMatchObject({
+      scope: "share",
+      name: "iPhone share sheet",
+    });
+  });
+
   it("refuses a scope it does not know", async () => {
     const { res, insert } = await create({ name: "X", scope: "admin" });
     expect(res.status).toBe(400);
