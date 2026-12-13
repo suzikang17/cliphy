@@ -96,6 +96,12 @@ export const API_ROUTES = {
   },
   CLIPS: {
     ADD: "/api/clips",
+    /** Body: the image itself (image/jpeg|png|webp). `?pageUrl=` records its page. */
+    IMAGE: "/api/clips/image",
+    /** { url, pageUrl? }: the server fetches the image. 415 when it isn't one. */
+    IMAGE_URL: "/api/clips/image-url",
+    /** { url }: a public page's images, largest size each, not saved. */
+    PAGE_IMAGES: "/api/clips/page-images",
   },
   NOTES: {
     APPEND: "/api/notes/append",

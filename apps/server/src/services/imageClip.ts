@@ -2,6 +2,14 @@ import { supabase } from "../lib/supabase.js";
 import { runImageVision } from "./processImage.js";
 import { enrichClip } from "./enrich.js";
 
+/** Where an image came from, when it was saved from the web: kept on the clip. */
+export interface ImageOrigin {
+  /** The page the image was on. */
+  pageUrl?: string;
+  /** The image's own address. */
+  imageUrl?: string;
+}
+
 /**
  * Save an uploaded image as a clip: run vision synchronously (reliable, no
  * worker dependency) so OCR/description + enrichment land at capture time.
@@ -12,12 +20,17 @@ export async function createImageClip(
   userId: string,
   storagePath: string,
   extraTags: string[],
+  origin: ImageOrigin = {},
 ): Promise<Record<string, unknown>> {
+  const from = {
+    ...(origin.pageUrl && { pageUrl: origin.pageUrl }),
+    ...(origin.imageUrl && { imageUrl: origin.imageUrl }),
+  };
   const insert: Record<string, unknown> = {
     user_id: userId,
     source_type: "image",
     hero_image_url: storagePath,
-    source_metadata: { storagePath },
+    source_metadata: { storagePath, ...from },
     status: "completed",
     tags: [...extraTags],
   };
@@ -26,7 +39,7 @@ export async function createImageClip(
     insert.content = v.content || null;
     insert.excerpt = v.excerpt || null;
     insert.video_title = v.kind === "text" ? "Text capture" : "Image";
-    insert.source_metadata = v.metadata;
+    insert.source_metadata = { ...v.metadata, ...from };
     if (v.content) {
       try {
         const { data: tagRows } = await supabase

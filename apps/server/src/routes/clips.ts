@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import type { AppEnv } from "../env.js";
 import { authMiddleware } from "../middleware/auth.js";
 import { supabase } from "../lib/supabase.js";
@@ -12,6 +12,15 @@ import { createImageClip } from "../services/imageClip.js";
 import { enqueueVideo } from "../services/enqueue-video.js";
 import { quickSave } from "../services/quick-save.js";
 import { checkRateLimit } from "../lib/rateLimit.js";
+import {
+  downloadPublicImage,
+  ImageCaptureError,
+  imageTypeOf,
+  listPublicPageImages,
+  MAX_UPLOAD_BYTES,
+  publicHttpUrl,
+  saveImageBytes,
+} from "../services/imageCapture.js";
 
 export const clipsRoutes = new Hono<AppEnv>();
 
@@ -64,6 +73,76 @@ clipsRoutes.post("/quick", async (c) => {
   );
 });
 
+// ── Images by bytes or by address ────────────────────────────
+// Dropped files, images dragged from a page, every image in a gallery. Each is
+// an ordinary image clip (vision + enrichment at capture). Works with an API
+// key too, so the Mac app (no sign-in) can save images.
+
+const IMAGES_LIMIT_PER_HOUR = 200;
+
+function imageLimited(userId: string): boolean {
+  return !checkRateLimit(`clip-images:${userId}`, IMAGES_LIMIT_PER_HOUR, 60 * 60_000);
+}
+
+async function respondWithImageClip(
+  c: Context<AppEnv>,
+  saved: Promise<{ row: Record<string, unknown>; path: string }>,
+) {
+  try {
+    const { row, path } = await saved;
+    const clip = toClip(row);
+    clip.heroImageUrl = (await signImageUrl(path)) ?? clip.heroImageUrl;
+    return c.json({ clip }, 201);
+  } catch (err) {
+    if (err instanceof ImageCaptureError) return c.json({ error: err.message }, err.status);
+    return c.json({ error: "Failed to save clip" }, 500);
+  }
+}
+
+// POST /clips/image — body is the image itself (Content-Type image/jpeg|png|webp).
+// Optional ?pageUrl= records the page it came from.
+clipsRoutes.post("/image", async (c) => {
+  const userId = c.get("userId");
+  if (imageLimited(userId)) return c.json({ error: "Too many images this hour" }, 429);
+  const mediaType = imageTypeOf(c.req.header("content-type"));
+  if (!mediaType) return c.json({ error: "Not a supported image (JPEG, PNG or WebP)" }, 415);
+  const bytes = new Uint8Array(await c.req.arrayBuffer());
+  if (bytes.byteLength === 0) return c.json({ error: "Empty image" }, 400);
+  if (bytes.byteLength > MAX_UPLOAD_BYTES)
+    return c.json({ error: "Image is larger than 4 MB" }, 413);
+  const pageUrl = publicHttpUrl(c.req.query("pageUrl"))?.href;
+  return respondWithImageClip(c, saveImageBytes(userId, bytes, mediaType, { pageUrl }));
+});
+
+// POST /clips/image-url — { url, pageUrl? }: the server fetches the image and saves it.
+// 415 when the address isn't an image (a caller can then save it as a link).
+clipsRoutes.post("/image-url", async (c) => {
+  const userId = c.get("userId");
+  if (imageLimited(userId)) return c.json({ error: "Too many images this hour" }, 429);
+  const body = await c.req.json<{ url?: unknown; pageUrl?: unknown }>().catch(() => null);
+  if (!body) return c.json({ error: "Invalid JSON body" }, 400);
+  const pageUrl = publicHttpUrl(body.pageUrl)?.href;
+  return respondWithImageClip(
+    c,
+    downloadPublicImage(body.url).then(({ bytes, mediaType, url }) =>
+      saveImageBytes(userId, bytes, mediaType, { pageUrl, imageUrl: url }),
+    ),
+  );
+});
+
+// POST /clips/page-images — { url }: the images on a public page, largest size
+// each, without saving. The caller saves the ones it wants via /image-url.
+clipsRoutes.post("/page-images", async (c) => {
+  const body = await c.req.json<{ url?: unknown }>().catch(() => null);
+  if (!body) return c.json({ error: "Invalid JSON body" }, 400);
+  try {
+    return c.json(await listPublicPageImages(body.url));
+  } catch (err) {
+    if (err instanceof ImageCaptureError) return c.json({ error: err.message }, err.status);
+    return c.json({ error: err instanceof Error ? err.message : "Failed to read page" }, 502);
+  }
+});
+
 clipsRoutes.post("/", async (c) => {
   const userId = c.get("userId");
   const body = await c.req.json<{
@@ -77,6 +156,10 @@ clipsRoutes.post("/", async (c) => {
 
   // Image capture: vision + enrichment run at capture time (see createImageClip).
   if (body.imagePath) {
+    // Only your own uploads: a path names someone's folder in shared storage.
+    if (typeof body.imagePath !== "string" || !body.imagePath.startsWith(`${userId}/`)) {
+      return c.json({ error: "Not your image" }, 403);
+    }
     let row: Record<string, unknown>;
     try {
       row = await createImageClip(userId, body.imagePath, []);
