@@ -33,6 +33,7 @@ import { supabase } from "../../lib/supabase";
 import { MasonryFeed } from "../../components/MasonryFeed";
 import { CaptureSheet } from "../../components/CaptureSheet";
 import { ClipLoader } from "../../components/ClipLoader";
+import { peekStoredSession } from "../../lib/storedSession";
 import { appendPage, nearEnd, PAGE_SIZE, replaceFirstPage } from "../../lib/libraryPages";
 import { EmptyState } from "../../components/EmptyState";
 import { UsageBar } from "../../components/UsageBar";
@@ -61,11 +62,12 @@ export default function QueueScreen() {
   // The bottom bar's plus opens the capture sheet that lives here.
   useEffect(() => onCaptureRequested(() => setCaptureOpen(true)), []);
 
-  // Who is signed in, from the session on the phone (no network call).
+  // Who is signed in, from the session saved on the phone (no network call,
+  // even when its token needs refreshing).
   const [userId, setUserId] = useState<string | null>(null);
   useEffect(() => {
-    void supabase.auth.getSession().then(({ data }) => {
-      const user = data.session?.user;
+    void peekStoredSession().then((saved) => {
+      const user = saved?.user;
       if (user?.email) setInitial(user.email[0].toUpperCase());
       if (user?.id) setUserId(user.id);
     });

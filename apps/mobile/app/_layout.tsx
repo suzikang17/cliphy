@@ -9,6 +9,7 @@ import { useFonts } from "expo-font";
 import { useShareIntent } from "expo-share-intent";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "../lib/supabase";
+import { peekStoredSession } from "../lib/storedSession";
 import { prepareImage } from "../lib/uploadImage";
 import { showQueueError } from "../lib/queueError";
 import { registerForPushNotifications } from "../lib/notifications";
@@ -54,9 +55,18 @@ export default function RootLayout() {
   });
 
   useEffect(() => {
+    // Start from the session saved on the phone, at once; getSession below
+    // may first refresh an expired token over the network (lib/storedSession.ts).
+    let settled = false;
+    void peekStoredSession().then((saved) => {
+      if (settled || !saved) return;
+      setSession(saved);
+      setInitialized(true);
+    });
     supabase.auth
       .getSession()
       .then(({ data }) => {
+        settled = true;
         setSession(data.session);
       })
       .catch((err) => {

@@ -65,7 +65,9 @@ export function ClipLoader({ compact = false }: { compact?: boolean }) {
   const size = compact ? 14 : 22;
   return (
     <View
-      className={compact ? "items-center py-6" : "items-center justify-center py-20"}
+      // Full size fills the screen, so what sits below the list (the usage
+      // bar, the tab bar) stays at the bottom while it loads.
+      className={compact ? "items-center py-6" : "flex-1 items-center justify-center"}
       accessibilityRole="progressbar"
       accessibilityLabel="Loading"
     >
