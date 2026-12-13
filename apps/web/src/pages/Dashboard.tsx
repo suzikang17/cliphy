@@ -1,4 +1,5 @@
 import { ClipThumbnail } from "../components/ClipThumbnail";
+import { LibraryGrid } from "../components/LibraryGrid";
 import type { AutoTagSuggestion, Summary, UsageInfo } from "@cliphy/shared";
 import {
   FREE_HISTORY_DAYS,
@@ -16,6 +17,17 @@ import { UsageBar } from "../components/UsageBar";
 import * as api from "../lib/api";
 
 type SortOrder = "newest" | "oldest";
+/** Grid: the Library as the phone shows it. List: rows, for tags and bulk actions. */
+type LibraryView = "grid" | "list";
+const VIEW_KEY = "cliphy:library-view";
+
+function savedView(): LibraryView {
+  try {
+    return localStorage.getItem(VIEW_KEY) === "list" ? "list" : "grid";
+  } catch {
+    return "grid";
+  }
+}
 
 export function Dashboard() {
   const [summaries, setSummaries] = useState<Summary[]>([]);
@@ -24,6 +36,15 @@ export function Dashboard() {
   const [filterTag, setFilterTag] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [sortOrder, setSortOrder] = useState<SortOrder>("newest");
+  const [view, setViewState] = useState<LibraryView>(savedView);
+  const setView = (next: LibraryView) => {
+    setViewState(next);
+    try {
+      localStorage.setItem(VIEW_KEY, next);
+    } catch {
+      // Private browsing: the choice lasts this visit.
+    }
+  };
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [upgradeLoading, setUpgradeLoading] = useState(false);
@@ -322,8 +343,9 @@ export function Dashboard() {
     );
   }
 
+  const grid = view === "grid" && !hasSelection && autoTagResults.size === 0;
   return (
-    <div className="max-w-3xl mx-auto px-6 pb-24">
+    <div className={`${grid ? "max-w-7xl" : "max-w-3xl"} mx-auto px-6 pb-24`}>
       <Nav />
 
       <DashboardHeader
@@ -355,28 +377,34 @@ export function Dashboard() {
         onSearchChange={setSearchQuery}
         sortOrder={sortOrder}
         onSortChange={setSortOrder}
+        view={view}
+        onViewChange={setView}
       />
 
-      <CardList
-        summaries={displayedSummaries}
-        totalCount={summaries.length}
-        hasFilters={hasFilters}
-        onClearFilters={clearFilters}
-        filterTag={filterTag}
-        onFilterTag={setFilterTag}
-        onDelete={handleDelete}
-        allTags={allTags}
-        onTagsChange={handleTagsChange}
-        hasSelection={hasSelection}
-        selectedIds={selectedIds}
-        onToggleSelect={toggleSelection}
-        onAcceptSuggestedTag={handleAcceptSuggestedTag}
-        onDismissSuggestedTag={handleDismissSuggestedTag}
-        autoTagResults={autoTagResults}
-        onAutoTagApplyOne={handleAutoTagApplyOne}
-        onAutoTagApplyAll={handleAutoTagApplyAll}
-        onAutoTagDismiss={handleAutoTagDismiss}
-      />
+      {grid && displayedSummaries.length > 0 ? (
+        <LibraryGrid clips={displayedSummaries} />
+      ) : (
+        <CardList
+          summaries={displayedSummaries}
+          totalCount={summaries.length}
+          hasFilters={hasFilters}
+          onClearFilters={clearFilters}
+          filterTag={filterTag}
+          onFilterTag={setFilterTag}
+          onDelete={handleDelete}
+          allTags={allTags}
+          onTagsChange={handleTagsChange}
+          hasSelection={hasSelection}
+          selectedIds={selectedIds}
+          onToggleSelect={toggleSelection}
+          onAcceptSuggestedTag={handleAcceptSuggestedTag}
+          onDismissSuggestedTag={handleDismissSuggestedTag}
+          autoTagResults={autoTagResults}
+          onAutoTagApplyOne={handleAutoTagApplyOne}
+          onAutoTagApplyAll={handleAutoTagApplyAll}
+          onAutoTagDismiss={handleAutoTagDismiss}
+        />
+      )}
 
       {autoTagResults.size > 0 && (
         <div className="sticky bottom-20 mx-auto max-w-2xl bg-white dark:bg-(--color-surface-raised) border-2 border-(--color-border-hard) rounded-xl px-4 py-3 shadow-brutal-sm flex items-center justify-between z-10 mb-2">
@@ -475,11 +503,15 @@ function Toolbar({
   onSearchChange,
   sortOrder,
   onSortChange,
+  view,
+  onViewChange,
 }: {
   searchQuery: string;
   onSearchChange: (q: string) => void;
   sortOrder: SortOrder;
   onSortChange: (s: SortOrder) => void;
+  view: LibraryView;
+  onViewChange: (v: LibraryView) => void;
 }) {
   return (
     <div className="flex items-center gap-2 mb-4">
@@ -514,6 +546,22 @@ function Toolbar({
         <option value="newest">Newest</option>
         <option value="oldest">Oldest</option>
       </select>
+      <div className="flex rounded-full border-2 border-(--color-border-hard) overflow-hidden">
+        {(["grid", "list"] as const).map((v) => (
+          <button
+            key={v}
+            onClick={() => onViewChange(v)}
+            aria-pressed={view === v}
+            className={`text-xs font-bold px-3 py-1.5 border-0 cursor-pointer transition-colors ${
+              view === v
+                ? "bg-neon-600 text-white"
+                : "bg-(--color-surface) text-(--color-text) hover:bg-neon-100 dark:hover:bg-neon-900/40"
+            }`}
+          >
+            {v === "grid" ? "Grid" : "List"}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

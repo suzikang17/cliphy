@@ -39,3 +39,11 @@ export function splitColumns(items: Summary[], columns = 2): Summary[][] {
   }
   return cols;
 }
+
+/** Columns for a grid of this width: two on a phone, more as the window widens. */
+export function feedColumns(width: number): number {
+  if (width >= 1400) return 5;
+  if (width >= 1100) return 4;
+  if (width >= 760) return 3;
+  return 2;
+}

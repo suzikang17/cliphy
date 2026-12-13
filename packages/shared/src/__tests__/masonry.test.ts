@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { layer, epic, feature } from "allure-js-commons";
 import type { Summary } from "../types";
-import { heightEstimate, splitColumns } from "../masonry";
+import { feedColumns, heightEstimate, splitColumns } from "../masonry";
 
 function clip(p: Partial<Summary>): Summary {
   return {
@@ -64,5 +64,15 @@ describe("masonry", () => {
     expect(cols[0].map((c) => c.id)).toEqual([only.id]);
     expect(cols[1]).toHaveLength(0);
     expect(cols[2]).toHaveLength(0);
+  });
+});
+
+describe("feedColumns", () => {
+  it("two columns on a phone, more as the window widens", () => {
+    expect(feedColumns(0)).toBe(2);
+    expect(feedColumns(390)).toBe(2);
+    expect(feedColumns(760)).toBe(3);
+    expect(feedColumns(1100)).toBe(4);
+    expect(feedColumns(1400)).toBe(5);
   });
 });

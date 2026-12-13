@@ -68,3 +68,11 @@ title: "Day 78 — The duplicate-tab blocker stopped hijacking new tabs"
 - The header's small "Save images" link was the wrong shape. The panel now opens on a page card for any website (not YouTube), like the video card: title, site, a full-width **Save to Cliphy** (as ⌘⇧S, with the page read in the tab) and **Save images from this page** (the picker, which saves the link too). `components/PageCard.tsx`; the picker opens through `requestPageImages()`.
 - Right-click: **Add to Cliphy** on any page saves it (still queues a video on YouTube); **Save image to Cliphy** saves the image with the page as its source, then the page as a link (`runQuickSave(..., { image })`, same toast). Menus are rebuilt with `removeAll()` on install and update.
 - Tests: 509 extension tests pass; not clicked through in a real browser (no extension loading here).
+
+## Later: the Library grid on the Mac and the web
+
+- Tried a restyle of the phone cards (content-as-card, from mymind/Cosmos/Pinterest on Mobbin) with a before/after board. The owner kept the phone cards as they were: the grid already existed there. Only the note kind changed: 🎙️ with the length, or 📝, under the card (269c6cf).
+- Mac app: the grid takes 2-5 columns by its measured width (`feedColumns`, now in `@cliphy/shared`), and the desktop shell lets `/coach/library` use the window's width like Projects (269c6cf).
+- Web app: the dashboard opens on a masonry grid with the phone's cards (`apps/web/src/components/LibraryGrid.tsx`); List keeps the rows for tags and bulk actions; the choice is remembered. The page widens in grid view.
+- Checked with screenshots: Mac preview at 1280 and 1600 px; web dashboard at 1280, 1600 (dark) and 390 px, signed in with a stand-in session and sample API answers.
+- Noticed: in List view, saved posts show as blank rows (no title). Not fixed.
