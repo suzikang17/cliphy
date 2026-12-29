@@ -6,6 +6,15 @@
   "account_id": "d0711a745e496df40798ac00714041c6",
   "main": "src/worker.ts",
   "compatibility_date": "2026-12-01",
+  // The site, www and the API all answer from this Worker. The workers.dev
+  // address is off: it would reach /api/admin without the Access sign-in.
+  "routes": [
+    { "pattern": "cliphy.app", "custom_domain": true },
+    { "pattern": "www.cliphy.app", "custom_domain": true },
+    { "pattern": "api.cliphy.app", "custom_domain": true },
+  ],
+  "workers_dev": false,
+  "preview_urls": false,
   // nodejs_compat: Buffer, crypto, process.env filled from vars and secrets.
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
