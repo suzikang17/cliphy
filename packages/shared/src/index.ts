@@ -23,3 +23,4 @@ export * from "./clipImage";
 export * from "./creators";
 export * from "./review";
 export * from "./clipText";
+export * from "./maps";

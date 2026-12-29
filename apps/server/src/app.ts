@@ -37,6 +37,10 @@ import { podcastRoutes } from "./routes/podcasts.js";
 import { tabsRoutes } from "./routes/tabs.js";
 import { trailRoutes } from "./routes/trail.js";
 import { pairRoutes } from "./routes/pair.js";
+import { mapRoutes } from "./routes/maps.js";
+import { topicRoutes } from "./routes/topics.js";
+import { buildMap } from "./functions/build-map.js";
+import { libraryTopics } from "./functions/library-topics.js";
 import { purgeTrailCron } from "./functions/purge-trail.js";
 import { pollPodcastFeedsCron, processPodcastFeedPoll } from "./functions/pollPodcastFeeds.js";
 import { transcribePodcastEpisode } from "./functions/transcribePodcastEpisode.js";
@@ -107,6 +111,8 @@ export const ALL_JOBS = [
   weeklyDigestCron,
   buildDigest,
   purgeTrailCron,
+  buildMap,
+  libraryTopics,
 ];
 
 app.route("/auth/google", authGoogleRoutes);
@@ -130,6 +136,8 @@ app.route("/creators", creatorRoutes);
 app.route("/review", reviewRoutes);
 app.route("/trail", trailRoutes);
 app.route("/pair", pairRoutes);
+app.route("/maps", mapRoutes);
+app.route("/topics", topicRoutes);
 
 app.onError(async (err, c) => {
   if (err instanceof HTTPException) {

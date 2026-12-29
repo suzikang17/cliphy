@@ -48,6 +48,7 @@ export const PRO_FEATURES = {
   PRIORITY_PROCESSING: "priority_processing",
   VIDEO_CHAT: "video_chat",
   AUTO_SUBSCRIBE: "auto_subscribe",
+  ACCOUNT_MAPS: "account_maps",
 } as const;
 
 export const SUBSCRIPTION_TYPES = {
@@ -83,6 +84,18 @@ export const SHORTCUT_INSTALL_URL = "";
 export type ProFeature = (typeof PRO_FEATURES)[keyof typeof PRO_FEATURES];
 
 export const API_ROUTES = {
+  MAPS: {
+    LIST: "/api/maps",
+    PREVIEW: "/api/maps/preview",
+    ITEM: (id: string) => `/api/maps/${id}`,
+    IDEA: (id: string, key: string) => `/api/maps/${id}/ideas/${encodeURIComponent(key)}`,
+  },
+  TOPICS: {
+    LIST: "/api/topics",
+    REFRESH: "/api/topics/refresh",
+    ITEM: (key: string) => `/api/topics/${encodeURIComponent(key)}`,
+    PLAN: (key: string) => `/api/topics/${encodeURIComponent(key)}/plan`,
+  },
   AUTH: {
     CALLBACK: "/api/auth/callback",
     ME: "/api/auth/me",
