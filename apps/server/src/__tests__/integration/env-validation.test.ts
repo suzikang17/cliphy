@@ -11,7 +11,7 @@ describe("env validation", () => {
     feature("Startup Validation");
     // Set all required vars so we can selectively remove them
     process.env.SUPABASE_URL = "https://test.supabase.co";
-    process.env.SUPABASE_SERVICE_ROLE_KEY = "test-key";
+    process.env.SUPABASE_SECRET_KEY = "test-key";
     process.env.STRIPE_SECRET_KEY = "sk_test_xxx";
     process.env.STRIPE_PRICE_ID_PRO = "price_xxx";
     process.env.STRIPE_WEBHOOK_SECRET = "whsec_xxx";
@@ -29,7 +29,7 @@ describe("env validation", () => {
     // Directly test the validation logic
     const REQUIRED_VARS = [
       "SUPABASE_URL",
-      "SUPABASE_SERVICE_ROLE_KEY",
+      "SUPABASE_SECRET_KEY",
       "STRIPE_SECRET_KEY",
       "STRIPE_PRICE_ID_PRO",
       "STRIPE_WEBHOOK_SECRET",
@@ -45,7 +45,7 @@ describe("env validation", () => {
 
     const REQUIRED_VARS = [
       "SUPABASE_URL",
-      "SUPABASE_SERVICE_ROLE_KEY",
+      "SUPABASE_SECRET_KEY",
       "STRIPE_SECRET_KEY",
       "STRIPE_PRICE_ID_PRO",
       "STRIPE_WEBHOOK_SECRET",
@@ -63,7 +63,7 @@ describe("env validation", () => {
 
     const REQUIRED_VARS = [
       "SUPABASE_URL",
-      "SUPABASE_SERVICE_ROLE_KEY",
+      "SUPABASE_SECRET_KEY",
       "STRIPE_SECRET_KEY",
       "STRIPE_PRICE_ID_PRO",
       "STRIPE_WEBHOOK_SECRET",
@@ -83,7 +83,7 @@ describe("env validation", () => {
   it("passes when all required vars are present", () => {
     const REQUIRED_VARS = [
       "SUPABASE_URL",
-      "SUPABASE_SERVICE_ROLE_KEY",
+      "SUPABASE_SECRET_KEY",
       "STRIPE_SECRET_KEY",
       "STRIPE_PRICE_ID_PRO",
       "STRIPE_WEBHOOK_SECRET",

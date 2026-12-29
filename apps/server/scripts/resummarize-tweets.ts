@@ -8,7 +8,7 @@
  *
  * Reads only by default (and calls no model). Pass --apply to write.
  *
- *   SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… ANTHROPIC_API_KEY=… \
+ *   SUPABASE_URL=… SUPABASE_SECRET_KEY=… ANTHROPIC_API_KEY=… \
  *     tsx scripts/resummarize-tweets.ts [--apply]
  *
  * Prints clip ids and lengths only, never the words of a post or summary.
@@ -24,9 +24,9 @@ const LONGER_THAN_THE_CUT = 320;
 const PAUSE_MS = 300;
 
 const url = process.env.SUPABASE_URL;
-const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const key = process.env.SUPABASE_SECRET_KEY;
 if (!url || !key) {
-  console.error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required.");
+  console.error("SUPABASE_URL and SUPABASE_SECRET_KEY are required.");
   process.exit(1);
 }
 if (APPLY && !process.env.ANTHROPIC_API_KEY) {

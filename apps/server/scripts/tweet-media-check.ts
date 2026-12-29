@@ -1,16 +1,16 @@
 /**
  * Read-only: what saved posts (tweets) carry for a picture, as counts.
  *
- *   SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… tsx scripts/tweet-media-check.ts
+ *   SUPABASE_URL=… SUPABASE_SECRET_KEY=… tsx scripts/tweet-media-check.ts
  *
  * Prints counts only: no text, links, handles or accounts.
  */
 import { createClient } from "@supabase/supabase-js";
 
 const url = process.env.SUPABASE_URL;
-const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const key = process.env.SUPABASE_SECRET_KEY;
 if (!url || !key) {
-  console.error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required.");
+  console.error("SUPABASE_URL and SUPABASE_SECRET_KEY are required.");
   process.exit(1);
 }
 const supabase = createClient(url, key, { auth: { persistSession: false } });

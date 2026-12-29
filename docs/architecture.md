@@ -435,7 +435,7 @@ A reference of all external services, APIs, and third-party integrations used ac
 ##### Server (`apps/server`)
 
 - `SUPABASE_URL` — Supabase project URL
-- `SUPABASE_SERVICE_ROLE_KEY` — Supabase service role key
+- `SUPABASE_SECRET_KEY` — Supabase secret key (`sb_secret_…`; Dashboard → Settings → API Keys). Server only: Supabase refuses it from a browser
 - `ANTHROPIC_API_KEY` — Claude API key
 - `STRIPE_SECRET_KEY` — Stripe secret key
 - `STRIPE_WEBHOOK_SECRET` — Stripe webhook signing secret

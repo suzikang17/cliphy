@@ -2,7 +2,7 @@
  * Live API smoke tests — creates a temp user, hits every endpoint, cleans up.
  *
  * Required env vars:
- *   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_ANON_KEY
+ *   SUPABASE_URL, SUPABASE_SECRET_KEY, SUPABASE_ANON_KEY
  *
  * Optional:
  *   API_BASE_URL  (default: https://api.cliphy.app)
@@ -39,10 +39,10 @@ let queueItemId: string | undefined;
 beforeAll(async () => {
   apiBase = (process.env.API_BASE_URL ?? "https://api.cliphy.app").replace(/\/$/, "");
   const supabaseUrl = process.env.SUPABASE_URL!;
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+  const secretKey = process.env.SUPABASE_SECRET_KEY!;
   const anonKey = process.env.SUPABASE_ANON_KEY!;
 
-  admin = createClient(supabaseUrl, serviceRoleKey, {
+  admin = createClient(supabaseUrl, secretKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
 

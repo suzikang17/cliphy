@@ -3,7 +3,7 @@
  * Later, channels) against production: is anything connected, is the poll
  * running, and does YouTube answer.
  *
- *   SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… tsx scripts/check-autopull.ts
+ *   SUPABASE_URL=… SUPABASE_SECRET_KEY=… tsx scripts/check-autopull.ts
  *
  * Writes nothing. Prints counts, types and ages only: no names, emails,
  * titles or tokens.
@@ -16,9 +16,9 @@ import {
 } from "../src/services/youtube.js";
 
 const url = process.env.SUPABASE_URL;
-const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const key = process.env.SUPABASE_SECRET_KEY;
 if (!url || !key) {
-  console.error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required.");
+  console.error("SUPABASE_URL and SUPABASE_SECRET_KEY are required.");
   process.exit(1);
 }
 const supabase = createClient(url, key, { auth: { persistSession: false } });

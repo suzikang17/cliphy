@@ -42,7 +42,7 @@ jobs:
         working-directory: apps/server
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: pnpm exec tsx scripts/refetch-tweets.ts ${{ inputs.apply && '--apply' || '' }}
 
       - name: Rewrite summaries of long tweets
@@ -50,6 +50,6 @@ jobs:
         working-directory: apps/server
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: pnpm exec tsx scripts/resummarize-tweets.ts ${{ inputs.apply && '--apply' || '' }}
