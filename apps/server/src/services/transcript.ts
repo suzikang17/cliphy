@@ -32,6 +32,31 @@ export class TranscriptNotAvailableError extends Error {
   }
 }
 
+/**
+ * YouTube asked us to sign in to prove we are not a bot. That is about the
+ * address the request left from, not the video: the relay leaves from a new
+ * address each time, so asking again usually works. Never a final answer.
+ */
+export class YouTubeBotCheckError extends Error {
+  constructor() {
+    super("YouTube asked to confirm this is not a bot; trying again.");
+    this.name = "YouTubeBotCheckError";
+  }
+}
+
+/** How many times one caption fetch asks YouTube before handing the retry to the job. */
+export const BOT_CHECK_TRIES = 3;
+
+/**
+ * A sign-in wall that is about who is asking (the bot check) rather than the
+ * video. Age-restricted and members-only videos ask to sign in too, with
+ * their own reason, and stay unavailable however often we ask.
+ */
+export function isBotCheck(status?: { status?: string; reason?: string }): boolean {
+  if (status?.status !== "LOGIN_REQUIRED") return false;
+  return !/\b(age|members?)\b/i.test(status.reason ?? "");
+}
+
 export function decodeHtmlEntities(text: string): string {
   // Run twice to handle double-encoded entities (e.g. &amp;#39; → &#39; → ')
   const decode = (s: string) =>
@@ -51,7 +76,7 @@ interface CaptionTrack {
 }
 
 interface PlayerResponse {
-  playabilityStatus?: { status: string };
+  playabilityStatus?: { status: string; reason?: string };
   videoDetails?: { title?: string; author?: string; lengthSeconds?: string };
   captions?: {
     playerCaptionsTracklistRenderer?: {
@@ -69,6 +94,17 @@ interface PlayerResult {
 
 /** Fetch caption tracks via InnerTube Player API (ANDROID client, no auth needed). */
 async function fetchCaptionTracks(videoId: string, signal?: AbortSignal): Promise<PlayerResult> {
+  for (let tryNo = 1; ; tryNo++) {
+    const data = await askPlayer(videoId, signal);
+    if (isBotCheck(data.playabilityStatus)) {
+      if (tryNo < BOT_CHECK_TRIES) continue;
+      throw new YouTubeBotCheckError();
+    }
+    return captionTracksOf(data);
+  }
+}
+
+async function askPlayer(videoId: string, signal?: AbortSignal): Promise<PlayerResponse> {
   const res = await fetchViaProxy(INNERTUBE_PLAYER_URL, {
     method: "POST",
     ...(signal && { signal }),
@@ -90,9 +126,12 @@ async function fetchCaptionTracks(videoId: string, signal?: AbortSignal): Promis
     status: data.playabilityStatus?.status,
     hasCaptions: !!data.captions,
     tracks: data.captions?.playerCaptionsTracklistRenderer?.captionTracks?.length ?? 0,
-    proxy: !!process.env.PROXY_URL,
+    relay: !!process.env.PROXY_RELAY_URL,
   });
+  return data;
+}
 
+function captionTracksOf(data: PlayerResponse): PlayerResult {
   if (data.playabilityStatus?.status === "ERROR") {
     throw new TranscriptNotAvailableError("This video is unavailable or private.");
   }

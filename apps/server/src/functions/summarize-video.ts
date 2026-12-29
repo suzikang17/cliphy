@@ -25,6 +25,7 @@ const SUMMARIZE_CONCURRENCY = Number(process.env.SUMMARIZE_CONCURRENCY) || 5;
 function classifyError(message: string): string {
   if (/credit.?balance|billing|insufficient.?funds/i.test(message)) return "billing";
   if (/rate.?limit|429/i.test(message)) return "rate_limit";
+  if (/not a bot/i.test(message)) return "blocked";
   if (
     /timeout|econnrefused|enotfound|econnreset|connect|network|socket|dns|fetch failed/i.test(
       message,
