@@ -50,7 +50,12 @@ export default function SummaryDetailScreen() {
     return () => clearInterval(timer);
   }, [id, waiting]);
 
-  const postImage = summary ? tweetImage(summary) : null;
+  const postImage = summary
+    ? (tweetImage(summary) ??
+      (summary.sourceType === "web" && /^https?:/.test(summary.heroImageUrl ?? "")
+        ? summary.heroImageUrl
+        : null))
+    : null;
 
   return (
     <SafeAreaView edges={["top"]} className="flex-1 bg-white dark:bg-[#1e1e1e]">
@@ -91,6 +96,9 @@ export default function SummaryDetailScreen() {
             className="border-2 border-black dark:border-[#505050] rounded-lg mb-5 bg-[#f9fafb] dark:bg-[#282828] overflow-hidden"
             style={brutalShadowSm()}
           >
+            {/* A saved picture is the point, so it is shown large. Anything
+                else is about its words: its picture is a thumbnail beside the
+                title, big enough to tell what it shows. */}
             {summary.sourceType === "image" && summary.heroImageUrl ? (
               <Image
                 source={{ uri: summary.heroImageUrl }}
@@ -98,65 +106,68 @@ export default function SummaryDetailScreen() {
                 resizeMode="contain"
                 accessibilityLabel="Captured image"
               />
-            ) : postImage ? (
-              <Image
-                source={{ uri: postImage }}
-                style={{ width: "100%", aspectRatio: 4 / 3 }}
-                resizeMode="cover"
-                accessibilityLabel="Image from the post"
-              />
-            ) : summary.videoId ? (
-              <Image
-                source={{ uri: `https://i.ytimg.com/vi/${summary.videoId}/mqdefault.jpg` }}
-                style={{ width: "100%", aspectRatio: 16 / 9 }}
-                resizeMode="cover"
-                accessibilityLabel="Video thumbnail"
-              />
             ) : null}
-            <View className="p-3">
-              <Text
-                className="text-base font-bold text-[#111827] dark:text-white"
-                style={{ fontFamily: "DMSans" }}
-              >
-                {summary.videoTitle}
-              </Text>
-              {summary.videoChannel && (
+            <View className="flex-row p-3 gap-3">
+              {summary.sourceType !== "image" && postImage ? (
+                <Image
+                  source={{ uri: postImage }}
+                  style={{ width: 96, height: 96, borderRadius: 6 }}
+                  resizeMode="cover"
+                  accessibilityLabel="Image from the post"
+                />
+              ) : summary.sourceType !== "image" && summary.videoId ? (
+                <Image
+                  source={{ uri: `https://i.ytimg.com/vi/${summary.videoId}/mqdefault.jpg` }}
+                  style={{ width: 128, height: 72, borderRadius: 6 }}
+                  resizeMode="cover"
+                  accessibilityLabel="Video thumbnail"
+                />
+              ) : null}
+              <View className="flex-1">
                 <Text
-                  className="text-sm text-[#6b7280] dark:text-[#9ca3af] mt-0.5"
+                  className="text-base font-bold text-[#111827] dark:text-white"
                   style={{ fontFamily: "DMSans" }}
                 >
-                  {summary.videoChannel}
+                  {summary.videoTitle}
                 </Text>
-              )}
-              {(() => {
-                const openUrl =
-                  summary.sourceType === "youtube" ? summary.videoUrl : summary.sourceUrl;
-                if (!openUrl || summary.sourceType === "image") return null;
-                const label =
-                  summary.sourceType === "youtube"
-                    ? "Watch on YouTube →"
-                    : summary.sourceType === "tweet"
-                      ? "Open on X →"
-                      : summary.sourceType === "podcast"
-                        ? "Open episode →"
-                        : "Open link →";
-                return (
-                  <Pressable
-                    onPress={() => Linking.openURL(openUrl)}
-                    className="mt-2"
-                    style={{ minHeight: 44, justifyContent: "center" }}
-                    accessibilityRole="link"
-                    accessibilityLabel={label}
+                {summary.videoChannel && (
+                  <Text
+                    className="text-sm text-[#6b7280] dark:text-[#9ca3af] mt-0.5"
+                    style={{ fontFamily: "DMSans" }}
                   >
-                    <Text
-                      className="text-sm font-bold"
-                      style={{ fontFamily: "DMSans", color: neon[600] }}
+                    {summary.videoChannel}
+                  </Text>
+                )}
+                {(() => {
+                  const openUrl =
+                    summary.sourceType === "youtube" ? summary.videoUrl : summary.sourceUrl;
+                  if (!openUrl || summary.sourceType === "image") return null;
+                  const label =
+                    summary.sourceType === "youtube"
+                      ? "Watch on YouTube →"
+                      : summary.sourceType === "tweet"
+                        ? "Open on X →"
+                        : summary.sourceType === "podcast"
+                          ? "Open episode →"
+                          : "Open link →";
+                  return (
+                    <Pressable
+                      onPress={() => Linking.openURL(openUrl)}
+                      className="mt-2"
+                      style={{ minHeight: 44, justifyContent: "center" }}
+                      accessibilityRole="link"
+                      accessibilityLabel={label}
                     >
-                      {label}
-                    </Text>
-                  </Pressable>
-                );
-              })()}
+                      <Text
+                        className="text-sm font-bold"
+                        style={{ fontFamily: "DMSans", color: neon[600] }}
+                      >
+                        {label}
+                      </Text>
+                    </Pressable>
+                  );
+                })()}
+              </View>
             </View>
           </View>
 
