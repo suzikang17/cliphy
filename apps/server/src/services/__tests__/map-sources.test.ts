@@ -5,6 +5,8 @@ import {
   estimate,
   parseChannelPage,
   parseSource,
+  retryableMisses,
+  transcriptText,
   scopeLimit,
   titleKey,
   tweetRows,
@@ -137,5 +139,30 @@ describe("videos", () => {
       avatarUrl: "https://yt3/a.jpg",
       total: null,
     });
+  });
+});
+
+describe("transcripts", () => {
+  it("reads the scraper's True/False strings", () => {
+    expect(transcriptText({ success: "True", non_timestamped: "words" })).toBe("words");
+    expect(transcriptText({ success: "False", non_timestamped: "" })).toBeNull();
+  });
+  it("retries temporary misses only", () => {
+    const ids = ["aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc", "ddddddddddd"];
+    expect(
+      retryableMisses(ids, [
+        { success: "True", video_id: "aaaaaaaaaaa", non_timestamped: "x" },
+        {
+          success: "False",
+          url: "https://www.youtube.com/watch?v=bbbbbbbbbbb",
+          is_permanent_error: "False",
+        },
+        {
+          success: "False",
+          url: "https://www.youtube.com/watch?v=ccccccccccc",
+          is_permanent_error: "True",
+        },
+      ]),
+    ).toEqual(["bbbbbbbbbbb", "ddddddddddd"]);
   });
 });

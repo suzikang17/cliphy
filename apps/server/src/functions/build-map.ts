@@ -18,6 +18,8 @@ import {
   type ScrapedTranscript,
   type ScrapedTweet,
   type ScrapedVideo,
+  retryableMisses,
+  transcriptText,
 } from "../services/map-sources.js";
 import { groupAccount, videoNote, type GroupInput } from "../services/map-ai.js";
 
@@ -186,25 +188,40 @@ export const buildMap = jobs.define(
             progress: `Watching ${done} of ${videoIds.length} videos`,
           }),
         );
-        const tStarted = await step.run(`start-transcripts-${b}`, () =>
-          startRun(ACTORS.transcripts, {
-            youtube_url: batch.map((id) => `https://www.youtube.com/watch?v=${id}`),
-            languages: ["en"],
-            include_metadata: false,
-          }),
-        );
-        const tRun = await waitForRun(step, `transcripts-${b}`, tStarted);
-        usd += tRun.usd;
+        // The scraper meets YouTube's bot check now and then: misses it
+        // calls temporary get one more run.
+        const datasets: string[] = [];
+        let pending = batch;
+        for (let attempt = 0; attempt < 2 && pending.length > 0; attempt++) {
+          const tag = attempt === 0 ? `${b}` : `${b}-retry`;
+          const ids = pending;
+          const started = await step.run(`start-transcripts-${tag}`, () =>
+            startRun(ACTORS.transcripts, {
+              youtube_url: ids.map((id) => `https://www.youtube.com/watch?v=${id}`),
+              languages: ["en"],
+              include_metadata: false,
+            }),
+          );
+          const run = await waitForRun(step, `transcripts-${tag}`, started);
+          usd += run.usd;
+          datasets.push(run.datasetId);
+          if (attempt === 0) {
+            pending = await step.run(`missing-${b}`, async () =>
+              retryableMisses(
+                ids,
+                await datasetItems<ScrapedTranscript>(run.datasetId, TRANSCRIPT_BATCH * 2),
+              ),
+            );
+          }
+        }
         await step.run(`notes-${b}`, async () => {
-          const transcripts = await datasetItems<ScrapedTranscript>(
-            tRun.datasetId,
-            TRANSCRIPT_BATCH * 2,
-          );
-          const byId = new Map(
-            transcripts
-              .filter((t) => t.success && t.video_id && t.non_timestamped)
-              .map((t) => [t.video_id!, t]),
-          );
+          const byId = new Map<string, string>();
+          for (const id of datasets) {
+            for (const t of await datasetItems<ScrapedTranscript>(id, TRANSCRIPT_BATCH * 2)) {
+              const text = transcriptText(t);
+              if (text && t.video_id) byId.set(t.video_id, text);
+            }
+          }
           const { data, error } = await supabase
             .from("account_map_items")
             .select("*")
@@ -220,7 +237,7 @@ export const buildMap = jobs.define(
               return;
             }
             try {
-              row.text = await videoNote(row.title ?? "", t.non_timestamped!);
+              row.text = await videoNote(row.title ?? "", t);
               row.has_transcript = true;
             } catch {
               row.text = row.title ?? "";

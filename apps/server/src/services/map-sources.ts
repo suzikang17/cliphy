@@ -281,11 +281,34 @@ export function videoRows(
 }
 
 export interface ScrapedTranscript {
-  success?: boolean;
+  // The scraper's clean output has these as "True"/"False".
+  success?: boolean | string;
+  is_permanent_error?: boolean | string;
+  url?: string;
   video_id?: string;
   non_timestamped?: string;
   title?: string;
   description?: string;
+}
+
+const yes = (v: unknown) => v === true || v === "True" || v === "true";
+
+/** A transcript's text, or null when the scraper got none. */
+export function transcriptText(t: ScrapedTranscript): string | null {
+  return yes(t.success) && t.non_timestamped?.trim() ? t.non_timestamped : null;
+}
+
+/** Videos with no transcript yet whose failure was temporary (or unreported). */
+export function retryableMisses(ids: string[], items: ScrapedTranscript[]): string[] {
+  const got = new Set<string>();
+  const permanent = new Set<string>();
+  for (const t of items) {
+    const id = t.video_id ?? /[?&]v=([\w-]{11})/.exec(t.url ?? "")?.[1];
+    if (!id) continue;
+    if (transcriptText(t)) got.add(id);
+    else if (yes(t.is_permanent_error)) permanent.add(id);
+  }
+  return ids.filter((id) => !got.has(id) && !permanent.has(id));
 }
 
 // ── Profiles (free, best effort: a map works without them) ─────────────

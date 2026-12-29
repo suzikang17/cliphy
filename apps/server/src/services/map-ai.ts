@@ -58,7 +58,7 @@ const ints = (v: unknown) =>
 // ── One video ───────────────────────────────────────────────────────────
 
 const NOTE_SYSTEM = `You write a short note on one YouTube video for a map of its channel.
-In 3 to 5 plain sentences, say what the video argues or teaches: its main claim, the specific methods, numbers, or examples it gives, and who it is for. Name concrete things (tools, prices, business types). No preamble, no lists, no quotes around the note.`;
+In 3 to 5 plain sentences, say what the video argues or teaches: its main claim, the specific methods, numbers, or examples it gives, and who it is for. Name concrete things (tools, prices, business types, the guest's name). Start with the claim itself, never with "This video" or "In this episode". No lists, no quotes around the note.`;
 
 export async function videoNote(title: string, transcript: string): Promise<string> {
   const text = await ask(
