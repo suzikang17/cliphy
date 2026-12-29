@@ -106,6 +106,8 @@ export interface Summary {
   sourceType: SourceType;
   sourceUrl?: string;
   content?: string;
+  /** A video's or episode's words in full. Sent with one clip, never with a list. */
+  transcript?: string;
   author?: string;
   publishedAt?: string;
   sourceMetadata?: Record<string, unknown>;

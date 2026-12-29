@@ -745,11 +745,11 @@ summaryRoutes.get("/:id", async (c) => {
     return c.json({ error: "Summary not found" }, 404);
   }
 
-  return c.json({
-    summary: await resolveClipAudio(
-      await resolveClipImage(toSummary(data as Record<string, unknown>)),
-    ),
-  });
+  const row = data as Record<string, unknown>;
+  const summary = await resolveClipAudio(await resolveClipImage(toSummary(row)));
+  // The words in full, for the clip page's "Original" tab.
+  if (typeof row.transcript === "string" && row.transcript) summary.transcript = row.transcript;
+  return c.json({ summary });
 });
 
 // ── DELETE /:id — Soft-delete a summary ─────────────────────
