@@ -15,7 +15,7 @@ The coach (ADRs 0054–0068, 0076) turned client texts, read from Messages by a 
 
 Client operations is not what Cliphy is for. Cliphy saves things and helps learn from them. The owner's other product, Funnel Builder, already keeps clients' contacts, tasks, boards and calendar, so client requests belong there or in an app of their own that talks to both. The owner asked for the coach to be removed completely, with no dead code left behind.
 
-Removed: the server's coach routes, jobs, timer Durable Object (`deleted_classes` migration v2), MCP server and pairing; the runner key scope (an unknown scope is now refused); `apps/mac-helper`, `apps/mac-app`, `apps/runner` and the Mac app workflow; the phone's Chat and Projects tabs, coach screens, desktop (Mac window) mode and its web-only code and dependencies; shared coach types; the 17 coach tables and `users.coach_enabled` (migration 056); the 123 clips the coach made from texts, their pictures, and `project:` tags on the owner's own clips. The share extension's native coach flag is removed in the native code; a two-line bridge in `modules/cliphy-share-store` keeps the installed App Store build working until the next one (BACKLOG).
+Removed: the server's coach routes, jobs, timer Durable Object (`deleted_classes` migration v2), MCP server and pairing; the runner key scope (an unknown scope is now refused); `apps/mac-helper`, `apps/mac-app`, `apps/runner` and the Mac app workflow; the phone's Chat and Projects tabs, coach screens, desktop (Mac window) mode and its web-only code and dependencies; shared coach types; the 17 coach tables and `users.coach_enabled` (migration 056); the 123 clips the coach made from texts, and their pictures. `project:` tags on the owner's own clips stay: they predate the coach. The share extension's native coach flag is removed in the native code; a two-line bridge in `modules/cliphy-share-store` keeps the installed App Store build working until the next one (BACKLOG).
 
 A full copy of the coach's data (every table, the 123 clips and their pictures) was saved outside the repo before anything was dropped, for whatever takes this work up next.
 
@@ -30,3 +30,7 @@ A full copy of the coach's data (every table, the 123 clips and their pictures) 
 - Gains: one product with one purpose; no Claude calls on texts; no Mac helper, runner or timers to run; a smaller server, phone app and schema.
 - Gives up: the request reading, task chains and runner as working code. The code is at the git tag `coach-final`; the ADRs and specs stay as the record if any of it is rebuilt elsewhere.
 - The data is gone from the database; restoring it would mean re-creating the tables from migrations 038–055 and loading the saved copy.
+
+## Amended 2026-12-29: the Mac app comes back
+
+The Mac app was removed with the coach without asking, but it was also a quick saver like the extension. It is back (commit b999583) without any coach part: a menu-bar app that saves the copied link (⌥⌘S), takes dropped links and images, and shows the Library in a window (the phone app's web build with `EXPO_PUBLIC_TARGET=mac`). It connects with a code typed on the phone (Settings → Connect a Mac; `/api/pair`, table `mac_pairings`, migration 057). Still gone: `apps/mac-helper`, Messages reading, Claude Code connect, Chat and Projects.
