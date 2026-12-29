@@ -17,7 +17,6 @@ import type { Summary, ClipCategory } from "@cliphy/shared";
 import { neon, CLIP_CATEGORIES, tagPath } from "@cliphy/shared";
 import {
   getQueuePage,
-  addToQueue,
   refreshSubscriptions,
   searchClips,
   archiveClip,
@@ -27,7 +26,15 @@ import {
   TagLimitError,
 } from "../../lib/api";
 import { showQueueError } from "../../lib/queueError";
-import { getYouTubeUrlFromClipboard } from "../../lib/clipboard";
+import { ClipboardPasteButton } from "expo-clipboard";
+import {
+  clipboardHasLink,
+  linkIn,
+  pasteButtonAvailable,
+  readClipboardLink,
+  shouldOffer,
+} from "../../lib/clipboard";
+import { shareOutbox } from "../../lib/savedShares";
 import { supabase } from "../../lib/supabase";
 import { MasonryFeed } from "../../components/MasonryFeed";
 import { CaptureSheet } from "../../components/CaptureSheet";
@@ -48,7 +55,7 @@ export default function QueueScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(false);
-  const [clipboardBanner, setClipboardBanner] = useState<string | null>(null);
+  const [clipboardBanner, setClipboardBanner] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<ClipCategory | null>(null);
   const [captureOpen, setCaptureOpen] = useState(false);
   const coachOn = useCoach().status === "on";
@@ -222,11 +229,11 @@ export default function QueueScreen() {
     };
   }, [fetchData]);
 
-  // Clipboard YouTube URL detection on app focus — non-blocking banner
-  const lastClipboardUrl = useRef<string | null>(null);
+  // A copied link, offered on opening without reading it (see lib/clipboard).
+  const answeredAt = useRef<number | null>(null);
 
-  function showBanner(url: string) {
-    setClipboardBanner(url);
+  function showBanner() {
+    setClipboardBanner(true);
     Animated.timing(bannerOpacity, {
       toValue: 1,
       duration: 250,
@@ -239,20 +246,23 @@ export default function QueueScreen() {
       toValue: 0,
       duration: 200,
       useNativeDriver: true,
-    }).start(() => setClipboardBanner(null));
+    }).start(() => setClipboardBanner(false));
   }
 
-  async function handleAddFromClipboard() {
-    if (!clipboardBanner) return;
-    const url = clipboardBanner;
+  function skipClipboard() {
+    answeredAt.current = Date.now();
     dismissBanner();
-    try {
-      await addToQueue({ videoUrl: url });
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      fetchData();
-    } catch (err: unknown) {
-      showQueueError(err);
-    }
+  }
+
+  // The link goes the way a shared one does: kept on the phone, then sent.
+  async function saveCopiedLink(url: string | null) {
+    answeredAt.current = Date.now();
+    dismissBanner();
+    if (!url) return;
+    await shareOutbox.add(url, "link");
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    await shareOutbox.flush();
+    fetchData();
   }
 
   function doArchive(id: string) {
@@ -354,11 +364,9 @@ export default function QueueScreen() {
 
       refreshSubscriptions().catch(() => {});
 
-      const url = await getYouTubeUrlFromClipboard();
-      if (!url || url === lastClipboardUrl.current) return;
-
-      lastClipboardUrl.current = url;
-      showBanner(url);
+      const hasLink = await clipboardHasLink();
+      if (!shouldOffer({ hasLink, answeredAt: answeredAt.current, now: Date.now() })) return;
+      showBanner();
 
       // Auto-dismiss after 8 seconds
       setTimeout(() => {
@@ -524,19 +532,12 @@ export default function QueueScreen() {
                 className="text-sm font-bold text-[#111827] dark:text-white"
                 style={{ fontFamily: "DMSans" }}
               >
-                YouTube link detected
-              </Text>
-              <Text
-                className="text-xs text-[#6b7280] mt-0.5"
-                style={{ fontFamily: "DMSans" }}
-                numberOfLines={1}
-              >
-                {clipboardBanner}
+                Save the link you copied?
               </Text>
             </View>
             <View className="flex-row gap-2">
               <Pressable
-                onPress={dismissBanner}
+                onPress={skipClipboard}
                 style={{ minHeight: 36, justifyContent: "center", paddingHorizontal: 8 }}
                 accessibilityRole="button"
                 accessibilityLabel="Dismiss"
@@ -545,17 +546,34 @@ export default function QueueScreen() {
                   Skip
                 </Text>
               </Pressable>
-              <Pressable
-                onPress={handleAddFromClipboard}
-                className="px-3 py-2 rounded-md"
-                style={{ backgroundColor: neon[600], minHeight: 36, justifyContent: "center" }}
-                accessibilityRole="button"
-                accessibilityLabel="Add video to queue"
-              >
-                <Text className="text-white font-bold text-sm" style={{ fontFamily: "DMSans" }}>
-                  Add
-                </Text>
-              </Pressable>
+              {pasteButtonAvailable ? (
+                // Apple's button: pressing it is the permission, so iOS does not ask.
+                <ClipboardPasteButton
+                  onPress={(data) => {
+                    void saveCopiedLink(data.type === "text" ? linkIn(data.text) : null);
+                  }}
+                  acceptedContentTypes={["url", "plain-text"]}
+                  displayMode="iconAndLabel"
+                  cornerStyle="medium"
+                  backgroundColor={neon[600]}
+                  foregroundColor="#ffffff"
+                  style={{ height: 36, width: 96 }}
+                />
+              ) : (
+                <Pressable
+                  onPress={() => {
+                    void readClipboardLink().then(saveCopiedLink);
+                  }}
+                  className="px-3 py-2 rounded-md"
+                  style={{ backgroundColor: neon[600], minHeight: 36, justifyContent: "center" }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Save the copied link"
+                >
+                  <Text className="text-white font-bold text-sm" style={{ fontFamily: "DMSans" }}>
+                    Add
+                  </Text>
+                </Pressable>
+              )}
             </View>
           </View>
         </Animated.View>
