@@ -76,6 +76,10 @@ let capturedConfig: { onFailure: AnyFn } | null = null;
 const mockJobsSend = vi.fn().mockResolvedValue(undefined);
 const mockAutoTagClip = vi.fn();
 
+vi.mock("../../services/youtubeChannel.js", () => ({
+  fetchChannelAvatar: vi.fn(async () => null),
+}));
+
 vi.mock("../../services/auto-tag.js", () => ({
   autoTagClip: (...args: unknown[]) => mockAutoTagClip(...args),
 }));
@@ -183,6 +187,7 @@ describe("summarize-video", () => {
         "generate-summary",
         "save-result",
         "auto-tag",
+        "channel-avatar",
         "request-embedding",
       ]);
       expect(mockAutoTagClip).toHaveBeenCalledWith("sum-123");

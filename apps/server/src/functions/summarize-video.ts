@@ -1,6 +1,7 @@
 import { APIConnectionError, APIError } from "@anthropic-ai/sdk";
 import { SUMMARY_LANGUAGES } from "@cliphy/shared";
 import { NonRetriableError } from "../lib/job-errors.js";
+import { fetchChannelAvatar } from "../services/youtubeChannel.js";
 import { jobs } from "../lib/jobs.js";
 import { logger } from "../lib/logger.js";
 import { Sentry } from "../lib/sentry.js";
@@ -279,6 +280,28 @@ export const summarizeVideo = jobs.define(
         });
         await Sentry.flush(2000);
         return { applied: [], suggested: [], skipped: "error" };
+      }
+    });
+
+    // The channel's picture, for the Library card. Never fails the run.
+    await step.run("channel-avatar", async () => {
+      try {
+        const avatar = await fetchChannelAvatar(videoId);
+        if (!avatar) return { avatar: null };
+        const { data } = await supabase
+          .from("clips")
+          .select("source_metadata")
+          .eq("id", summaryId)
+          .single();
+        const meta = (data?.source_metadata as Record<string, unknown> | null) ?? {};
+        await supabase
+          .from("clips")
+          .update({ source_metadata: { ...meta, channelAvatarUrl: avatar } })
+          .eq("id", summaryId);
+        return { avatar };
+      } catch (err) {
+        log.warn("Channel avatar failed", { summaryId, error: (err as Error).message });
+        return { avatar: null };
       }
     });
 
