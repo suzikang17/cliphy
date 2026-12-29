@@ -1,7 +1,9 @@
 import * as ImageManipulator from "expo-image-manipulator";
 import type { Summary } from "@cliphy/shared";
 import { supabase } from "./supabase";
-import { addClip } from "./api";
+import { API_ROUTES } from "@cliphy/shared";
+import { addClip, apiFetch } from "./api";
+import { DESKTOP } from "./desktop";
 
 const BUCKET = "clip-images";
 
@@ -30,6 +32,17 @@ export async function prepareImage(localUri: string): Promise<string> {
 
 /** Upload an image made by `prepareImage` and save it as a clip. */
 export async function uploadPreparedImage(preparedUri: string): Promise<Summary> {
+  // The desktop builds send the image itself: the Mac window has no sign-in
+  // to reach storage with (its calls carry the Mac's key, added by the Mac app).
+  if (DESKTOP) {
+    const image = await (await fetch(preparedUri)).blob();
+    const { clip } = await apiFetch<{ clip: Summary }>(API_ROUTES.CLIPS.IMAGE, {
+      method: "POST",
+      headers: { "Content-Type": "image/jpeg" },
+      body: image,
+    });
+    return clip;
+  }
   const { data: sessionData } = await supabase.auth.getSession();
   const userId = sessionData.session?.user.id;
   if (!userId) throw new Error("Not signed in");

@@ -58,6 +58,9 @@ export function CaptureSheet({
         "",
         "url",
       );
+    } else if (Platform.OS === "web") {
+      const pasted = window.prompt("Paste a YouTube, article, or tweet URL");
+      if (pasted) void saveLink(pasted);
     } else {
       Alert.alert("Add a link", "Share a link to Cliphy from your browser or another app.");
     }

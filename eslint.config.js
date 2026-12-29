@@ -33,6 +33,7 @@ export default tseslint.config(
       "**/.wxt/",
       "docs/devdash/",
       "apps/mobile/ios/",
+      "apps/mac-app/web/",
       "apps/server/.site/",
       "apps/server/.wrangler/",
     ],

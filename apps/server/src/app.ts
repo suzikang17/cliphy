@@ -36,6 +36,7 @@ import { notesRoutes } from "./routes/notes.js";
 import { podcastRoutes } from "./routes/podcasts.js";
 import { tabsRoutes } from "./routes/tabs.js";
 import { trailRoutes } from "./routes/trail.js";
+import { pairRoutes } from "./routes/pair.js";
 import { purgeTrailCron } from "./functions/purge-trail.js";
 import { pollPodcastFeedsCron, processPodcastFeedPoll } from "./functions/pollPodcastFeeds.js";
 import { transcribePodcastEpisode } from "./functions/transcribePodcastEpisode.js";
@@ -128,6 +129,7 @@ app.route("/tabs", tabsRoutes);
 app.route("/creators", creatorRoutes);
 app.route("/review", reviewRoutes);
 app.route("/trail", trailRoutes);
+app.route("/pair", pairRoutes);
 
 app.onError(async (err, c) => {
   if (err instanceof HTTPException) {

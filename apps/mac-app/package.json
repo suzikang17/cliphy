@@ -1,0 +1,56 @@
+{
+  "name": "cliphy-helper-app",
+  "productName": "Cliphy Helper",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Menu-bar app for Cliphy: save links and images from the Mac, and open your library in a window.",
+  "author": "Cliphy",
+  "main": "dist/main.cjs",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node build.mjs && node -e \"require('electron/install.js')\" && node start.mjs",
+    "dist": "node build.mjs && electron-builder --mac --publish never",
+    "typecheck": "tsc --noEmit",
+    "preview": "node build.mjs && node dist/preview.cjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "electron": "45.3.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.25.0",
+    "typescript": "~5.9.2"
+  },
+  "build": {
+    "appId": "app.cliphy.helper",
+    "productName": "Cliphy Helper",
+    "files": [
+      "dist/**",
+      "ui/**",
+      "web/**",
+      "assets/**",
+      "package.json"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "mac": {
+      "category": "public.app-category.productivity",
+      "icon": "assets/icon.png",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "hardenedRuntime": true,
+      "extendInfo": {
+        "LSUIElement": true
+      }
+    },
+    "dmg": {
+      "title": "Cliphy Helper"
+    }
+  }
+}

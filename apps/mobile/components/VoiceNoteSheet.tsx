@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Modal, Pressable, Text, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Modal, Platform, Pressable, Text, View } from "react-native";
 import {
   RecordingPresets,
   requestRecordingPermissionsAsync,
@@ -10,8 +10,17 @@ import {
 import type { Summary } from "@cliphy/shared";
 import { errorText } from "../lib/errorText";
 import { saveRecording } from "../lib/voiceApi";
-import { clock } from "../lib/voiceNote";
+import { clock, pickAudioType } from "../lib/voiceNote";
 import { FONT, LINE, QuickButton, hardShadow, useSheetTheme } from "./ui";
+
+/** A browser records in whichever kind of audio it can make; the phone always makes m4a. */
+function recordingOptions() {
+  if (Platform.OS !== "web") return RecordingPresets.HIGH_QUALITY;
+  const supported = (type: string) =>
+    typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(type);
+  const mimeType = pickAudioType(supported) ?? "audio/webm";
+  return { ...RecordingPresets.HIGH_QUALITY, web: { mimeType, bitsPerSecond: 96_000 } };
+}
 
 /**
  * Record a voice note: one big button to start, the same button to stop.
@@ -27,7 +36,8 @@ export function VoiceNoteSheet({
   onSaved: (note: Summary) => void;
 }) {
   const t = useSheetTheme();
-  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const options = useRef(recordingOptions()).current;
+  const recorder = useAudioRecorder(options);
   const state = useAudioRecorderState(recorder, 250);
   const [stage, setStage] = useState<"idle" | "recording" | "saving">("idle");
   const [problem, setProblem] = useState<string | null>(null);
@@ -71,7 +81,9 @@ export function VoiceNoteSheet({
       const uri = recorder.uri;
       if (!uri) throw new Error("No recording was made");
       setStage("saving");
-      const note = await saveRecording({ source: { uri }, mediaType: "audio/mp4", seconds });
+      const mediaType =
+        Platform.OS === "web" ? (options.web?.mimeType ?? "audio/webm") : "audio/mp4";
+      const note = await saveRecording({ source: { uri }, mediaType, seconds });
       setStage("idle");
       onSaved(note);
       onClose();

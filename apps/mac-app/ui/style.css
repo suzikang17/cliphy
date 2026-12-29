@@ -1,0 +1,155 @@
+:root {
+  --bg: #fbf7ef;
+  --card: #ffffff;
+  --ink: #151515;
+  --muted: #6b665c;
+  --hair: #e4ddcf;
+  --ok: #166534;
+  --due: #92400e;
+  --accent: #ffd84d;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+body {
+  display: flex;
+  flex-direction: column;
+  padding: 44px max(22px, calc(50% - 210px)) 16px;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    14px/1.45 -apple-system,
+    BlinkMacSystemFont,
+    "Helvetica Neue",
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  /* The whole top strip drags the window; controls opt out below. */
+  -webkit-app-region: drag;
+}
+button,
+input,
+main,
+footer {
+  -webkit-app-region: no-drag;
+}
+h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+h2 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 650;
+}
+p {
+  margin: 0 0 10px;
+}
+.muted {
+  color: var(--muted);
+}
+.small {
+  font-size: 12px;
+}
+#status {
+  margin: 2px 0 0;
+  font-size: 12px;
+}
+#status.ok {
+  color: var(--ok);
+}
+#status.due {
+  color: var(--due);
+}
+
+main {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  /* Room for the hard shadows, which a scrolling box would otherwise cut off. */
+  margin: 0 -4px -4px 0;
+  padding: 0 4px 4px 0;
+}
+.code {
+  margin: 18px 0 12px;
+  padding: 18px 8px;
+  border: 1.5px solid var(--ink);
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: 2px 2px 0 var(--ink);
+  text-align: center;
+  font:
+    600 30px/1 ui-monospace,
+    "SF Mono",
+    Menlo,
+    monospace;
+  letter-spacing: 0.08em;
+  user-select: text;
+}
+.code.waiting {
+  color: var(--muted);
+  font-size: 14px;
+  letter-spacing: 0;
+  font-family: inherit;
+  font-weight: 400;
+}
+.row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+button {
+  padding: 6px 12px;
+  border: 1.5px solid var(--ink);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 550;
+  cursor: pointer;
+}
+button:active {
+  transform: translate(1px, 1px);
+}
+button.primary {
+  background: var(--accent);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+button.primary:active {
+  box-shadow: 1px 1px 0 var(--ink);
+}
+button.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+  min-height: 28px;
+}
+#account {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.error {
+  color: var(--due);
+  min-height: 1em;
+}

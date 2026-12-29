@@ -264,6 +264,13 @@ export const dismissDigestItem = (id: string) =>
   apiFetch<{ dismissed: true }>(`/api/digest/${id}/dismiss`, { method: "POST" });
 
 // API keys (for the Apple Shortcut)
+// Connecting the Mac app: the phone confirms the code the Mac shows.
+export const claimMacCode = (code: string) =>
+  apiFetch<{ paired: true }>("/api/pair/claim", {
+    method: "POST",
+    body: JSON.stringify({ code }),
+  });
+
 export const getApiKeys = () => apiFetch<{ apiKeys: ApiKey[] }>("/api/keys");
 
 export const createApiKey = (name?: string) =>

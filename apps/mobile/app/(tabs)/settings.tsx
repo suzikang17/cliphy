@@ -2,6 +2,8 @@ import { View, Text, Pressable, Alert } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useEffect, useState } from "react";
 import * as WebBrowser from "expo-web-browser";
+import { useRouter } from "expo-router";
+import { DESKTOP, MAC_WINDOW } from "../../lib/desktop";
 import { signOut } from "../../lib/auth";
 import { forgetShareSheet } from "../../lib/shareSheet";
 import { clearLibraryCache } from "../../lib/libraryCache";
@@ -16,6 +18,7 @@ export default function SettingsScreen() {
   const [email, setEmail] = useState("");
   const [usage, setUsage] = useState<UsageInfo | null>(null);
   const plan = usage?.plan ?? "free";
+  const router = useRouter();
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -49,24 +52,27 @@ export default function SettingsScreen() {
           Settings
         </Text>
 
-        <View
-          className="border-2 border-black dark:border-[#505050] rounded-lg p-4 bg-[#f9fafb] dark:bg-[#282828] mb-6"
-          style={brutalShadowSm()}
-          accessibilityLabel={`Signed in as ${email}`}
-        >
-          <Text
-            className="text-xs text-[#6b7280] dark:text-[#9ca3af] mb-1"
-            style={{ fontFamily: "DMSans" }}
+        {/* The Mac window has no sign-in of its own: the Mac app's menu connects and disconnects. */}
+        {MAC_WINDOW ? null : (
+          <View
+            className="border-2 border-black dark:border-[#505050] rounded-lg p-4 bg-[#f9fafb] dark:bg-[#282828] mb-6"
+            style={brutalShadowSm()}
+            accessibilityLabel={`Signed in as ${email}`}
           >
-            Signed in as
-          </Text>
-          <Text
-            className="text-base font-bold text-[#111827] dark:text-white"
-            style={{ fontFamily: "DMSans" }}
-          >
-            {email}
-          </Text>
-        </View>
+            <Text
+              className="text-xs text-[#6b7280] dark:text-[#9ca3af] mb-1"
+              style={{ fontFamily: "DMSans" }}
+            >
+              Signed in as
+            </Text>
+            <Text
+              className="text-base font-bold text-[#111827] dark:text-white"
+              style={{ fontFamily: "DMSans" }}
+            >
+              {email}
+            </Text>
+          </View>
+        )}
 
         {usage ? (
           <View
@@ -103,20 +109,40 @@ export default function SettingsScreen() {
           </Pressable>
         )}
 
-        <Pressable
-          onPress={handleSignOut}
-          className="px-4 py-3.5 border-2 border-black dark:border-[#505050] rounded-lg bg-red-100 dark:bg-red-950/30 items-center"
-          style={brutalShadowSm()}
-          accessibilityRole="button"
-          accessibilityLabel="Sign out"
-        >
-          <Text
-            className="font-bold text-base text-red-700 dark:text-red-400"
-            style={{ fontFamily: "DMSans" }}
+        {/* In the Mac window this is the Mac itself: nothing to connect. */}
+        {DESKTOP ? null : (
+          <Pressable
+            onPress={() => router.push("/connect-mac")}
+            className="px-4 py-3.5 border-2 border-black dark:border-[#505050] rounded-lg bg-[#f9fafb] dark:bg-[#282828] items-center mb-6"
+            style={brutalShadowSm()}
+            accessibilityRole="button"
+            accessibilityLabel="Connect a Mac"
           >
-            Sign Out
-          </Text>
-        </Pressable>
+            <Text
+              className="font-bold text-base text-[#111827] dark:text-white"
+              style={{ fontFamily: "DMSans" }}
+            >
+              Connect a Mac
+            </Text>
+          </Pressable>
+        )}
+
+        {MAC_WINDOW ? null : (
+          <Pressable
+            onPress={handleSignOut}
+            className="px-4 py-3.5 border-2 border-black dark:border-[#505050] rounded-lg bg-red-100 dark:bg-red-950/30 items-center"
+            style={brutalShadowSm()}
+            accessibilityRole="button"
+            accessibilityLabel="Sign out"
+          >
+            <Text
+              className="font-bold text-base text-red-700 dark:text-red-400"
+              style={{ fontFamily: "DMSans" }}
+            >
+              Sign Out
+            </Text>
+          </Pressable>
+        )}
       </View>
     </SafeAreaView>
   );

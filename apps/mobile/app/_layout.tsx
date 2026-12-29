@@ -16,6 +16,7 @@ import { registerForPushNotifications } from "../lib/notifications";
 import * as Notifications from "expo-notifications";
 import { shareOutbox } from "../lib/savedShares";
 import { setUpShareSheet, takeQueuedShares } from "../lib/shareSheet";
+import { DESKTOP, MAC_WINDOW } from "../lib/desktop";
 
 export default function RootLayout() {
   const [session, setSession] = useState<Session | null>(null);
@@ -28,6 +29,9 @@ export default function RootLayout() {
     return () => clearTimeout(timer);
   }, [savedNotice]);
   const segments = useSegments();
+
+  // The Mac window is never signed in here: the Mac app holds the key.
+  const signedIn = MAC_WINDOW || Boolean(session);
 
   const [fontsLoaded] = useFonts({
     /* eslint-disable @typescript-eslint/no-require-imports */
@@ -78,21 +82,22 @@ export default function RootLayout() {
     // reset.tsx navigates to (tabs) itself once the password is updated.
     const onReset = (segments as string[])[1] === "reset";
 
-    if (!session && !inAuth) {
+    if (!signedIn && !inAuth) {
       router.replace("/(auth)/login");
-    } else if (session && (inAuth || atRoot) && !onReset) {
+    } else if (signedIn && (inAuth || atRoot) && !onReset) {
       router.replace("/(tabs)");
     }
-  }, [session, initialized, fontsLoaded, segments, router]);
+  }, [signedIn, initialized, fontsLoaded, segments, router]);
 
   // Register for push notifications when signed in
   useEffect(() => {
-    if (!session) return;
+    if (!session || DESKTOP) return;
     registerForPushNotifications().catch(console.error);
   }, [session]);
 
   // Handle notification tap — navigate to summary
   useEffect(() => {
+    if (DESKTOP) return;
     const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
       const summaryId = response.notification.request.content.data?.summaryId;
       if (summaryId) router.push(`/summary/${summaryId}`);
@@ -142,7 +147,7 @@ export default function RootLayout() {
   // was no network) go out when signed in and each time the app comes forward.
   // What the share sheet couldn't send itself joins them.
   useEffect(() => {
-    if (!session) return;
+    if (!session || DESKTOP) return;
     const send = async () => {
       for (const item of takeQueuedShares()) await shareOutbox.add(item.url, item.kind);
       await shareOutbox.flush();
@@ -158,7 +163,7 @@ export default function RootLayout() {
   // this account (iOS).
   const shareSheetUser = session?.user.id ?? null;
   useEffect(() => {
-    if (!shareSheetUser) return;
+    if (!shareSheetUser || DESKTOP) return;
     void setUpShareSheet(shareSheetUser).catch(() => {});
   }, [shareSheetUser]);
 

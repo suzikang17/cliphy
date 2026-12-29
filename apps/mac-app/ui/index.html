@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self'; script-src 'self'"
+    />
+    <title>Cliphy Helper</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Cliphy Helper</h1>
+      <p id="status" class="muted"></p>
+    </header>
+
+    <main>
+      <section id="checking" hidden>
+        <p class="muted">Connecting…</p>
+      </section>
+
+      <section id="pair" hidden>
+        <h2>Connect this Mac</h2>
+        <p>On your phone: Settings → Connect a Mac, then type this code</p>
+        <div id="code" class="code" aria-live="polite"></div>
+        <p id="pair-error" class="error"></p>
+        <div class="row">
+          <button id="new-code" class="primary" hidden>Get a new code</button>
+        </div>
+      </section>
+
+      <section id="ready" hidden>
+        <h2>Connected</h2>
+        <p class="muted">
+          Save a link with ⌥⌘S after copying it, or drop links and images on the menu-bar icon.
+        </p>
+        <div class="row">
+          <button id="open-app" class="primary">Open Cliphy</button>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <span id="account" class="muted small"></span>
+      <button id="disconnect" class="link small" hidden>Disconnect</button>
+    </footer>
+
+    <script src="app.js"></script>
+  </body>
+</html>
