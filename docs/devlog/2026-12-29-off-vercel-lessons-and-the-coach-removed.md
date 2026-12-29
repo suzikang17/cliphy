@@ -2,7 +2,7 @@
 day: 78
 date: 2026-12-29
 phase: Growth
-title: "Day 78 — Off Vercel for good, tweets that teach get a lesson, and the coach removed"
+title: "Day 78 — Off Vercel for good, tweets that teach get a lesson, the coach removed, and account maps"
 ---
 
 **Production was down on Vercel (402); DNS moved to the Worker. Then a run of phone and tweet fixes, a Lesson + Try it prompt for tweets, and the coach taken out of Cliphy entirely.**
@@ -61,3 +61,25 @@ title: "Day 78 — Off Vercel for good, tweets that teach get a lesson, and the 
 
 - Mock up Library layouts that surface what matters now.
 - Chat with a clip on the phone (the server's clip chat already exists).
+
+## Evening: account maps and Library topics
+
+### What got done
+
+- **Account maps** (ADR 0078): paste an X account or a YouTube channel; Apify fetches its posts or videos, Haiku 5.5 writes a short note per video from its transcript, Sonnet 5.5 groups everything into a thesis and ideas (main points, what to start with, a Try it prompt). Pro only, 5 a day, with a cost estimate before starting. Commit 3e3df0f (migration 058, `/api/maps`, job `build-map`, APIFY_TOKEN copied by `worker-secrets.yml`).
+- **Library topics**: your own clips grouped into topics with what they say, where they agree and differ; "Make a plan from these" writes a plan and saves it as a note. `/api/topics`, job `library-topics`.
+- Transcripts YouTube refuses for now get one more Apify run; video notes start with the claim (66472fb).
+- Phone: Library tabs Clips · Topics · Maps, map / idea / start-a-map / topic screens in the lighter style; saved posts titled by their text (8db5b51).
+- Live proof: Chris Koerner, 27 videos (3 re-uploads merged), $0.05 at Apify; Paul Graham, 300 posts, $0.12; both ready in about 3 minutes. Topics: 12 from 185 clips. A plan in 11 s.
+
+### Issues
+
+- 10 of 27 transcripts came back `VideoUnplayable` (not permanent): YouTube's bot check on the scraper. Fix: retry the misses once.
+- The scraper's clean output gives `success` / `is_permanent_error` as the strings "True"/"False": a truthiness check reads "False" as true.
+
+### What to remember
+
+- The `ANTHROPIC_API_KEY` in `apps/server/.dev.vars` is stale: Claude calls were proven on the live Worker instead.
+- Cloudflare in front of cliphy.app answers Python's default user agent with 403; curl gets through.
+- The old Creators feature (`creator_dossiers`, `/creators` web page, official X/YouTube APIs never keyed) is superseded by maps and can be removed.
+- Apify also has AEO scrapers: Google AI Mode ($0.20 a query), AI Overviews ($0.003), and multi-engine answer scrapers (about $0.01–0.03).
