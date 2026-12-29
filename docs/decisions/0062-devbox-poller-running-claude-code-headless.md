@@ -6,6 +6,8 @@ category: AI
 revisit: true
 ---
 
+> **Superseded by [ADR 0077](0077-remove-the-coach-from-cliphy.md):** the coach was removed from Cliphy on 2026-12-29. Kept as history.
+
 ## Why this choice
 
 A client asks for a website change by text. The owner wants one tap in Chat to start it and a preview link, pictures and a pull request to come back. It has to cost nothing extra while it is only for her.

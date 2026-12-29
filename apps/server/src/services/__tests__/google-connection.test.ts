@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { makeDb, eqValue, type FakeDb, type Op } from "../../routes/coach/__tests__/helpers.js";
+import { makeDb, eqValue, type FakeDb, type Op } from "../../test/fakeSupabase.js";
 
 // What happens to the liked-videos pull when the Google connection dies, has a
 // passing failure, or is made again.

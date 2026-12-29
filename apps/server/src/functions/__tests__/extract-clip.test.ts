@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { layer, epic, feature } from "allure-js-commons";
-import { makeDb, type FakeDb, type Op } from "../../routes/coach/__tests__/helpers.js";
+import { makeDb, type FakeDb, type Op } from "../../test/fakeSupabase.js";
 
 // The background half of saving an article or a post: the bare link is
 // already stored; this reads the page and fills the clip in.

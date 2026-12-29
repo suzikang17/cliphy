@@ -6,6 +6,8 @@ category: Capture
 revisit: true
 ---
 
+> **Superseded by [ADR 0077](0077-remove-the-coach-from-cliphy.md):** the coach was removed from Cliphy on 2026-12-29. Kept as history.
+
 ## Why this choice
 
 Sharing a YouTube video to Cliphy took a few seconds before "Saved" appeared. The owner wants it right away. The wait was a chain, each link waited on in turn: the app starting, a call to learn whether the account has the coach, the server asking Supabase whether the token is good (ADR 0070), then seven database and Inngest calls one after another, and only then the confirmation.

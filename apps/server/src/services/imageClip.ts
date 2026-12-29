@@ -13,13 +13,11 @@ export interface ImageOrigin {
 /**
  * Save an uploaded image as a clip: run vision synchronously (reliable, no
  * worker dependency) so OCR/description + enrichment land at capture time.
- * `extraTags` are applied whatever vision or enrichment do (e.g. a project tag).
  * Returns the inserted row. Throws only when the clip itself cannot be saved.
  */
 export async function createImageClip(
   userId: string,
   storagePath: string,
-  extraTags: string[],
   origin: ImageOrigin = {},
 ): Promise<Record<string, unknown>> {
   const from = {
@@ -32,7 +30,7 @@ export async function createImageClip(
     hero_image_url: storagePath,
     source_metadata: { storagePath, ...from },
     status: "completed",
-    tags: [...extraTags],
+    tags: [],
   };
   try {
     const v = await runImageVision(storagePath);
@@ -53,7 +51,7 @@ export async function createImageClip(
         ];
         const e = await enrichClip({ sourceType: "image", text: v.content, existingTags });
         insert.category = e.category;
-        insert.tags = [...new Set([...extraTags, ...e.tags])];
+        insert.tags = e.tags;
         insert.summary_json = { summary: e.summary, keyPoints: [], timestamps: [] };
       } catch {
         // leave unenriched

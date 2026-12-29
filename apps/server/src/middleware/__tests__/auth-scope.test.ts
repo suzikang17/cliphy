@@ -4,7 +4,6 @@ import { Hono } from "hono";
 import type { AppEnv } from "../../env.js";
 
 const KEY = "cliphy_sk_testkey1234567890abcdef";
-const RUN = "3f9a1c2e-0000-4000-8000-000000000001";
 
 const maybeSingle = vi.fn();
 
@@ -22,7 +21,7 @@ vi.mock("../../lib/supabase.js", () => ({
   },
 }));
 
-const { authMiddleware, runnerMayCall, shareMayCall } = await import("../auth.js");
+const { authMiddleware, shareMayCall } = await import("../auth.js");
 
 function call(method: string, path: string) {
   const app = new Hono<AppEnv>();
@@ -31,66 +30,35 @@ function call(method: string, path: string) {
   return app.request(path, { method, headers: { Authorization: `Bearer ${KEY}` } });
 }
 
-describe("a key limited to the runner", () => {
+describe("a key's scope", () => {
   beforeEach(() => {
     layer("unit");
-    epic("Coach");
-    feature("Runner");
+    epic("Security");
+    feature("API keys");
     vi.clearAllMocks();
   });
 
-  it("may make the runner's four calls, with or without the /api prefix", () => {
-    for (const prefix of ["", "/api"]) {
-      for (const path of [
-        "/coach/runs/claim",
-        `/coach/runs/${RUN}/checkin`,
-        `/coach/runs/${RUN}/finish`,
-        "/coach/intake/upload-url",
-      ]) {
-        expect(runnerMayCall("POST", prefix + path), prefix + path).toBe(true);
-      }
-    }
-  });
-
-  it("may make no other call", () => {
-    for (const path of [
-      "/coach/people",
-      "/coach/intake/messages",
-      "/coach/chat",
-      "/coach/runs",
-      `/coach/runs/${RUN}/cancel`,
-      `/coach/runs/${RUN}/finish/extra`,
-      "/clips",
-      "/keys",
-    ]) {
-      expect(runnerMayCall("POST", path), path).toBe(false);
-    }
-    expect(runnerMayCall("GET", "/coach/runs/claim")).toBe(false);
-  });
-
-  it("reaches a runner call, marked as a runner key", async () => {
-    maybeSingle.mockResolvedValue({ data: { id: "k1", user_id: "u1", scope: "runner" } });
-    const res = await call("POST", "/coach/runs/claim");
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ scope: "runner" });
-  });
-
-  it("is refused everywhere else", async () => {
-    maybeSingle.mockResolvedValue({ data: { id: "k1", user_id: "u1", scope: "runner" } });
-    const res = await call("GET", "/coach/people");
-    expect(res.status).toBe(403);
-    expect(await res.json()).toEqual({ error: "This key cannot do that" });
-  });
-
-  it("a key without a scope goes everywhere, as before", async () => {
+  it("a key without a scope goes everywhere", async () => {
     maybeSingle.mockResolvedValue({ data: { id: "k1", user_id: "u1", scope: null } });
     for (const [method, path] of [
-      ["POST", "/coach/runs/claim"],
-      ["GET", "/coach/people"],
+      ["POST", "/clips"],
+      ["GET", "/summaries"],
     ]) {
       const res = await call(method, path);
       expect(res.status).toBe(200);
       expect(await res.json()).toEqual({ scope: null });
+    }
+  });
+
+  it("a key with a scope this server doesn't know may do nothing", async () => {
+    maybeSingle.mockResolvedValue({ data: { id: "k1", user_id: "u1", scope: "runner" } });
+    for (const [method, path] of [
+      ["POST", "/clips"],
+      ["GET", "/summaries"],
+    ]) {
+      const res = await call(method, path);
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual({ error: "This key cannot do that" });
     }
   });
 });
@@ -119,7 +87,7 @@ describe("a key limited to the share sheet", () => {
       ["POST", "/clips/quick"],
       ["DELETE", "/clips"],
       ["POST", "/api-keys"],
-      ["GET", "/coach/people"],
+      ["GET", "/summaries"],
     ] as const) {
       expect(shareMayCall(method, path), `${method} ${path}`).toBe(false);
     }

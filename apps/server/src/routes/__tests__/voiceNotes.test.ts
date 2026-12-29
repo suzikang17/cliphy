@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { layer, epic, feature } from "allure-js-commons";
 import { Hono } from "hono";
-import { makeDb, passAuth, json, type FakeDb, type Op } from "../coach/__tests__/helpers.js";
+import { makeDb, passAuth, json, type FakeDb, type Op } from "../../test/fakeSupabase.js";
 
 // Voice notes and plain notes: saved as clips, then read and tagged by the
 // same job as everything else.
@@ -88,7 +88,7 @@ describe("POST /notes/voice", () => {
     for (const storagePath of [
       "voice/someone-else/a.m4a",
       "voice/test-user-id/../x.m4a",
-      "coach/test-user-id/a.png",
+      "images/test-user-id/a.png",
       "",
     ]) {
       expect((await post("/voice", { storagePath, mediaType: "audio/mp4" })).status).toBe(400);

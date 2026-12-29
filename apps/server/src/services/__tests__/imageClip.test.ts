@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { layer, epic, feature } from "allure-js-commons";
-import { makeDb, type FakeDb } from "../../routes/coach/__tests__/helpers.js";
+import { makeDb, type FakeDb } from "../../test/fakeSupabase.js";
 
 let db: FakeDb;
 vi.mock("../../lib/supabase.js", () => ({ supabase: { from: (t: string) => db.from(t) } }));
@@ -31,24 +31,24 @@ describe("createImageClip", () => {
       kind: "text",
       content: "hello",
       excerpt: "hello",
-      metadata: { storagePath: "coach/u1/a.png" },
+      metadata: { storagePath: "u1/a.png" },
     });
     enrichClip.mockResolvedValue({ summary: "s", tags: ["typography"], category: "idea" });
   });
 
-  it("merges extra tags into the created clip", async () => {
-    const row = await createImageClip("u1", "coach/u1/a.png", ["project:alder-house"]);
-    expect(row.tags).toEqual(["project:alder-house", "typography"]);
+  it("tags the created clip from what it shows", async () => {
+    const row = await createImageClip("u1", "u1/a.png");
+    expect(row.tags).toEqual(["typography"]);
     expect(row).toMatchObject({ id: "c1", source_type: "image", status: "completed" });
   });
 
-  it("keeps the extra tags when vision fails, and marks the clip failed", async () => {
+  it("marks the clip failed when vision fails", async () => {
     runImageVision.mockRejectedValue(new Error("unsupported image"));
-    const row = await createImageClip("u1", "coach/u1/a.heic", ["project:alder-house"]);
+    const row = await createImageClip("u1", "u1/a.heic");
     expect(row).toMatchObject({
       status: "failed",
       error_message: "unsupported image",
-      tags: ["project:alder-house"],
+      tags: [],
     });
   });
 
@@ -56,6 +56,6 @@ describe("createImageClip", () => {
     db = makeDb((op) =>
       op.action === "insert" ? { data: null, error: { message: "x" } } : { data: [] },
     );
-    await expect(createImageClip("u1", "coach/u1/a.png", [])).rejects.toThrow(/save clip/i);
+    await expect(createImageClip("u1", "u1/a.png")).rejects.toThrow(/save clip/i);
   });
 });

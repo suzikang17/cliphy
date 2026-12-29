@@ -14,7 +14,7 @@ export const SHARE_KEY_NAME = "iPhone share sheet";
 export interface ShareSheetDeps {
   store: Pick<
     typeof shareStore,
-    "available" | "configure" | "setCoachOn" | "hasKey" | "takeQueued"
+    "available" | "configure" | "saveInSheet" | "hasKey" | "takeQueued"
   >;
   createKey: () => Promise<{ key: string; id: string }>;
   revokeKey: (id: string) => Promise<unknown>;
@@ -46,32 +46,23 @@ const defaultDeps = (): ShareSheetDeps => ({
  */
 export async function setUpShareSheet(
   userId: string,
-  coachOn: boolean,
   deps: ShareSheetDeps = defaultDeps(),
 ): Promise<void> {
   if (!deps.store.available || !deps.apiUrl) return;
   if (deps.store.hasKey() && (await deps.get(OWNER_KEY)) === userId) {
-    deps.store.setCoachOn(coachOn);
+    deps.store.saveInSheet();
     return;
   }
   const { key, id } = await deps.createKey();
-  deps.store.configure(key, deps.apiUrl, coachOn);
+  deps.store.configure(key, deps.apiUrl);
   await deps.set(OWNER_KEY, userId);
   await deps.set(KEY_ID, id);
-}
-
-/** The coach decides whether images and longer text may skip the app. */
-export function shareSheetCoach(
-  coachOn: boolean,
-  deps: Pick<ShareSheetDeps, "store"> = defaultDeps(),
-) {
-  if (deps.store.available) deps.store.setCoachOn(coachOn);
 }
 
 /** On sign-out: the extension forgets its key, and the key is revoked (best effort). */
 export async function forgetShareSheet(deps: ShareSheetDeps = defaultDeps()): Promise<void> {
   if (!deps.store.available) return;
-  deps.store.configure(null, deps.apiUrl, false);
+  deps.store.configure(null, deps.apiUrl);
   const id = await deps.get(KEY_ID);
   await deps.remove(OWNER_KEY);
   await deps.remove(KEY_ID);

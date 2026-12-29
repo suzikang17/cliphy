@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { Hono } from "hono";
-import { makeDb, passAuth, eqValue, type FakeDb, type Op } from "../coach/__tests__/helpers.js";
+import { makeDb, passAuth, eqValue, type FakeDb, type Op } from "../../test/fakeSupabase.js";
 
 // Reading the weekly digest, keeping a video from it, and dismissing one.
 

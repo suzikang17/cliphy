@@ -29,7 +29,7 @@ index 0911a9e80f9556353e47324a7244daee704aaf71..6683aef240b23365278fae0a3f71ed76
        for (index, attachment) in (attachments).enumerated() {
          if attachment.hasItemConformingToTypeIdentifier(imageContentType) {
            await handleImages(content: content, attachment: attachment, index: index)
-@@ -781,3 +790,232 @@ extension Array {
+@@ -781,3 +790,225 @@ extension Array {
      return Int(index) < count ? self[Int(index)] : nil
    }
  }
@@ -38,13 +38,11 @@ index 0911a9e80f9556353e47324a7244daee704aaf71..6683aef240b23365278fae0a3f71ed76
 +//
 +// Saves a shared link or image straight to Cliphy from the share sheet, with
 +// the share-only key the app leaves in the App Group (apps/mobile/modules/
-+// cliphy-share-store). Returns false to fall back to opening the app: no key
-+// yet, or the share might be meant for Chat (the coach is on and it is more
-+// than a link). A link that can't be sent now is queued for the app to send.
++// cliphy-share-store). Returns false to fall back to opening the app when
++// there is no key yet. A link that can't be sent now is queued for the app to send.
 +enum CliphyFastShare {
 +  static let keyName = "cliphyShareKey"
 +  static let apiUrlName = "cliphyApiUrl"
-+  static let coachName = "cliphyCoachOn"
 +  static let queueName = "cliphyShareQueue"
 +  static let filesFolder = "CliphyShares"
 +  static let cardTag = 7_071
@@ -58,13 +56,12 @@ index 0911a9e80f9556353e47324a7244daee704aaf71..6683aef240b23365278fae0a3f71ed76
 +      let key = defaults.string(forKey: keyName), !key.isEmpty,
 +      let apiUrl = defaults.string(forKey: apiUrlName), !apiUrl.isEmpty
 +    else { return false }
-+    let coachOn = defaults.bool(forKey: coachName)
 +
 +    let imageType = UTType.image.identifier
 +    let images = attachments.filter { $0.hasItemConformingToTypeIdentifier(imageType) }
 +    if !images.isEmpty {
-+      // Only pictures, and only when they can't be meant for Chat.
-+      guard images.count == attachments.count, !coachOn else { return false }
++      // Only pictures: a mix of pictures and other things opens the app.
++      guard images.count == attachments.count else { return false }
 +      var files: [URL] = []
 +      for provider in images {
 +        guard let file = await prepareImage(provider, groupId: groupId) else { return false }
@@ -77,7 +74,7 @@ index 0911a9e80f9556353e47324a7244daee704aaf71..6683aef240b23365278fae0a3f71ed76
 +    }
 +
 +    guard let shared = await sharedText(attachments),
-+      let link = linkToSave(shared, coachOn: coachOn)
++      let link = linkToSave(shared)
 +    else { return false }
 +    showCard(controller, text: "Saving…", done: false)
 +    let sent = await postLink(link, apiUrl: apiUrl, key: key, defaults: defaults)
@@ -87,15 +84,11 @@ index 0911a9e80f9556353e47324a7244daee704aaf71..6683aef240b23365278fae0a3f71ed76
 +    return true
 +  }
 +
-+  /// The link in what was shared, if it's one to save without asking (as the app decides).
-+  static func linkToSave(_ text: String, coachOn: Bool) -> String? {
++  /// The first link in what was shared.
++  static func linkToSave(_ text: String) -> String? {
 +    let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
 +    guard let range = t.range(of: "https?://[^\\s]+", options: .regularExpression) else { return nil }
-+    let url = String(t[range])
-+    if t == url { return url }
-+    let xPost = "https?://(www\\.)?(x\\.com|twitter\\.com)/[^\\s/]+/status/[0-9]+"
-+    if t.range(of: xPost, options: [.regularExpression, .caseInsensitive]) != nil { return url }
-+    return coachOn ? nil : url
++    return String(t[range])
 +  }
 +
 +  static func sharedText(_ attachments: [NSItemProvider]) async -> String? {

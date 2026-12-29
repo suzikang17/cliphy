@@ -6,6 +6,8 @@ category: Frontend
 revisit: true
 ---
 
+> **Superseded by [ADR 0077](0077-remove-the-coach-from-cliphy.md):** the coach was removed from Cliphy on 2026-12-29. Kept as history.
+
 ## Why this choice
 
 Checking a change in the Mac window means rebuilding the Mac app. The owner asked for a web app instead, and one already exists: `apps/web`, the Vite app on cliphy.app with sign-in, the dashboard and summaries. It has none of the coach's screens, and those already exist in `apps/mobile`.

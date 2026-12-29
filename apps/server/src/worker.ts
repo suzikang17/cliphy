@@ -14,15 +14,10 @@ import { setHtmxSource } from "./routes/admin/index.js";
 import type { JobsEnv } from "./worker/jobs.js";
 import { posthogTarget, proxyPosthog } from "./worker/site.js";
 
-import { setCoachTimer } from "./lib/coachTimer.js";
-import { durableCoachTimer, type CoachTimerObject } from "./worker/coachTimer.js";
-
 export { JobGate, JobWorkflow } from "./worker/jobs.js";
-export { CoachTimerObject } from "./worker/coachTimer.js";
 
 interface Env extends JobsEnv {
   ASSETS: Fetcher;
-  COACH_TIMER: DurableObjectNamespace<CoachTimerObject>;
   SENTRY_DSN?: string;
 }
 
@@ -36,7 +31,6 @@ const runner = cloudflareRunner(
   jobs.all,
 );
 setJobRunner(runner);
-setCoachTimer(durableCoachTimer(workerEnv.COACH_TIMER));
 
 export default SentryCF.withSentry(
   (e: Env) => ({

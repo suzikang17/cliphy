@@ -18,7 +18,6 @@ export * from "./components/SelectionActionBar";
 export * from "./tags";
 export * from "./keywords";
 export * from "./pageUrl";
-export * from "./coach";
 
 export * from "./clipImage";
 export * from "./creators";

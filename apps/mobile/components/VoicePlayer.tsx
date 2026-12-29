@@ -2,11 +2,11 @@ import { Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { clock } from "../lib/voiceNote";
-import { FONT, LINE, useCoachTheme } from "./coach/ui";
+import { FONT, LINE, useSheetTheme } from "./ui";
 
 /** Play a voice note back: one button, how far in it is, and how long it runs. */
 export function VoicePlayer({ url, seconds }: { url: string; seconds?: number }) {
-  const t = useCoachTheme();
+  const t = useSheetTheme();
   const player = useAudioPlayer(url);
   const status = useAudioPlayerStatus(player);
   const length = status.duration || seconds || 0;

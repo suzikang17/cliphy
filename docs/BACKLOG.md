@@ -53,17 +53,9 @@ the Atlas backlog page, or ask the agent) when it gets an owner, a link, or a pl
 - [ ] Eval Haiku 5.5 vs 4.5 (tab grouping, enrich, auto-tag) and Sonnet 5.5 vs 4.6 (summaries) — 10× / ~33% cheaper; switch only if quality holds.
 - [ ] Tabs view: optional "related pages of one site" nesting (e.g. wecuratelife-mockups /c /d /e) distinct from duplicates.
 - [ ] Merge groups: optional "also re-tag saved clips" (library-wide tag merge with confirmation).
-- [ ] Upgrade `@anthropic-ai/sdk` from 0.39 to 1.x (strict tools, structured outputs, effort, refusal fallbacks); coach interpretation currently validates model output by hand because the installed SDK predates them.
-- [ ] Coach chat: a tapped answer saved the request and made its tasks but no "Saved. N tasks added." message was stored (2026-11-17, 50 s after a deploy). Needs the Vercel log for `POST /coach/chat/:id/choose`; likely a cold start cut off before the message was written.
-- [ ] Coach: add a task by hand from Up next or Chat's plus, not only from a project page.
-- [ ] Mac window: Library, camera/photo attach and reminders have no desktop form yet; "Setup" in Chat still shows the phone's setup.
-- [ ] Mac window: screen changes need a Mac app rebuild. Consider loading a hosted web build, or auto-update, once it is used daily.
-- [ ] MCP: a key that can only call `/api/mcp` (needs the `scope` column from migration 045, then a new allowed value).
-- [ ] MCP: OAuth so Claude on the web and ChatGPT can connect (today: Claude Code with a header).
-- [ ] MCP: more tools as needed (answer a request's question, pull a message into a task, start a batch).
-- [ ] Thread: show the day once (rows repeat the day header); search.
-- [ ] Mac window headings are not bold on macOS (they are on the phone and in Chromium on Linux).
-- [ ] Invented failure copy outside the coach (Library, summaries, subscriptions, the Vite web app, the extension) still needs the same treatment: system message or "Error".
+- [ ] Upgrade `@anthropic-ai/sdk` from 0.39 to 1.x (strict tools, structured outputs, effort, refusal fallbacks); summaries and lessons validate model output by hand because the installed SDK predates them.
+- [ ] Invented failure copy (Library, summaries, subscriptions, the Vite web app, the extension) still needs the same treatment: system message or "Error".
+- [ ] Share sheet: after the next App Store build reaches every phone, drop the older-build bridge in `apps/mobile/modules/cliphy-share-store/index.ts` (the extra `configure` argument and `setCoachOn`).
 - [ ] Digest: show the pictures to the model (it only gets a count); run long ranges as a background job; keep the last digest so reopening does not read again.
 - [ ] Voice notes: set `DEEPGRAM_API_KEY` in Vercel (owner); nothing is transcribed until then. Then try a real note on the phone after the new build.
 - [ ] Voice notes: a waveform or level meter while recording; pause and resume; a "send to a project as a task" action.

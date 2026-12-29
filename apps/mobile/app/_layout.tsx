@@ -14,22 +14,8 @@ import { prepareImage } from "../lib/uploadImage";
 import { showQueueError } from "../lib/queueError";
 import { registerForPushNotifications } from "../lib/notifications";
 import * as Notifications from "expo-notifications";
-import { getCoachState, hydrateCoach, refreshCoach, resetCoach, useCoach } from "../lib/coachStore";
-import {
-  onNotificationReceived,
-  onNotificationTapped,
-  reconcilePresented,
-  reportTimezone,
-  syncLocalReminders,
-} from "../lib/coachNotifications";
-import { couldBeRequest, setPendingShare, type PendingShare } from "../lib/shareStore";
 import { shareOutbox } from "../lib/savedShares";
 import { setUpShareSheet, takeQueuedShares } from "../lib/shareSheet";
-import { SendToChatSheet } from "../components/coach/SendToChatSheet";
-import { DesktopShell } from "../components/coach/DesktopShell";
-import { useCoachTheme } from "../components/coach/ui";
-import { DESKTOP, MAC_WINDOW } from "../lib/desktop";
-import { desktopEntry } from "../lib/coach";
 
 export default function RootLayout() {
   const [session, setSession] = useState<Session | null>(null);
@@ -42,9 +28,6 @@ export default function RootLayout() {
     return () => clearTimeout(timer);
   }, [savedNotice]);
   const segments = useSegments();
-
-  // The Mac window is never signed in here: the Mac app holds the key.
-  const signedIn = MAC_WINDOW || Boolean(session);
 
   const [fontsLoaded] = useFonts({
     /* eslint-disable @typescript-eslint/no-require-imports */
@@ -95,87 +78,24 @@ export default function RootLayout() {
     // reset.tsx navigates to (tabs) itself once the password is updated.
     const onReset = (segments as string[])[1] === "reset";
 
-    if (DESKTOP) {
-      const onLibrary = (segments as string[]).length === 1 && segments[0] === "(tabs)";
-      const entry = desktopEntry({ signedIn, starting: inAuth || atRoot || onLibrary });
-      // On cliphy.app the website beside these screens does the signing in,
-      // and holds the Library.
-      if (entry === "sign-in") window.location.assign("/login");
-      else if (entry === "chat") router.replace("/(tabs)/chat");
-      return;
-    }
-
     if (!session && !inAuth) {
       router.replace("/(auth)/login");
     } else if (session && (inAuth || atRoot) && !onReset) {
       router.replace("/(tabs)");
     }
-  }, [session, signedIn, initialized, fontsLoaded, segments, router]);
+  }, [session, initialized, fontsLoaded, segments, router]);
 
   // Register for push notifications when signed in
   useEffect(() => {
-    if (!session || DESKTOP) return;
+    if (!session) return;
     registerForPushNotifications().catch(console.error);
   }, [session]);
 
-  // Coach: find out whether this account has it. If so, tell the server our
-  // timezone (it plans no reminders without one) and back up upcoming
-  // reminders on the phone. Accounts without it make this one call and no more.
-  useEffect(() => {
-    if (!signedIn) {
-      resetCoach();
-      return;
-    }
-    // Show what was saved last time first, so a launch with no network still
-    // has Chat and the thread; then ask the server.
-    hydrateCoach()
-      .then(() => refreshCoach({ full: true }))
-      .then(() => {
-        if (getCoachState().status !== "on") return;
-        // Reminders are the phone's job: the Mac neither keeps copies of them
-        // nor says what timezone they are planned in.
-        if (DESKTOP) return;
-        void reportTimezone().then(syncLocalReminders);
-      });
-  }, [signedIn]);
-
-  // Each time the app comes to the front: retry if the server was unreachable,
-  // notice pushes that arrived while it was not running, and bring the local
-  // reminder backups up to date.
-  useEffect(() => {
-    if (!signedIn) return;
-    const sub = AppState.addEventListener("change", (next) => {
-      if (next !== "active" || getCoachState().status === "off") return;
-      void refreshCoach({ full: true }).then(() => {
-        if (getCoachState().status !== "on" || DESKTOP) return;
-        void reconcilePresented().then(syncLocalReminders);
-      });
-    });
-    return () => sub.remove();
-  }, [signedIn]);
-
-  // A reminder that arrives while the app is open is reported as delivered.
-  useEffect(() => {
-    if (DESKTOP) return;
-    const subscription = Notifications.addNotificationReceivedListener((notification) => {
-      void onNotificationReceived(notification).then(() => refreshCoach());
-    });
-    return () => subscription.remove();
-  }, []);
-
   // Handle notification tap — navigate to summary
   useEffect(() => {
-    if (DESKTOP) return;
     const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
       const summaryId = response.notification.request.content.data?.summaryId;
-      if (summaryId) {
-        router.push(`/summary/${summaryId}`);
-        return;
-      }
-      // A coach reminder: tapping it counts as answered, and opens Chat.
-      void onNotificationTapped(response).then((path) => {
-        if (path) router.push(path as never);
-      });
+      if (summaryId) router.push(`/summary/${summaryId}`);
     });
 
     return () => subscription.remove();
@@ -188,8 +108,6 @@ export default function RootLayout() {
   // in flight. expo-share-intent keeps `shareIntent` populated until reset, so
   // any re-render in that window would otherwise queue the same video again.
   const processingShareRef = useRef(false);
-  const coachStatus = useCoach().status;
-  const coachAskedRef = useRef(false);
 
   // A shared link is stored on the phone and confirmed at once; the send to
   // the server follows in the background (lib/shareOutbox.ts).
@@ -206,12 +124,12 @@ export default function RootLayout() {
   // A shared picture, the same way: a resized copy is made in the app's own
   // storage (the shared original does not last), that copy is kept in the
   // outbox and confirmed, and the upload follows.
-  const saveSharedImages = (uris: string[], said: string) => {
+  const saveSharedImage = (uri: string) => {
     processingShareRef.current = true;
-    void Promise.all(uris.map(prepareImage))
+    void prepareImage(uri)
       .then(async (prepared) => {
-        for (const uri of prepared) await shareOutbox.add(uri, "image");
-        setSavedNotice(said + " · syncing to your library");
+        await shareOutbox.add(prepared, "image");
+        setSavedNotice("Image saved · syncing to your library");
         return shareOutbox.flush();
       })
       .catch((err: unknown) => showQueueError(err))
@@ -224,7 +142,7 @@ export default function RootLayout() {
   // was no network) go out when signed in and each time the app comes forward.
   // What the share sheet couldn't send itself joins them.
   useEffect(() => {
-    if (!session || DESKTOP) return;
+    if (!session) return;
     const send = async () => {
       for (const item of takeQueuedShares()) await shareOutbox.add(item.url, item.kind);
       await shareOutbox.flush();
@@ -237,54 +155,23 @@ export default function RootLayout() {
   }, [session]);
 
   // The share sheet saves without opening the app once it holds a key for
-  // this account (iOS). With the coach on, images and longer text still come
-  // here, to ask whether they go to Chat or to the Library.
+  // this account (iOS).
   const shareSheetUser = session?.user.id ?? null;
   useEffect(() => {
-    if (!shareSheetUser || DESKTOP || coachStatus === "unknown") return;
-    void setUpShareSheet(shareSheetUser, coachStatus === "on").catch(() => {});
-  }, [shareSheetUser, coachStatus]);
-
-  // On cliphy.app, an account without the coach has nothing to see here.
-  useEffect(() => {
-    if (DESKTOP && !MAC_WINDOW && coachStatus === "off") window.location.assign("/dashboard");
-  }, [coachStatus]);
-  const [shareTick, setShareTick] = useState(0);
+    if (!shareSheetUser) return;
+    void setUpShareSheet(shareSheetUser).catch(() => {});
+  }, [shareSheetUser]);
 
   useEffect(() => {
     const hasText = Boolean(shareIntent?.text);
     const hasFiles = Boolean(shareIntent?.files?.length);
     if ((!hasText && !hasFiles) || !session || processingShareRef.current) return;
 
-    // With the coach on, images or words that are more than a link might be a
-    // request someone sent: ask whether it goes to Chat or to the Library.
-    // A bare link is always a clip to save, so it never waits on the coach.
-    const share: PendingShare = {
-      text: shareIntent?.text ?? "",
-      imageUris: (shareIntent?.files ?? [])
-        .filter((f) => f.mimeType?.startsWith("image/"))
-        .map((f) => f.path),
-    };
-    if (couldBeRequest(share)) {
-      // A share that opens the app arrives before we know whether this
-      // account has the coach. Ask once, then decide.
-      if (coachStatus === "unknown" && !coachAskedRef.current) {
-        coachAskedRef.current = true;
-        void refreshCoach().finally(() => setShareTick((n) => n + 1));
-        return;
-      }
-      if (coachStatus === "on") {
-        resetShareIntent();
-        setPendingShare(share);
-        return;
-      }
-    }
-
     // A shared image (screenshot, photo) → upload + OCR pipeline.
     const sharedImage = shareIntent?.files?.find((f) => f.mimeType?.startsWith("image/"));
     if (sharedImage) {
       resetShareIntent();
-      saveSharedImages([sharedImage.path], "Image saved");
+      saveSharedImage(sharedImage.path);
       return;
     }
 
@@ -302,42 +189,12 @@ export default function RootLayout() {
     }
 
     saveSharedLink(urlMatch[0]);
-  }, [shareIntent, session, resetShareIntent, coachStatus, shareTick]);
-
-  // "Save to Library" from the Send to Chat sheet: what sharing always did.
-  const saveShareToLibrary = (share: PendingShare) => {
-    if (share.imageUris.length > 0) {
-      saveSharedImages(share.imageUris, "Saved to Library");
-      return;
-    }
-    const url = share.text.match(/https?:\/\/[^\s]+/)?.[0];
-    if (!url) {
-      Alert.alert("No link found", "Share a link or an image to save it to Cliphy.");
-      return;
-    }
-    saveSharedLink(url);
-  };
+  }, [shareIntent, session, resetShareIntent]);
 
   const colorScheme = useColorScheme();
-  const coachBg = useCoachTheme().bg;
-  // The web build is all coach screens, which have their own dark background.
-  const bg = DESKTOP
-    ? coachBg
-    : colorScheme === "dark"
-      ? colors.dark.surface
-      : colors.light.surface;
+  const bg = colorScheme === "dark" ? colors.dark.surface : colors.light.surface;
 
   if (!fontsLoaded || !initialized) return null;
-
-  const stack = (
-    <Stack
-      screenOptions={{
-        headerShown: false,
-        gestureEnabled: true,
-        contentStyle: { backgroundColor: bg },
-      }}
-    />
-  );
 
   return (
     <SafeAreaProvider>
@@ -346,8 +203,13 @@ export default function RootLayout() {
             native iOS edge-swipe-back gesture. headerShown stays off — each
             group/screen owns its chrome. The auth gate uses router.replace, so
             (tabs) sits at the stack root with nothing to swipe back to. */}
-        {DESKTOP ? <DesktopShell>{stack}</DesktopShell> : stack}
-        <SendToChatSheet onLibrary={saveShareToLibrary} />
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            gestureEnabled: true,
+            contentStyle: { backgroundColor: bg },
+          }}
+        />
         {savedNotice ? (
           <View
             pointerEvents="none"

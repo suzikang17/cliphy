@@ -6,6 +6,8 @@ category: AI
 revisit: true
 ---
 
+> **Superseded by [ADR 0077](0077-remove-the-coach-from-cliphy.md):** the coach was removed from Cliphy on 2026-12-29. Kept as history.
+
 ## Why this choice
 
 The owner wants Claude Code (and later Claude and ChatGPT) to work from Cliphy: see what is open on a client's project, read what was asked, do the work, mark it done so it is ready for a batch. MCP is the standard way for an assistant to reach an outside system, so the server now speaks it at `POST /api/mcp`.

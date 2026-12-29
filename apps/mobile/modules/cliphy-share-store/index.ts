@@ -4,10 +4,11 @@ import { requireOptionalNativeModule } from "expo";
 // Missing on Android, the web and in tests: every call is then a no-op.
 
 interface NativeShareStore {
-  configure(key: string | null, apiUrl: string, coachOn: boolean): void;
-  setCoachOn(coachOn: boolean): void;
+  configure(key: string | null, apiUrl: string, ...older: boolean[]): void;
   hasKey(): boolean;
   takeQueued(): { kind: string; url: string }[];
+  /** Only in builds before the share sheet always saved by itself. */
+  setCoachOn?(on: boolean): void;
 }
 
 const native = requireOptionalNativeModule<NativeShareStore>("CliphyShareStore");
@@ -19,11 +20,16 @@ export interface QueuedShare {
 
 export const shareStore = {
   available: native != null,
-  configure(key: string | null, apiUrl: string, coachOn: boolean): void {
-    native?.configure(key, apiUrl, coachOn);
+  configure(key: string | null, apiUrl: string): void {
+    // An older App Store build takes one more argument and keeps a flag that
+    // sent pictures into the app (see saveInSheet). Remove once every
+    // phone runs a newer build (BACKLOG).
+    if (native?.setCoachOn) native.configure(key, apiUrl, false);
+    else native?.configure(key, apiUrl);
   },
-  setCoachOn(coachOn: boolean): void {
-    native?.setCoachOn(coachOn);
+  /** On an older build, clear the flag that sent pictures into the app. */
+  saveInSheet(): void {
+    native?.setCoachOn?.(false);
   },
   hasKey(): boolean {
     return native?.hasKey() ?? false;

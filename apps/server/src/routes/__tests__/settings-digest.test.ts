@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { Hono } from "hono";
-import { makeDb, passAuth, json, type FakeDb } from "../coach/__tests__/helpers.js";
+import { makeDb, passAuth, json, type FakeDb } from "../../test/fakeSupabase.js";
 
 // The weekly digest switch in settings.
 

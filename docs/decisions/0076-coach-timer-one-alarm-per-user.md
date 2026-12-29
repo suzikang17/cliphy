@@ -6,6 +6,8 @@ category: Server
 revisit: false
 ---
 
+> **Superseded by [ADR 0077](0077-remove-the-coach-from-cliphy.md):** the coach was removed from Cliphy on 2026-12-29. Kept as history.
+
 > Supersedes the scheduling half of [ADR 0055](0055-coach-reminders-minute-cron-with-claim-by-update.md) (the reminder rows, their statuses and phone delivery reports stay). Part of the move to Cloudflare ([ADR 0074](0074-move-server-and-jobs-to-cloudflare-workers.md)).
 
 ## Why this choice

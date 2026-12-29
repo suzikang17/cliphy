@@ -6,6 +6,8 @@ category: Server
 revisit: true
 ---
 
+> **Superseded by [ADR 0077](0077-remove-the-coach-from-cliphy.md):** the coach was removed from Cliphy on 2026-12-29. Kept as history.
+
 ## Why this choice
 
 The owner reports finished work to a client in one message she sends herself, and wants each thing checked against what was asked before it is reported. A batch is that unit: items for one client, each ticked or carried over, then a summary.

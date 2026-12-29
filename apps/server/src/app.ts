@@ -16,7 +16,6 @@ import {
   processPlaylistDiscovery,
   processSubscriptionPoll,
 } from "./functions/poll-subscriptions.js";
-import { mcpRoutes } from "./routes/mcp.js";
 import { originAllowed } from "./lib/origin.js";
 import { authRoutes } from "./routes/auth.js";
 import { authGoogleRoutes } from "./routes/auth-google.js";
@@ -37,10 +36,6 @@ import { notesRoutes } from "./routes/notes.js";
 import { podcastRoutes } from "./routes/podcasts.js";
 import { tabsRoutes } from "./routes/tabs.js";
 import { trailRoutes } from "./routes/trail.js";
-import { coachRoutes } from "./routes/coach/index.js";
-import { pairRoutes } from "./routes/pair.js";
-import { chatReply, learnJob } from "./functions/coachChat.js";
-import { coachSafety, coachWake } from "./functions/coachWake.js";
 import { purgeTrailCron } from "./functions/purge-trail.js";
 import { pollPodcastFeedsCron, processPodcastFeedPoll } from "./functions/pollPodcastFeeds.js";
 import { transcribePodcastEpisode } from "./functions/transcribePodcastEpisode.js";
@@ -48,7 +43,6 @@ import { transcribeVoiceNote } from "./functions/transcribeVoiceNote.js";
 import { visionClip } from "./functions/visionClip.js";
 import { extractClip, sweepStuckExtracts } from "./functions/extract-clip.js";
 import { buildDigest, weeklyDigestCron } from "./functions/digest.js";
-import { processBundle, reprocessBundle } from "./functions/processBundle.js";
 
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS ?? "")
   .split(",")
@@ -112,12 +106,6 @@ export const ALL_JOBS = [
   weeklyDigestCron,
   buildDigest,
   purgeTrailCron,
-  processBundle,
-  reprocessBundle,
-  coachWake,
-  coachSafety,
-  chatReply,
-  learnJob,
 ];
 
 app.route("/auth/google", authGoogleRoutes);
@@ -140,9 +128,6 @@ app.route("/tabs", tabsRoutes);
 app.route("/creators", creatorRoutes);
 app.route("/review", reviewRoutes);
 app.route("/trail", trailRoutes);
-app.route("/coach", coachRoutes);
-app.route("/mcp", mcpRoutes);
-app.route("/pair", pairRoutes);
 
 app.onError(async (err, c) => {
   if (err instanceof HTTPException) {

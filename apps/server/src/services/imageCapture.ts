@@ -92,7 +92,7 @@ export async function saveImageBytes(
     .from(BUCKET)
     .upload(path, bytes, { contentType: mediaType, upsert: false });
   if (error) throw new Error(`Upload failed: ${error.message}`);
-  const row = await createImageClip(userId, path, [], origin);
+  const row = await createImageClip(userId, path, origin);
   return { row, path };
 }
 

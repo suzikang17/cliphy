@@ -162,7 +162,7 @@ clipsRoutes.post("/", async (c) => {
     }
     let row: Record<string, unknown>;
     try {
-      row = await createImageClip(userId, body.imagePath, []);
+      row = await createImageClip(userId, body.imagePath);
     } catch {
       return c.json({ error: "Failed to save clip" }, 500);
     }

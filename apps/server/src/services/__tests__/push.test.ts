@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { layer, epic, feature } from "allure-js-commons";
-import { makeDb, eqValue, type FakeDb } from "../../routes/coach/__tests__/helpers.js";
+import { makeDb, eqValue, type FakeDb } from "../../test/fakeSupabase.js";
 
 let db: FakeDb;
 vi.mock("../../lib/supabase.js", () => ({ supabase: { from: (t: string) => db.from(t) } }));
@@ -18,7 +18,7 @@ const ok = (data: unknown) => ({ ok: true, status: 200, json: async () => ({ dat
 describe("sendPush", () => {
   beforeEach(() => {
     layer("unit");
-    epic("Coach");
+    epic("Notifications");
     feature("Push");
     fetchMock.mockReset();
     vi.stubGlobal("fetch", fetchMock);

@@ -8,10 +8,7 @@ export async function saveRecording(recording: Recording): Promise<Summary> {
     "/api/notes/voice/upload-url",
     { method: "POST", body: JSON.stringify({ mediaType: recording.mediaType }) },
   );
-  const body =
-    recording.source instanceof Blob
-      ? recording.source
-      : await (await fetch(recording.source.uri)).blob();
+  const body = await (await fetch(recording.source.uri)).blob();
   const put = await fetch(signedUrl, {
     method: "PUT",
     headers: { "Content-Type": recording.mediaType.split(";")[0] },

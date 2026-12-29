@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { makeDb, type FakeDb, type Op } from "../../routes/coach/__tests__/helpers.js";
+import { makeDb, type FakeDb, type Op } from "../../test/fakeSupabase.js";
 
 // Building one person's weekly digest: the closest new uploads, summarized.
 

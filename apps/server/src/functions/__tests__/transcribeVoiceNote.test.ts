@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { layer, epic, feature } from "allure-js-commons";
-import { makeDb, eqValue, type FakeDb, type Op } from "../../routes/coach/__tests__/helpers.js";
+import { makeDb, eqValue, type FakeDb, type Op } from "../../test/fakeSupabase.js";
 
 // The job behind a voice note: get the recording's words, put them on the
 // clip, and hand it to the job that tags and indexes every clip.

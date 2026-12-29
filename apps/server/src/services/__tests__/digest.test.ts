@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { makeDb, type FakeDb, type Op } from "../../routes/coach/__tests__/helpers.js";
+import { makeDb, type FakeDb, type Op } from "../../test/fakeSupabase.js";
 
 // The weekly digest's choosing: which channels, which uploads, how close.
 

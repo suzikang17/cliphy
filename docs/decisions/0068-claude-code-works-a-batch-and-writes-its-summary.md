@@ -6,6 +6,8 @@ category: AI
 revisit: true
 ---
 
+> **Superseded by [ADR 0077](0077-remove-the-coach-from-cliphy.md):** the coach was removed from Cliphy on 2026-12-29. Kept as history.
+
 ## Why this choice
 
 The owner wants to pick a client's texts (Lotus), put them in a batch, and point a Claude Code session at it. Claude should address each request in the repo, then give a summary of the changes that addressed each one, in whatever format she asks for, and say what is still not done. The MCP tools (ADR 0065) could only read a batch, and dropped the client's own words.

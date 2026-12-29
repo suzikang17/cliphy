@@ -5,20 +5,17 @@ import Foundation
 // expo-share-intent controller) reads these from the shared App Group:
 //   cliphyShareKey  a key that may only save (scope "share")
 //   cliphyApiUrl    where to send
-//   cliphyCoachOn   when on, images and longer text still open the app,
-//                   which asks whether they go to Chat or to the Library
 // and leaves in cliphyShareQueue what it could not send, for the app to send.
 public class CliphyShareStoreModule: Module {
   static let keyName = "cliphyShareKey"
   static let apiUrlName = "cliphyApiUrl"
-  static let coachName = "cliphyCoachOn"
   static let queueName = "cliphyShareQueue"
   static let filesFolder = "CliphyShares"
 
   public func definition() -> ModuleDefinition {
     Name("CliphyShareStore")
 
-    Function("configure") { (key: String?, apiUrl: String, coachOn: Bool) in
+    Function("configure") { (key: String?, apiUrl: String) in
       guard let defaults = Self.defaults() else { return }
       if let key = key, !key.isEmpty {
         defaults.set(key, forKey: Self.keyName)
@@ -26,11 +23,6 @@ public class CliphyShareStoreModule: Module {
         defaults.removeObject(forKey: Self.keyName)
       }
       defaults.set(apiUrl, forKey: Self.apiUrlName)
-      defaults.set(coachOn, forKey: Self.coachName)
-    }
-
-    Function("setCoachOn") { (coachOn: Bool) in
-      Self.defaults()?.set(coachOn, forKey: Self.coachName)
     }
 
     Function("hasKey") { () -> Bool in

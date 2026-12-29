@@ -6,7 +6,7 @@ vi.mock("../../modules/cliphy-share-store", () => ({ shareStore: { available: fa
 vi.mock("../api", () => ({ apiFetch: vi.fn() }));
 
 const { setUpShareSheet, forgetShareSheet, takeQueuedShares } = await import("../shareSheet");
-type Deps = Parameters<typeof setUpShareSheet>[2] & object;
+type Deps = Parameters<typeof setUpShareSheet>[1] & object;
 
 function makeDeps(over: { hasKey?: boolean; owner?: string | null; available?: boolean } = {}) {
   const kv = new Map<string, string>();
@@ -14,7 +14,7 @@ function makeDeps(over: { hasKey?: boolean; owner?: string | null; available?: b
   const store = {
     available: over.available ?? true,
     configure: vi.fn(),
-    setCoachOn: vi.fn(),
+    saveInSheet: vi.fn(),
     hasKey: vi.fn(() => over.hasKey ?? false),
     takeQueued: vi.fn(() => [{ kind: "link" as const, url: "https://a.test" }]),
   };
@@ -39,33 +39,29 @@ describe("share sheet setup", () => {
 
   it("makes a share key once and hands it to the extension", async () => {
     const { deps, store, kv } = makeDeps();
-    await setUpShareSheet("u1", false, deps);
+    await setUpShareSheet("u1", deps);
     expect(deps.createKey).toHaveBeenCalledTimes(1);
-    expect(store.configure).toHaveBeenCalledWith(
-      "cliphy_sk_share",
-      "https://api.cliphy.app",
-      false,
-    );
+    expect(store.configure).toHaveBeenCalledWith("cliphy_sk_share", "https://api.cliphy.app");
     expect(kv.get("shareSheet:owner")).toBe("u1");
     expect(kv.get("shareSheet:keyId")).toBe("key-1");
   });
 
-  it("keeps the key it has for the same account, updating only the coach", async () => {
+  it("keeps the key it has for the same account, and has the sheet save everything", async () => {
     const { deps, store } = makeDeps({ hasKey: true, owner: "u1" });
-    await setUpShareSheet("u1", true, deps);
+    await setUpShareSheet("u1", deps);
     expect(deps.createKey).not.toHaveBeenCalled();
-    expect(store.setCoachOn).toHaveBeenCalledWith(true);
+    expect(store.saveInSheet).toHaveBeenCalled();
   });
 
   it("makes a new key when another account signs in", async () => {
     const { deps } = makeDeps({ hasKey: true, owner: "someone-else" });
-    await setUpShareSheet("u1", false, deps);
+    await setUpShareSheet("u1", deps);
     expect(deps.createKey).toHaveBeenCalledTimes(1);
   });
 
   it("does nothing without the extension (Android, web)", async () => {
     const { deps, store } = makeDeps({ available: false });
-    await setUpShareSheet("u1", false, deps);
+    await setUpShareSheet("u1", deps);
     expect(deps.createKey).not.toHaveBeenCalled();
     expect(store.configure).not.toHaveBeenCalled();
     expect(takeQueuedShares(deps)).toEqual([]);
@@ -73,9 +69,9 @@ describe("share sheet setup", () => {
 
   it("on sign-out the extension forgets the key and it is revoked", async () => {
     const { deps, store, kv } = makeDeps();
-    await setUpShareSheet("u1", false, deps);
+    await setUpShareSheet("u1", deps);
     await forgetShareSheet(deps);
-    expect(store.configure).toHaveBeenLastCalledWith(null, "https://api.cliphy.app", false);
+    expect(store.configure).toHaveBeenLastCalledWith(null, "https://api.cliphy.app");
     expect(deps.revokeKey).toHaveBeenCalledWith("key-1");
     expect(kv.size).toBe(0);
   });

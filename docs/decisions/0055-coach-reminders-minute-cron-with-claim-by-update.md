@@ -6,6 +6,8 @@ category: Server
 revisit: true
 ---
 
+> **Superseded by [ADR 0077](0077-remove-the-coach-from-cliphy.md):** the coach was removed from Cliphy on 2026-12-29. Kept as history.
+
 > Spec section 5 (Reminders). Plan: [`2026-11-14-creative-coach-1a-reminders`](../superpowers/plans/2026-11-14-creative-coach-1a-reminders.md).
 
 ## Why this choice

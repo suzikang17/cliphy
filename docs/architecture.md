@@ -413,10 +413,10 @@ A reference of all external services, APIs, and third-party integrations used ac
 
 #### Infrastructure
 
-| Service            | Purpose                                       | Notes                                                                                             |
-| ------------------ | --------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Cloudflare Workers | API, site (static assets), jobs, coach timers | `apps/server/wrangler.jsonc`; deploy: `.github/workflows/deploy.yml`                              |
-| Proxy relay        | Workers cannot use an HTTP proxy              | `services/proxy-relay` on devbox2 forwards through Decodo; direct fetch without `PROXY_RELAY_URL` |
+| Service            | Purpose                          | Notes                                                                                             |
+| ------------------ | -------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Cloudflare Workers | API, site (static assets), jobs  | `apps/server/wrangler.jsonc`; deploy: `.github/workflows/deploy.yml`                              |
+| Proxy relay        | Workers cannot use an HTTP proxy | `services/proxy-relay` on devbox2 forwards through Decodo; direct fetch without `PROXY_RELAY_URL` |
 
 #### Auth
 
@@ -452,24 +452,9 @@ One Cloudflare Worker (`apps/server/wrangler.jsonc`, entry `src/worker.ts`) serv
 
 - `/api/*` → the Hono app. `/ingest/*` → PostHog. Anything else → the static site (`scripts/build-site.sh`: web app, terms, privacy), with the web app's `index.html` for unknown paths.
 - **Jobs** (`lib/jobs.ts`): `jobs.send` starts one Cloudflare Workflow run per job the event triggers (`lib/job-runners/cloudflare.ts`); `step.run` is a Workflow step with the job's retries. Concurrency and debounce: the `JobGate` Durable Object. Crons: `triggers.crons` in wrangler.jsonc, matched to jobs by their `cron` text (a test keeps the two lists equal). Local `pnpm dev:server` runs jobs in process (`inline` runner).
-- **Coach timers** (ADR 0076): one `CoachTimerObject` alarm per user.
 - **Deploy:** `.github/workflows/deploy.yml` runs on push to main (server, web, shared): typecheck → migrations → `scripts/build-site.sh` → `wrangler deploy` → health check. Needs repo secrets `CLOUDFLARE_API_TOKEN`, `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`.
 - **Admin pages** (`/api/admin*`) sit behind Cloudflare Access (Zero Trust Free, team `old-flower-f2da`): app "Cliphy admin", email one-time code, owner's address only, 1-week session; then the admin password. Access only applies to traffic through Cloudflare, so the Worker's `workers.dev` address is turned off once the domains point at it.
 - **Logs:** Cloudflare dashboard → Workers → cliphy → Logs, or `npx wrangler tail` in `apps/server`. Job runs: Workflows → cliphy-jobs.
-
-### MCP
-
-`POST /api/mcp` lets an outside assistant work from the coach (ADR 0065). Connect Claude Code with the line Setup → Claude Code shows on the phone:
-
-```sh
-claude mcp add --transport http --scope user cliphy https://api.cliphy.app/api/mcp --header "Authorization: Bearer cliphy_sk_..."
-```
-
-Tools live in `apps/server/src/services/coach/mcp.ts`; each calls the coach's own routes with the caller's key.
-
-**Working a batch** (ADR 0068): make a batch from a client's texts (Texts → the client → select → Batch), then in Claude Code in the client's repo run `/mcp__cliphy__work_batch <client or batch id> [format]`. Claude reads each item with the client's words (`get_batch`), makes the change, ticks it with a note of what changed (`check_batch_item`), saves the client summary in the format asked (`save_batch_summary`), and lists what is not addressed (`notAddressed`, plus `stillOpen` requests in no batch). The owner sends the summary from the phone or Mac window.
-
-On the Mac there is nothing to paste: in the Mac window, Settings → Connected tools → Claude Code → **Connect** has the Mac app run that command itself, with the Mac's own key, in the owner's login shell (`apps/mac-app/src/claudeCode.ts`, ADR 0067). Pairing the Mac again moves Claude Code to the new key, and Disconnect removes it.
 
 ##### Extension (`apps/extension`)
 
@@ -478,34 +463,3 @@ On the Mac there is nothing to paste: in the Mac window, Settings → Connected 
 - `VITE_API_URL` — Backend API endpoint (default: `http://localhost:3001`)
 
 > Production env vars live as Worker secrets; see "Hosting and deploy" above.
-
-## Coach (creative coach, build 1a server core — 2026-11-14)
-
-Behind a per-account switch (`users.coach_enabled`); every `/coach/*` route returns `403 coach_not_enabled` without it. Decision record: [ADR 0054](decisions/0054-coach-server-core-bundles-requests-and-task-chains.md).
-
-**Flow:** captured messages → bundle → request → tasks.
-
-1. A capturer (the Mac helper or the share sheet, both later plans) uploads attachments via `POST /coach/intake/upload-url` and posts messages to `POST /coach/intake/messages`. Re-uploads are ignored by `(user, channel, external_id)`.
-2. Incoming messages from one person within 3 minutes join one `coach_bundles` row; outgoing messages are stored as context only.
-3. The `coach-process-bundle` job (debounced 3 minutes per bundle) asks Claude what the bundle is: a **request**, a **reply** to a waiting ask, or **chat** (stores nothing). Bundles read from a thread's past become closed, historical requests.
-4. A request holds what was understood, at most one open question, the request it would replace, and a proposed chain of tasks. `POST /coach/requests/:id/confirm` creates the tasks; `/fix` re-reads the bundle with a correction.
-5. Tasks have one kind (`do`, `tell`, `ask`, `get`) and may wait on another task. `blocked` is computed on read.
-6. Nothing captured may sit unread: `coach-sweep-bundles` runs every 10 minutes and re-reads bundles that were stored but never read, and failed bundles until they have failed 3 times. A re-upload of already-stored messages also re-announces their bundle.
-
-**Tables** (migration `038_coach_core.sql`): `coach_people`, `coach_projects`, `coach_project_people`, `coach_bundles`, `coach_messages`, `coach_requests`, `coach_tasks`.
-
-**Routes:** `/coach/people`, `/coach/projects` (+ `/seed`, `/:id/history`), `/coach/intake`, `/coach/requests` (+ `/:id/confirm`, `/:id/fix`), `/coach/tasks` (+ `/:id/sent`).
-
-**Reminders (plan 2, [ADR 0055](decisions/0055-coach-reminders-minute-cron-with-claim-by-update.md)):** dated tasks get `coach_reminders` rows planned from the user's timezone and quiet hours (`coach_settings`, migration `039_coach_reminders.sql`). `coach-fire-reminders` runs every minute, sends through the Expo push API, and re-sends until the phone reports delivery (`/coach/reminders/:id/delivered`) and the user answers (`/ack`). `coach-weekly-review` sends the back-burner count once a week. `/coach/settings` and `/coach/health` expose timezone, quiet hours and whether notifications are getting through.
-
-**Chat (plan 3, [ADR 0056](decisions/0056-coach-chat-thread-rows-typed-buttons-and-a-bounded-agent.md)):** one thread per user in `coach_chat_messages` (migration `040_coach_chat.sql`). Jobs post what happened (a request, a reply, a reminder, a task that is now ready, the weekly review, a not-reaching-you warning), each once. `POST /coach/chat/:id/choose` runs a button's action; `POST /coach/chat` stores typed text and `coach-chat-reply` answers it with a tool-calling agent. `GET /coach/upnext` returns everything on the plate, arranged. `coach_rules` holds what the bot has learned (`/coach/rules`), created only with a visible "Learned" message.
-
-**Phone (plan 4):** `apps/mobile` gains a Library / plus / Chat bar (`components/coach/CoachTabBar.tsx`), the chat screen, and pushed pages under `app/coach/` (request, task, Up next, project history, setup). Screen decisions live in pure functions in `lib/coach.ts`; `lib/coachStore.ts` holds the thread (saved on the phone for offline launches); `lib/coachNotifications.ts` reports the timezone, reports and acknowledges reminders, and keeps a late local copy of each upcoming one. Typechecked and unit-tested only; not yet run on a device.
-
-**Mac helper (plan 5, [ADR 0057](decisions/0057-mac-helper-reads-messages-with-node-sqlite-and-an-api-key.md)):** `apps/mac-helper` reads `~/Library/Messages/chat.db` read-only for people with Capture on, uploads new messages and image attachments through `/coach/intake/*`, and reports in via `/coach/intake/heartbeat` (migration `041_coach_helper_seen.sql`). See its README for setup. Not yet run on a Mac.
-
-**Working hours, check-ins and progress photos (1b, [ADR 0058](decisions/0058-coach-check-ins-as-chat-messages-and-three-tier-filing.md)):** `coach_settings` carries working hours and the current focus (migration `042_coach_working_hours.sql`). `coach-checkins` runs every 15 minutes and posts day-keyed check-ins to the thread. `POST /coach/progress` files a photo by three tiers (`services/coach/filing.ts`) into `coach_progress` and the Library; `POST /coach/progress/:id/project` moves it. On the phone: working hours in Setup, "Progress photo" from the plus (`app/coach/camera.tsx`), photos on the project page.
-
-**Website task runner ([ADR 0062](decisions/0062-devbox-poller-running-claude-code-headless.md)):** a project can carry a GitHub `repo` and a live `site_url`. A `do` task in such a project, open and not blocked, can be started on the site: `POST /coach/runs` (phone only) queues a row in `coach_runs` (migration `045_coach_runs.sql`). A runner (`apps/runner`, on the devbox) speaks three calls with a key limited to them (`api_keys.scope = 'runner'`): `POST /coach/runs/claim` hands over the oldest queued run with its brief, `/:id/checkin` reports life and hears a Stop, `/:id/finish` stores the outcome. Chat is told when a run starts, finishes or stops (`run_started`, `run_finished`), each once per run. `coach-runs-sweep` (every 5 minutes) fails a working run silent for 15 minutes and says once when a run sits unclaimed for 30. Setup: [`runner-setup.md`](runner-setup.md). Migration 045 is unapplied and no real run has been made.
-
-**Everything above is unit-tested only.** Migrations 038–042 are unapplied, and nothing has run against a database, the Claude API, a phone or a Mac.

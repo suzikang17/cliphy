@@ -9,9 +9,9 @@ import {
   View,
 } from "react-native";
 import type { Summary } from "@cliphy/shared";
-import { errorText } from "../lib/coach";
+import { errorText } from "../lib/errorText";
 import { saveNote } from "../lib/voiceApi";
-import { FONT, LINE, QuickButton, useCoachTheme } from "./coach/ui";
+import { FONT, LINE, QuickButton, useSheetTheme } from "./ui";
 
 /** Write a note. It is saved to the Library and tagged like anything else there. */
 export function NoteSheet({
@@ -23,7 +23,7 @@ export function NoteSheet({
   onClose: () => void;
   onSaved: (note: Summary) => void;
 }) {
-  const t = useCoachTheme();
+  const t = useSheetTheme();
   const [text, setText] = useState("");
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);

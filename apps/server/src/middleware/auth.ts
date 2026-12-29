@@ -6,14 +6,6 @@ import { clientOf, type ClientKind } from "../services/clientKind.js";
 
 const API_KEY_PREFIX = "cliphy_sk_";
 
-// The whole of what a runner's key may do: claim a run, check in, finish, and
-// upload a picture. It cannot read captured messages beyond the brief it is handed.
-const RUNNER_CALLS = [
-  /^\/coach\/runs\/claim$/,
-  /^\/coach\/runs\/[^/]+\/(checkin|finish)$/,
-  /^\/coach\/intake\/upload-url$/,
-];
-
 // The whole of what the phone's share sheet key may do: save a link or an image.
 // It cannot read the library, so a key lifted from the phone reveals nothing.
 const SHARE_CALLS = [/^\/clips$/, /^\/clips\/image$/];
@@ -22,12 +14,6 @@ export function shareMayCall(method: string, path: string): boolean {
   if (method !== "POST") return false;
   const route = path.replace(/^\/api(?=\/)/, "");
   return SHARE_CALLS.some((pattern) => pattern.test(route));
-}
-
-export function runnerMayCall(method: string, path: string): boolean {
-  if (method !== "POST") return false;
-  const route = path.replace(/^\/api(?=\/)/, "");
-  return RUNNER_CALLS.some((pattern) => pattern.test(route));
 }
 
 // Touch users.last_active_at at most ~hourly — fire and forget, one
@@ -73,10 +59,11 @@ export const authMiddleware: MiddlewareHandler<AppEnv> = async (c, next) => {
         () => {},
       );
 
-    const scope = keyRow.scope === "runner" || keyRow.scope === "share" ? keyRow.scope : null;
-    if (scope === "runner" && !runnerMayCall(c.req.method, c.req.path)) {
+    // A key limited in a way this server no longer knows may do nothing.
+    if (keyRow.scope != null && keyRow.scope !== "share") {
       return c.json({ error: "This key cannot do that" }, 403);
     }
+    const scope = keyRow.scope === "share" ? "share" : null;
     if (scope === "share" && !shareMayCall(c.req.method, c.req.path)) {
       return c.json({ error: "This key cannot do that" }, 403);
     }

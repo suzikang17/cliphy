@@ -11,7 +11,7 @@ date_evaluated: 2026-12-13
 
 ## Why
 
-One Worker serves the API, the site and every background job (ADR 0074). Workflows run long, retried, step-by-step jobs; Durable Objects hold the job gates and one coach timer per user (ADR 0076); cron triggers are free. Replaced Vercel (hosting) and Inngest (jobs) after the Inngest free tier ran out and stopped every job. DNS for cliphy.app was already on Cloudflare.
+One Worker serves the API, the site and every background job (ADR 0074). Workflows run long, retried, step-by-step jobs; Durable Objects hold the job gates; cron triggers are free. Replaced Vercel (hosting) and Inngest (jobs) after the Inngest free tier ran out and stopped every job. DNS for cliphy.app was already on Cloudflare.
 
 ## Cost notes
 

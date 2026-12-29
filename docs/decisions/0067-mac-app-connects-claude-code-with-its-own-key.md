@@ -6,6 +6,8 @@ category: AI
 revisit: true
 ---
 
+> **Superseded by [ADR 0077](0077-remove-the-coach-from-cliphy.md):** the coach was removed from Cliphy on 2026-12-29. Kept as history.
+
 ## Why this choice
 
 Connecting Claude Code to the coach (ADR 0065) meant making a key on the phone or website, then copying a long command onto the computer. In the Mac window the card was hidden altogether, because keys can only be made by a signed-in person and the window signs in with the Mac's key (ADR 0064). The owner asked for it to work from the Mac app, and pointed out that the Mac app is already on the computer where Claude Code runs.

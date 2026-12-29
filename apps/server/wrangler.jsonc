@@ -35,14 +35,16 @@
   // Every job run is one instance of this Workflow (src/worker/jobs.ts).
   "workflows": [{ "name": "cliphy-jobs", "binding": "JOBS", "class_name": "JobWorkflow" }],
   // JOB_GATE: concurrency slots and debounce, one object per key.
-  // COACH_TIMER: one wake-up alarm per coach user (ADR 0076).
   "durable_objects": {
     "bindings": [
       { "name": "JOB_GATE", "class_name": "JobGate" },
-      { "name": "COACH_TIMER", "class_name": "CoachTimerObject" },
     ],
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["JobGate", "CoachTimerObject"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["JobGate", "CoachTimerObject"] },
+    // The coach left Cliphy: its timers go with it.
+    { "tag": "v2", "deleted_classes": ["CoachTimerObject"] },
+  ],
   // Every cron schedule a job uses (checked by jobs-crons.test.ts).
   "triggers": {
     "crons": ["*/10 * * * *", "0 * * * *", "0 */6 * * *", "30 3 * * *", "0 15 * * SUN"],

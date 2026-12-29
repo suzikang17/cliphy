@@ -6,6 +6,8 @@ category: Capture
 revisit: true
 ---
 
+> **Superseded by [ADR 0077](0077-remove-the-coach-from-cliphy.md):** the coach was removed from Cliphy on 2026-12-29. Kept as history.
+
 ## Why this choice
 
 Connecting the Mac helper meant creating an API key on the phone and pasting it into a terminal on the Mac. Now the Mac shows an 8-character code, the owner types it into Setup on the phone, and the Mac collects its own key (`routes/pair.ts`, migration `044`).
