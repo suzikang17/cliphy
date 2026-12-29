@@ -10,7 +10,7 @@ import type { ClipLesson } from "@cliphy/shared";
 const anthropic = new Anthropic({ timeout: 60_000 });
 export const LESSON_MODEL = "claude-sonnet-5-5";
 
-const MAX_LESSON = 400;
+const MAX_LESSON = 600;
 const MAX_PROMPT = 2000;
 
 export interface LessonInput {
@@ -48,7 +48,7 @@ export function lessonRequest(input: LessonInput): string {
     `announcements and promotions teach nothing.\n\n` +
     `Return ONLY JSON:\n` +
     `{"teaches": boolean, "lesson": string, "prompt": string}\n\n` +
-    `- lesson: the lesson in one or two plain sentences, in your own words.\n` +
+    `- lesson: the lesson in one or two plain sentences, in your own words, under 40 words.\n` +
     `- prompt: a prompt the reader pastes into an AI assistant to apply the lesson ` +
     `to their own work. Write it in the second person to the assistant, name the ` +
     `lesson, and ask about the reader's situation where needed, using ` +

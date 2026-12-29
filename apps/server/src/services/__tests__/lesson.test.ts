@@ -30,7 +30,7 @@ describe("parseLesson", () => {
     const got = parseLesson(
       JSON.stringify({ teaches: true, lesson: "l".repeat(900), prompt: "p".repeat(5000) }),
     );
-    expect(got?.lesson).toHaveLength(400);
+    expect(got?.lesson).toHaveLength(600);
     expect(got?.prompt).toHaveLength(2000);
   });
 });
