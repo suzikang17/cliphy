@@ -45,6 +45,7 @@ import { EmptyState } from "../../components/EmptyState";
 import { Logo } from "../../components/Logo";
 import { brutalShadowSm } from "../../lib/theme";
 import { onCaptureRequested } from "../../lib/captureBus";
+import { onClipGone } from "../../lib/clipEvents";
 import { useCoach } from "../../lib/coachStore";
 import { readLibraryCache, writeLibraryCache } from "../../lib/libraryCache";
 
@@ -65,6 +66,16 @@ export default function QueueScreen() {
 
   // The bottom bar's plus opens the capture sheet that lives here.
   useEffect(() => onCaptureRequested(() => setCaptureOpen(true)), []);
+
+  // A clip archived or deleted from its own page leaves the list too.
+  useEffect(
+    () =>
+      onClipGone((id) => {
+        setItems((prev) => prev.filter((i) => i.id !== id));
+        setSearchResults((prev) => (prev ? prev.filter((i) => i.id !== id) : prev));
+      }),
+    [],
+  );
 
   // Who is signed in, from the session saved on the phone (no network call,
   // even when its token needs refreshing).
