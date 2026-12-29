@@ -13,6 +13,8 @@ export interface TweetClip {
   heroImageUrl?: string;
   /** Set when the post is an X Article: `text` is then the article itself. */
   article?: { title: string; coverUrl?: string };
+  /** The quoted post is an X Article, to be read whole (FxTwitter gives a quote's title only). */
+  quotedArticleId?: string;
 }
 
 const TWEET_HOSTS = new Set(["twitter.com", "x.com", "mobile.twitter.com"]);
@@ -108,7 +110,7 @@ interface FxPost {
     photos?: { url: string }[];
     videos?: { url: string; thumbnail_url?: string }[];
   };
-  quote?: { author?: { screen_name?: string }; text?: string };
+  quote?: { id?: string; author?: { screen_name?: string }; text?: string; article?: FxArticle };
   likes?: number;
   retweets?: number;
   reposts?: number;
@@ -187,8 +189,12 @@ export function mapFxThread(json: unknown, id: string): TweetClip | null {
     },
     media,
     quotedTweet: main.quote
-      ? { handle: main.quote.author?.screen_name ?? "", text: main.quote.text ?? "" }
+      ? {
+          handle: main.quote.author?.screen_name ?? "",
+          text: main.quote.article?.title?.trim() || (main.quote.text ?? ""),
+        }
       : null,
+    ...(main.quote?.article && main.quote.id ? { quotedArticleId: main.quote.id } : {}),
     threadTweetIds: posts.map((p) => p.id).filter((x): x is string => Boolean(x)),
     threadTruncated: false,
     likeCount: main.likes,
@@ -197,6 +203,26 @@ export function mapFxThread(json: unknown, id: string): TweetClip | null {
     heroImageUrl: media[0]?.previewUrl ?? media[0]?.url,
     ...(article ? { article: { title: (article.title ?? "").trim(), coverUrl } } : {}),
   };
+}
+
+/** An X Article's text, read from the post that carries it. */
+async function fetchFxArticle(id: string): Promise<string | null> {
+  const res = await fetch(`https://api.fxtwitter.com/2/status/${id}`, {
+    headers: { "user-agent": "Cliphy" },
+  });
+  if (!res.ok) return null;
+  const article = ((await res.json()) as { status?: FxPost }).status?.article;
+  return article ? articleText(article) || null : null;
+}
+
+/**
+ * The post's text with the article it quotes beneath it. The apps show only
+ * a post's own text, so the article goes there, marked as a quote.
+ */
+export function withQuotedArticle(clip: TweetClip, articleBody: string | null): TweetClip {
+  if (!articleBody) return clip;
+  const who = clip.quotedTweet?.handle ? `@${clip.quotedTweet.handle}` : "another post";
+  return { ...clip, text: `${clip.text}\n\nQuoting ${who}:\n\n${articleBody}` };
 }
 
 async function fetchFxThread(id: string): Promise<TweetClip | null> {
@@ -219,8 +245,17 @@ async function fetchFxThread(id: string): Promise<TweetClip | null> {
  * With both, the words and thread come from FxTwitter and the rest from X.
  * With only X's, a long post is saved as its opening and marked
  * `threadTruncated`, so the card can say there is more on X.
+ *
+ * When the post quotes an X Article, the article is read too and added below.
  */
 export async function extractTweetClip(url: string): Promise<TweetClip> {
+  const clip = await readBoth(url);
+  if (!clip.quotedArticleId) return clip;
+  const body = await fetchFxArticle(clip.quotedArticleId).catch(() => null);
+  return withQuotedArticle(clip, body);
+}
+
+async function readBoth(url: string): Promise<TweetClip> {
   const id = parseTweetId(url);
   if (!id) throw new Error(`Not a tweet URL: ${url}`);
   const [embed, full] = await Promise.all([
@@ -234,7 +269,8 @@ export async function extractTweetClip(url: string): Promise<TweetClip> {
     ...embed,
     text: full.text,
     media: full.media.length >= embed.media.length ? full.media : embed.media,
-    quotedTweet: embed.quotedTweet ?? full.quotedTweet,
+    quotedTweet: full.quotedArticleId ? full.quotedTweet : (embed.quotedTweet ?? full.quotedTweet),
+    ...(full.quotedArticleId ? { quotedArticleId: full.quotedArticleId } : {}),
     threadTweetIds: full.threadTweetIds.length ? full.threadTweetIds : embed.threadTweetIds,
     threadTruncated: false,
     // X's embed has no picture for an article; its cover comes from FxTwitter.

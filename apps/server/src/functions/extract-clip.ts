@@ -3,6 +3,7 @@ import { supabase } from "../lib/supabase.js";
 import { logger } from "../lib/logger.js";
 import { extractWebClip } from "../services/extractors/web.js";
 import { extractTweetClip } from "../services/extractors/tweet.js";
+import { readTweetPhotos } from "../services/tweetPhotos.js";
 
 const log = logger.child({ fn: "extract-clip" });
 
@@ -20,6 +21,7 @@ export async function extractedFields(
 ): Promise<Record<string, unknown>> {
   if (sourceType === "tweet") {
     const tw = await extractTweetClip(url);
+    const mediaText = await readTweetPhotos(tw.media);
     return {
       video_title: `${tw.author.name} (@${tw.author.handle})`,
       author: tw.author.handle,
@@ -37,6 +39,7 @@ export async function extractedFields(
         likeCount: tw.likeCount,
         retweetCount: tw.retweetCount,
         ...(tw.article ? { article: tw.article } : {}),
+        ...(mediaText ? { mediaText } : {}),
       },
     };
   }

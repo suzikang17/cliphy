@@ -5,6 +5,7 @@ import { generateEmbedding } from "../services/embedding.js";
 import { enrichClip, enrichPlan } from "../services/enrich.js";
 import { chooseTags } from "../services/chooseTags.js";
 import { rankTags } from "../services/tagger.js";
+import { tweetWords } from "../services/tweetPhotos.js";
 import type { SourceType, Summary } from "@cliphy/shared";
 
 const log = logger.child({ fn: "embed-clip" });
@@ -18,11 +19,12 @@ type ClipRow = {
   summary_json?: Summary["summaryJson"] | null;
   video_title?: string | null;
   user_id?: string;
+  source_metadata?: Record<string, unknown> | null;
 };
 
 export function buildEmbedText(clip: ClipRow): string {
   if (clip.source_type === "tweet") {
-    return `${clip.author ?? ""}: ${clip.content ?? ""}`.trim();
+    return `${clip.author ?? ""}: ${tweetWords(clip.content, clip.source_metadata?.mediaText)}`.trim();
   }
   // A note IS its text — there is no summary to stand in for it.
   if (clip.source_type === "note") {
@@ -47,7 +49,7 @@ export const embedClip = jobs.define(
       const { data, error } = await supabase
         .from("clips")
         .select(
-          "id, source_type, content, summary_json, author, category, tags, video_title, user_id, enrichment_tier",
+          "id, source_type, content, summary_json, author, category, tags, video_title, user_id, enrichment_tier, source_metadata",
         )
         .eq("id", clipId)
         .single();
@@ -76,7 +78,10 @@ export const embedClip = jobs.define(
         const e = await enrichClip({
           sourceType: clip.source_type as SourceType,
           title: clip.video_title ?? undefined,
-          text: clip.content ?? "",
+          text:
+            clip.source_type === "tweet"
+              ? tweetWords(clip.content, clip.source_metadata?.mediaText)
+              : (clip.content ?? ""),
           existingTags,
         });
         const summaryJson = { summary: e.summary, keyPoints: [], timestamps: [] };

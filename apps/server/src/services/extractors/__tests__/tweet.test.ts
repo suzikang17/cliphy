@@ -228,3 +228,57 @@ describe("reading an X Article", () => {
     expect(clip.article?.title).toBe("Asymmetric bets");
   });
 });
+
+describe("a post quoting an X Article", () => {
+  beforeEach(() => {
+    layer("unit");
+    epic("Ingest");
+    feature("Tweet Extraction");
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const QUOTING = {
+    code: 200,
+    status: {
+      id: "311",
+      text: "7 SEO lessons, with what to do this week",
+      author: { name: "Bills", screen_name: "bills" },
+      media: { photos: [{ url: "https://pbs.test/1.jpg" }, { url: "https://pbs.test/2.jpg" }] },
+      quote: {
+        id: "300",
+        author: { screen_name: "bills" },
+        text: "https://x.com/i/article/299",
+        article: { title: "The Most Valuable SEO Article" },
+      },
+    },
+    thread: null,
+  };
+
+  it("reads the quoted article whole and adds it below the post", async () => {
+    vi.stubGlobal("fetch", async (input: string) => {
+      const u = String(input);
+      if (u.includes("syndication")) return new Response("no", { status: 500 });
+      if (u.includes("/2/status/300"))
+        return Response.json({ status: { id: "300", article: FX_ARTICLE.status.article } });
+      return Response.json(QUOTING);
+    });
+    const clip = await extractTweetClip("https://x.com/bills/status/311");
+    expect(
+      clip.text.startsWith(
+        "7 SEO lessons, with what to do this week\n\nQuoting @bills:\n\nAsymmetric bets",
+      ),
+    ).toBe(true);
+    expect(clip.quotedTweet).toEqual({ handle: "bills", text: "The Most Valuable SEO Article" });
+    expect(clip.media).toHaveLength(2);
+  });
+
+  it("keeps the post as it is when the article cannot be read", async () => {
+    vi.stubGlobal("fetch", async (input: string) =>
+      String(input).includes("/2/thread/")
+        ? Response.json(QUOTING)
+        : new Response("no", { status: 500 }),
+    );
+    const clip = await extractTweetClip("https://x.com/bills/status/311");
+    expect(clip.text).toBe("7 SEO lessons, with what to do this week");
+  });
+});
