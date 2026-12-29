@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
 import type { Summary } from "@cliphy/shared";
-import { neon, sourceGlyph } from "@cliphy/shared";
+import { neon } from "@cliphy/shared";
 import { brutalShadowSm } from "../lib/theme";
 
 const STATUS_LABELS: Record<string, { label: string; color: string; darkColor: string }> = {
@@ -29,6 +29,10 @@ export function QueueCard({
   const router = useRouter();
   const isDark = useColorScheme() === "dark";
   const status = STATUS_LABELS[item.status] ?? STATUS_LABELS.pending;
+  const channelAvatar =
+    typeof item.sourceMetadata?.channelAvatarUrl === "string"
+      ? item.sourceMetadata.channelAvatarUrl
+      : null;
   const statusColor = isDark ? status.darkColor : status.color;
   const cardBg = isDark ? "#282828" : "#f9fafb";
 
@@ -66,6 +70,23 @@ export function QueueCard({
       accessibilityHint={item.status === "completed" ? "Opens summary" : STATUS_HINT[item.status]}
     >
       <View>
+        {/* Who made it, as on a tweet card: the channel's picture and name. */}
+        <View className="flex-row items-center gap-2 mb-2">
+          {channelAvatar ? (
+            <Image
+              source={{ uri: channelAvatar }}
+              className="w-8 h-8 rounded-full border border-black dark:border-[#505050]"
+              accessibilityIgnoresInvertColors
+            />
+          ) : null}
+          <Text
+            className="flex-1 text-sm font-bold text-[#111827] dark:text-white"
+            style={{ fontFamily: "DMSans" }}
+            numberOfLines={1}
+          >
+            {item.videoChannel || "YouTube"}
+          </Text>
+        </View>
         <View>
           <Image
             source={{ uri: `https://i.ytimg.com/vi/${item.videoId}/mqdefault.jpg` }}
@@ -93,12 +114,6 @@ export function QueueCard({
         </View>
 
         <View className="min-w-0">
-          <Text
-            className="text-xs text-[#6b7280] dark:text-[#9ca3af] mb-0.5"
-            style={{ fontFamily: "DMSans" }}
-          >
-            {sourceGlyph(item.sourceType)} {item.videoChannel || "YouTube"}
-          </Text>
           <Text
             className="text-[15px] font-bold text-[#111827] dark:text-white"
             style={{ fontFamily: "DMSans", letterSpacing: -0.1 }}
