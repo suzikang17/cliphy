@@ -1,0 +1,24 @@
+---
+title: Apify
+category: Data
+status: Active
+plan: "Starter ($19/mo credit) + per-result scraper fees"
+monthly_cost: 19
+date_evaluated: 2026-12-29
+---
+
+# Apify
+
+## Why
+
+Scrapers for whole X accounts and YouTube channels, for account and channel maps (ADR 0078). One account covers other sites later.
+
+## Scrapers in use
+
+- `apidojo/tweet-scraper`: $0.40 per 1,000 tweets. Search in date windows for full history.
+- `johnvc/YoutubeTranscripts`: about $0.0025 per transcript; also lists a channel's videos.
+- `streamers/youtube-channel-scraper`: $0.50–1.30 per 1,000 videos; takes an oldest date.
+
+## Cost notes
+
+The free plan caps the X scraper at 10 tweets and some scrapers can't be called from code on it. Starter's $19 monthly credit covers the scraper fees; unused credit expires each month. Token: 1Password, vault platform, item "cliphy", field "apify pat".
