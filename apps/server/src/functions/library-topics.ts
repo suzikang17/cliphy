@@ -32,6 +32,8 @@ export interface TopicClipRow {
 export const TOPIC_CLIP_COLUMNS =
   "id,source_type,video_title,author,video_channel,content,excerpt,summary_json,created_at";
 
+const firstLine = (text: string | null) => text?.trim().split("\n")[0]?.slice(0, 120) || null;
+
 /** What a clip says, short, for grouping. */
 export function clipInput(row: TopicClipRow, ref: number): ClipInput {
   const s = row.summary_json;
@@ -46,7 +48,12 @@ export function clipInput(row: TopicClipRow, ref: number): ClipInput {
   return {
     ref,
     kind: row.source_type ?? "clip",
-    title: row.video_title || (row.content ?? "").slice(0, 80) || "Untitled",
+    // A saved post's title is its author: what it says goes first.
+    title:
+      (row.source_type === "tweet" ? firstLine(row.content) : null) ||
+      row.video_title ||
+      firstLine(row.content) ||
+      "Untitled",
     author: row.author || row.video_channel,
     text: typeof text === "string" ? text : "",
   };

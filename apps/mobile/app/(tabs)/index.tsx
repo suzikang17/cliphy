@@ -47,6 +47,11 @@ import { brutalShadowSm } from "../../lib/theme";
 import { onCaptureRequested } from "../../lib/captureBus";
 import { onClipGone } from "../../lib/clipEvents";
 import { readLibraryCache, writeLibraryCache } from "../../lib/libraryCache";
+import { getColorMode } from "../../lib/theme";
+import { TopicsList } from "../../components/TopicsList";
+import { MapsList } from "../../components/MapsList";
+
+type LibraryTab = "clips" | "topics" | "maps";
 
 export default function QueueScreen() {
   const router = useRouter();
@@ -61,6 +66,8 @@ export default function QueueScreen() {
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<Summary[] | null>(null);
   const bannerOpacity = useRef(new Animated.Value(0)).current;
+  // Clips is the Library as it always was; Topics and Maps sit beside it.
+  const [tab, setTab] = useState<LibraryTab>("clips");
 
   // The bottom bar's plus opens the capture sheet that lives here.
   useEffect(() => onCaptureRequested(() => setCaptureOpen(true)), []);
@@ -409,108 +416,121 @@ export default function QueueScreen() {
         </Pressable>
       </View>
 
-      <View className="px-4 pt-3">
-        <TextInput
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-          placeholder="Search your clips"
-          placeholderTextColor="#9ca3af"
-          className="border-2 border-black dark:border-[#505050] rounded-lg px-3 py-2 text-[#111827] dark:text-white bg-[#f9fafb] dark:bg-[#282828]"
-          style={{ fontFamily: "DMSans" }}
-          accessibilityLabel="Search clips"
-        />
-      </View>
+      <LibraryTabs tab={tab} onChange={setTab} />
 
-      {loading ? (
-        <ClipLoader />
-      ) : error ? (
-        <View className="flex-1 items-center justify-center py-20 px-6">
-          <Text className="text-4xl mb-4">😵</Text>
-          <Text
-            className="text-lg font-bold text-[#111827] dark:text-white text-center"
-            style={{ fontFamily: "DMSans" }}
-          >
-            Couldn't load your queue
-          </Text>
-          <Text
-            className="text-base text-[#6b7280] text-center mt-2"
-            style={{ fontFamily: "DMSans" }}
-          >
-            Check your connection and try again
-          </Text>
-          <Pressable
-            onPress={() => {
-              setLoading(true);
-              fetchData();
-            }}
-            className="mt-5 px-6 py-3 border-2 border-black dark:border-[#505050] rounded-lg"
-            style={{ backgroundColor: neon[600], ...brutalShadowSm() }}
-            accessibilityRole="button"
-            accessibilityLabel="Retry loading queue"
-          >
-            <Text className="text-white font-bold text-base" style={{ fontFamily: "DMSans" }}>
-              Retry
-            </Text>
-          </Pressable>
-        </View>
-      ) : (
+      {tab === "topics" ? <TopicsList clips={items} /> : null}
+      {tab === "maps" ? <MapsList /> : null}
+
+      {tab === "clips" ? (
         <>
-          {searchResults === null ? (
-            <Pressable
-              onPress={() => router.push("/subscriptions")}
-              className="flex-row items-center justify-between mx-4 mt-3 py-3 border-b border-[#e5e7eb] dark:border-[#2a2a2a]"
-              accessibilityRole="button"
-              accessibilityLabel="Following"
-            >
+          <View className="px-4 pt-3">
+            <TextInput
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder="Search your clips"
+              placeholderTextColor="#9ca3af"
+              className="border-2 border-black dark:border-[#505050] rounded-lg px-3 py-2 text-[#111827] dark:text-white bg-[#f9fafb] dark:bg-[#282828]"
+              style={{ fontFamily: "DMSans" }}
+              accessibilityLabel="Search clips"
+            />
+          </View>
+
+          {loading ? (
+            <ClipLoader />
+          ) : error ? (
+            <View className="flex-1 items-center justify-center py-20 px-6">
+              <Text className="text-4xl mb-4">😵</Text>
               <Text
-                className="text-base font-medium text-[#111827] dark:text-white"
+                className="text-lg font-bold text-[#111827] dark:text-white text-center"
                 style={{ fontFamily: "DMSans" }}
               >
-                Following
+                Couldn't load your queue
               </Text>
-              <Text className="text-base font-bold text-[#111827] dark:text-white">›</Text>
-            </Pressable>
-          ) : null}
-          {searchResults === null ? (
-            <View className="flex-row flex-wrap gap-2 px-4 pt-3">
-              <CategoryChip
-                label="All"
-                active={selectedCategory === null}
-                onPress={() => chooseCategory(null)}
-              />
-              {Object.values(CLIP_CATEGORIES).map((cat) => (
-                <CategoryChip
-                  key={cat}
-                  label={cat}
-                  active={selectedCategory === cat}
-                  onPress={() => chooseCategory(cat)}
-                />
-              ))}
-              <CategoryChip
-                label="Podcasts"
-                active={false}
-                onPress={() => router.push("/podcasts")}
-              />
+              <Text
+                className="text-base text-[#6b7280] text-center mt-2"
+                style={{ fontFamily: "DMSans" }}
+              >
+                Check your connection and try again
+              </Text>
+              <Pressable
+                onPress={() => {
+                  setLoading(true);
+                  fetchData();
+                }}
+                className="mt-5 px-6 py-3 border-2 border-black dark:border-[#505050] rounded-lg"
+                style={{ backgroundColor: neon[600], ...brutalShadowSm() }}
+                accessibilityRole="button"
+                accessibilityLabel="Retry loading queue"
+              >
+                <Text className="text-white font-bold text-base" style={{ fontFamily: "DMSans" }}>
+                  Retry
+                </Text>
+              </Pressable>
             </View>
-          ) : null}
-          <ScrollView
-            refreshControl={
-              <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={neon[600]} />
-            }
-            scrollEventThrottle={200}
-            onScroll={(e) => {
-              if (searchResults === null && nearEnd(e.nativeEvent)) void loadMore();
-            }}
-          >
-            {listData.length === 0 ? (
-              <EmptyState />
-            ) : (
-              <MasonryFeed items={listData} onArchive={handleLongPress} />
-            )}
-            {searchResults === null && loadingMore ? <ClipLoader compact /> : null}
-          </ScrollView>
+          ) : (
+            <>
+              {searchResults === null ? (
+                <Pressable
+                  onPress={() => router.push("/subscriptions")}
+                  className="flex-row items-center justify-between mx-4 mt-3 py-3 border-b border-[#e5e7eb] dark:border-[#2a2a2a]"
+                  accessibilityRole="button"
+                  accessibilityLabel="Following"
+                >
+                  <Text
+                    className="text-base font-medium text-[#111827] dark:text-white"
+                    style={{ fontFamily: "DMSans" }}
+                  >
+                    Following
+                  </Text>
+                  <Text className="text-base font-bold text-[#111827] dark:text-white">›</Text>
+                </Pressable>
+              ) : null}
+              {searchResults === null ? (
+                <View className="flex-row flex-wrap gap-2 px-4 pt-3">
+                  <CategoryChip
+                    label="All"
+                    active={selectedCategory === null}
+                    onPress={() => chooseCategory(null)}
+                  />
+                  {Object.values(CLIP_CATEGORIES).map((cat) => (
+                    <CategoryChip
+                      key={cat}
+                      label={cat}
+                      active={selectedCategory === cat}
+                      onPress={() => chooseCategory(cat)}
+                    />
+                  ))}
+                  <CategoryChip
+                    label="Podcasts"
+                    active={false}
+                    onPress={() => router.push("/podcasts")}
+                  />
+                </View>
+              ) : null}
+              <ScrollView
+                refreshControl={
+                  <RefreshControl
+                    refreshing={refreshing}
+                    onRefresh={onRefresh}
+                    tintColor={neon[600]}
+                  />
+                }
+                scrollEventThrottle={200}
+                onScroll={(e) => {
+                  if (searchResults === null && nearEnd(e.nativeEvent)) void loadMore();
+                }}
+              >
+                {listData.length === 0 ? (
+                  <EmptyState />
+                ) : (
+                  <MasonryFeed items={listData} onArchive={handleLongPress} />
+                )}
+                {searchResults === null && loadingMore ? <ClipLoader compact /> : null}
+              </ScrollView>
+            </>
+          )}
         </>
-      )}
+      ) : null}
 
       {/* Clipboard detection banner */}
       {clipboardBanner && (
@@ -609,5 +629,41 @@ function CategoryChip({
         {label}
       </Text>
     </Pressable>
+  );
+}
+
+function LibraryTabs({ tab, onChange }: { tab: LibraryTab; onChange: (t: LibraryTab) => void }) {
+  const dark = getColorMode() === "dark";
+  return (
+    <View className="flex-row px-4" accessibilityRole="tablist">
+      {(
+        [
+          ["clips", "Clips"],
+          ["topics", "Topics"],
+          ["maps", "Maps"],
+        ] as const
+      ).map(([key, label]) => (
+        <Pressable
+          key={key}
+          onPress={() => onChange(key)}
+          className="flex-1 items-center justify-center"
+          style={{
+            minHeight: 44,
+            borderBottomWidth: 3,
+            borderBottomColor: tab === key ? neon[600] : dark ? "#2a2a2a" : "#f3f4f6",
+          }}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: tab === key }}
+          accessibilityLabel={label}
+        >
+          <Text
+            className={`font-bold ${tab === key ? "text-[#111827] dark:text-white" : "text-[#6b7280] dark:text-[#9ca3af]"}`}
+            style={{ fontFamily: "DMSans", fontSize: 15 }}
+          >
+            {label}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
   );
 }

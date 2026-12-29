@@ -1,0 +1,114 @@
+import { useCallback, useState } from "react";
+import { RefreshControl, ScrollView, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { useFocusEffect, useRouter } from "expo-router";
+import type { AccountMap } from "@cliphy/shared";
+import { neon } from "@cliphy/shared";
+import { getMaps } from "../lib/api";
+import { errorText } from "../lib/errorText";
+import { mapCountLabel, mapSettled, needsPro, progressLine } from "../lib/maps";
+import { usePoll } from "../lib/usePoll";
+import { ClipLoader } from "./ClipLoader";
+import { UpgradePrompt } from "./UpgradePrompt";
+import { Avatar, Card, FONT, MainButton, PlatformIcon, QuietButton, usePalette } from "./mapsUi";
+
+/** The Library › Maps tab: accounts and channels you mapped. */
+export function MapsList() {
+  const router = useRouter();
+  const p = usePalette();
+  const [maps, setMaps] = useState<AccountMap[] | null>(null);
+  const [problem, setProblem] = useState<{ text: string; pro: boolean } | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const res = await getMaps();
+      setMaps(res.maps);
+      setProblem(null);
+    } catch (err) {
+      setProblem({ text: errorText(err), pro: needsPro(err) });
+    } finally {
+      setRefreshing(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
+
+  usePoll(() => void load(), !!maps?.some((m) => !mapSettled(m)));
+
+  return (
+    <ScrollView
+      contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 12 }}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={() => {
+            setRefreshing(true);
+            void load();
+          }}
+          tintColor={neon[600]}
+        />
+      }
+    >
+      <MainButton label="Map an account" onPress={() => router.push("/maps/new" as never)} />
+      {problem?.pro ? <UpgradePrompt /> : null}
+      {problem ? (
+        <View style={{ gap: 12 }}>
+          <Text style={{ fontFamily: FONT, fontSize: 14, color: p.soft }}>{problem.text}</Text>
+          {maps ? null : <QuietButton label="Retry" onPress={() => void load()} />}
+        </View>
+      ) : null}
+      {!maps && !problem ? <ClipLoader /> : null}
+      {maps && maps.length === 0 ? (
+        <Text style={{ fontFamily: FONT, fontSize: 14, lineHeight: 20, color: p.soft }}>
+          Paste an X account or a YouTube channel to see its ideas, grouped, with what to read or
+          watch first.
+        </Text>
+      ) : null}
+      {maps?.map((map) => {
+        const status = progressLine(map);
+        const ideas = map.ideas.filter((i) => !i.aside).length;
+        return (
+          <Card
+            key={map.id}
+            onPress={() => router.push(`/maps/${map.id}` as never)}
+            accessibilityLabel={map.name ?? map.handle}
+            style={{ padding: 12 }}
+          >
+            <View className="flex-row items-center" style={{ gap: 12 }}>
+              <Avatar name={map.name} handle={map.handle} url={map.avatarUrl} size={40} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <View className="flex-row items-center" style={{ gap: 6 }}>
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      flexShrink: 1,
+                      fontFamily: FONT,
+                      fontSize: 16,
+                      fontWeight: "700",
+                      color: p.text,
+                    }}
+                  >
+                    {map.name ?? map.handle}
+                  </Text>
+                  <PlatformIcon platform={map.platform} />
+                </View>
+                <Text
+                  numberOfLines={2}
+                  style={{ fontFamily: FONT, fontSize: 13, color: p.muted, marginTop: 2 }}
+                >
+                  {status ?? `${ideas} ${ideas === 1 ? "idea" : "ideas"} · ${mapCountLabel(map)}`}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={p.muted} />
+            </View>
+          </Card>
+        );
+      })}
+    </ScrollView>
+  );
+}

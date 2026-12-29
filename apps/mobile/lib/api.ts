@@ -15,7 +15,16 @@ import type {
   PodcastFeed,
   PodcastEpisode,
   PodcastFeedSettings,
+  AccountMap,
+  MapIdea,
+  MapItem,
+  MapPreview,
+  MapScope,
+  StartMapRequest,
+  LibraryTopic,
+  LibraryTopics,
 } from "@cliphy/shared";
+import { API_ROUTES } from "@cliphy/shared";
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "";
 
@@ -39,8 +48,8 @@ export class RateLimitError extends Error {
 
 export class ProRequiredError extends Error {
   feature: string;
-  constructor(feature: string) {
-    super(`Pro required: ${feature}`);
+  constructor(feature: string, message?: string) {
+    super(message || `Pro required: ${feature}`);
     this.name = "ProRequiredError";
     this.feature = feature;
   }
@@ -104,7 +113,7 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
 
   if (res.status === 402) {
     const body = await res.json();
-    throw new ProRequiredError(body.feature);
+    throw new ProRequiredError(body.feature, body.error);
   }
 
   if (res.status === 403) {
@@ -329,6 +338,46 @@ export const skipPodcastEpisode = (episodeId: string) =>
   apiFetch<{ episode: PodcastEpisode }>(`/api/podcasts/episodes/${episodeId}/skip`, {
     method: "POST",
   }).then((d) => d.episode);
+
+// Account maps (ADR 0078)
+/** Who the account is, and what mapping it with this scope would read and cost. */
+export const previewMap = (source: string, scope?: MapScope) =>
+  apiFetch<{ preview: MapPreview }>(API_ROUTES.MAPS.PREVIEW, {
+    method: "POST",
+    body: JSON.stringify(scope ? { source, scope } : { source }),
+  });
+
+export const startMap = (body: StartMapRequest) =>
+  apiFetch<{ map: AccountMap }>(API_ROUTES.MAPS.LIST, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+
+export const getMaps = () => apiFetch<{ maps: AccountMap[] }>(API_ROUTES.MAPS.LIST);
+
+/** The map, and the startWith items of all its ideas. */
+export const getMap = (id: string) =>
+  apiFetch<{ map: AccountMap; items: MapItem[] }>(API_ROUTES.MAPS.ITEM(id));
+
+/** One idea, and all its items, best first. */
+export const getMapIdea = (id: string, key: string) =>
+  apiFetch<{ idea: MapIdea; items: MapItem[] }>(API_ROUTES.MAPS.IDEA(id, key));
+
+export const deleteMap = (id: string) =>
+  apiFetch<{ deleted: true }>(API_ROUTES.MAPS.ITEM(id), { method: "DELETE" });
+
+// Library topics
+export const getTopics = () => apiFetch<LibraryTopics>(API_ROUTES.TOPICS.LIST);
+
+export const refreshTopics = () =>
+  apiFetch<{ status: "working" }>(API_ROUTES.TOPICS.REFRESH, { method: "POST" });
+
+export const getTopic = (key: string) =>
+  apiFetch<{ topic: LibraryTopic; clips: Summary[] }>(API_ROUTES.TOPICS.ITEM(key));
+
+/** Writes a plan from the topic's clips, saved as a note clip. */
+export const makeTopicPlan = (key: string) =>
+  apiFetch<{ clip: Summary }>(API_ROUTES.TOPICS.PLAN(key), { method: "POST" });
 
 // Auth (pre-login, no token)
 export async function checkEmail(email: string): Promise<CheckEmailResponse> {
