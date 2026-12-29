@@ -20,6 +20,7 @@ import { getSummary, getRelatedClips, archiveClip, deleteSummary } from "../../l
 import { clipGone } from "../../lib/clipEvents";
 import { SummaryContent } from "../../components/SummaryContent";
 import { OriginalText, originalText } from "../../components/OriginalText";
+import { LessonCard } from "../../components/LessonCard";
 import { ClipCard } from "../../components/ClipCard";
 import { QueueCardSkeleton } from "../../components/Skeleton";
 import { brutalShadowSm, getColorMode } from "../../lib/theme";
@@ -395,13 +396,18 @@ export default function SummaryDetailScreen() {
             {original && shown === "original" ? (
               <OriginalText text={original.text} />
             ) : (
-              <SummaryContent
-                summary={summary}
-                hideRaw={!!original}
-                onTagsChange={(patch) =>
-                  setSummary((prev) => (prev ? { ...prev, ...patch } : prev))
-                }
-              />
+              <>
+                {summary.summaryJson?.lesson ? (
+                  <LessonCard lesson={summary.summaryJson.lesson} />
+                ) : null}
+                <SummaryContent
+                  summary={summary}
+                  hideRaw={!!original}
+                  onTagsChange={(patch) =>
+                    setSummary((prev) => (prev ? { ...prev, ...patch } : prev))
+                  }
+                />
+              </>
             )}
 
             {related.length > 0 ? (

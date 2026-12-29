@@ -41,6 +41,12 @@ export interface ContextSection {
 }
 
 /** Shape of the AI-generated summary stored as JSONB in summaries.summary_json */
+/** What a saved post teaches, and a prompt to apply it to your own work. */
+export interface ClipLesson {
+  lesson: string;
+  prompt: string;
+}
+
 export interface SummaryJson {
   summary: string;
   keyPoints: string[];
@@ -52,6 +58,8 @@ export interface SummaryJson {
   truncated?: boolean;
   /** Candidate tag names proposed by the summarizer; input to auto-tagging */
   topics?: string[];
+  /** A tweet that teaches something: the lesson and a prompt to apply it. */
+  lesson?: ClipLesson;
 }
 
 export type SourceType = "youtube" | "tweet" | "podcast" | "web" | "image" | "note" | "voice";

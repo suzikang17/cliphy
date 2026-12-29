@@ -6,6 +6,7 @@ import { enrichClip, enrichPlan } from "../services/enrich.js";
 import { chooseTags } from "../services/chooseTags.js";
 import { rankTags } from "../services/tagger.js";
 import { tweetWords } from "../services/tweetPhotos.js";
+import { findLesson } from "../services/lesson.js";
 import type { SourceType, Summary } from "@cliphy/shared";
 
 const log = logger.child({ fn: "embed-clip" });
@@ -110,6 +111,30 @@ export const embedClip = jobs.define(
       });
       // Keep the in-memory row in sync so buildEmbedText sees the fresh summary.
       clip.summary_json = { summary: enrichment.summary, keyPoints: [], timestamps: [] };
+
+      // A tweet that teaches something gets its lesson and a prompt to apply
+      // it. Best effort: a clip without one is still a whole clip.
+      if (clip.source_type === "tweet") {
+        await step.run("find-lesson", async () => {
+          try {
+            const lesson = await findLesson({
+              title: clip.video_title ?? undefined,
+              author: clip.author,
+              text: tweetWords(clip.content, clip.source_metadata?.mediaText),
+            });
+            if (!lesson) return false;
+            const { error } = await supabase
+              .from("clips")
+              .update({ summary_json: { ...clip.summary_json, lesson } })
+              .eq("id", clipId);
+            if (error) throw new Error(error.message);
+            return true;
+          } catch (err) {
+            log.warn("Lesson skipped", { clipId, error: (err as Error).message });
+            return false;
+          }
+        });
+      }
     }
 
     // Embedding only powers semantic search + related-clips; it must not sink the
