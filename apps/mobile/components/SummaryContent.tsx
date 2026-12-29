@@ -26,16 +26,20 @@ type TagPatch = Partial<Pick<Summary, "tags" | "suggestedTags">>;
 export function SummaryContent({
   summary,
   onTagsChange,
+  hideRaw = false,
 }: {
   summary: Summary;
   /** Called with optimistic and server-confirmed tag state. Omit to hide suggestions. */
   onTagsChange?: (patch: TagPatch) => void;
+  /** The captured text has a tab of its own (OriginalText): leave it out here. */
+  hideRaw?: boolean;
 }) {
   const json = summary.summaryJson;
   const rawContent = summary.content?.trim();
   // Tweet/web/image clips carry their captured text in `content`; show it
   // directly so the detail screen is useful even before (or without) an AI summary.
   const showRaw =
+    !hideRaw &&
     !!rawContent &&
     (summary.sourceType === "tweet" ||
       summary.sourceType === "web" ||
