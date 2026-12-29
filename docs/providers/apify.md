@@ -1,4 +1,5 @@
 ---
+type: provider
 title: Apify
 category: Data
 status: Active
