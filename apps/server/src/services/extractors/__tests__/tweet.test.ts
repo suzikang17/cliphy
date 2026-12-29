@@ -1,6 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { layer, epic, feature } from "allure-js-commons";
-import { parseTweetId, mapSyndicationTweet, mapFxThread, extractTweetClip } from "../tweet.js";
+import {
+  parseTweetId,
+  mapSyndicationTweet,
+  mapFxThread,
+  extractTweetClip,
+  articleText,
+} from "../tweet.js";
 
 const SYNDICATION_JSON = {
   id_str: "20",
@@ -136,5 +142,89 @@ describe("reading a post from both sources", () => {
     embed = null;
     fx = null;
     await expect(extractTweetClip("https://x.com/pat/status/111")).rejects.toThrow(/111/);
+  });
+});
+
+// An X Article: the post is only a link; FxTwitter carries the article.
+const FX_ARTICLE = {
+  code: 200,
+  status: {
+    id: "211",
+    text: "https://x.com/i/article/999",
+    author: { name: "Sidd", screen_name: "sidd" },
+    likes: 1144,
+    article: {
+      title: "Asymmetric bets",
+      preview_text: "How to rig life in your favor.",
+      cover_media: { media_info: { original_img_url: "https://pbs.test/cover.jpg" } },
+      content: {
+        blocks: [
+          { type: "header-two", text: "How to rig life in your favor" },
+          { type: "unstyled", text: "" },
+          { type: "unstyled", text: "The best advice I ever got." },
+          { type: "atomic", text: " " },
+          { type: "ordered-list-item", text: "Small downside" },
+          { type: "ordered-list-item", text: "Big upside" },
+          { type: "unordered-list-item", text: "Repeat" },
+        ],
+      },
+    },
+  },
+  thread: null,
+};
+
+describe("reading an X Article", () => {
+  beforeEach(() => {
+    layer("unit");
+    epic("Ingest");
+    feature("Tweet Extraction");
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("saves the article's title and body in place of its link", () => {
+    const clip = mapFxThread(FX_ARTICLE, "211");
+    expect(clip?.text).toBe(
+      [
+        "Asymmetric bets",
+        "## How to rig life in your favor",
+        "The best advice I ever got.",
+        "1. Small downside",
+        "2. Big upside",
+        "- Repeat",
+      ].join("\n\n"),
+    );
+    expect(clip?.article).toEqual({
+      title: "Asymmetric bets",
+      coverUrl: "https://pbs.test/cover.jpg",
+    });
+  });
+
+  it("keeps words the author wrote beside the link", () => {
+    const fx = structuredClone(FX_ARTICLE);
+    fx.status.text = "New piece! https://x.com/i/article/999";
+    expect(mapFxThread(fx, "211")?.text.startsWith("New piece!\n\nAsymmetric bets")).toBe(true);
+  });
+
+  it("falls back to the preview when the body is missing", () => {
+    const fx = structuredClone(FX_ARTICLE) as { status: { article: Record<string, unknown> } };
+    delete fx.status.article.content;
+    expect(articleText(fx.status.article)).toBe(
+      "Asymmetric bets\n\nHow to rig life in your favor.",
+    );
+  });
+
+  it("shows the cover as the picture, even when X's embed answers too", async () => {
+    vi.stubGlobal("fetch", async (input: string) =>
+      Response.json(
+        String(input).includes("syndication")
+          ? { ...SYNDICATION_JSON, id_str: "211", full_text: "https://t.co/abc", mediaDetails: [] }
+          : FX_ARTICLE,
+      ),
+    );
+    const clip = await extractTweetClip("https://x.com/sidd/status/211");
+    expect(clip.text.startsWith("Asymmetric bets\n\n## How to rig")).toBe(true);
+    expect(clip.heroImageUrl).toBe("https://pbs.test/cover.jpg");
+    expect(clip.media[0]).toEqual({ type: "photo", url: "https://pbs.test/cover.jpg" });
+    expect(clip.article?.title).toBe("Asymmetric bets");
   });
 });

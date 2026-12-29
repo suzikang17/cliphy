@@ -36,6 +36,7 @@ export async function extractedFields(
         threadTruncated: tw.threadTruncated,
         likeCount: tw.likeCount,
         retweetCount: tw.retweetCount,
+        ...(tw.article ? { article: tw.article } : {}),
       },
     };
   }

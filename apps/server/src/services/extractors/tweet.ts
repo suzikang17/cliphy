@@ -11,6 +11,8 @@ export interface TweetClip {
   retweetCount?: number;
   publishedAt?: string;
   heroImageUrl?: string;
+  /** Set when the post is an X Article: `text` is then the article itself. */
+  article?: { title: string; coverUrl?: string };
 }
 
 const TWEET_HOSTS = new Set(["twitter.com", "x.com", "mobile.twitter.com"]);
@@ -111,7 +113,41 @@ interface FxPost {
   retweets?: number;
   reposts?: number;
   created_at?: string;
+  article?: FxArticle;
 }
+
+/**
+ * An X Article (a long-form post). The post itself carries only a link to it;
+ * FxTwitter gives the article, its body in Draft.js blocks.
+ */
+interface FxArticle {
+  title?: string;
+  preview_text?: string;
+  cover_media?: { media_info?: { original_img_url?: string } };
+  content?: { blocks?: { type?: string; text?: string }[] };
+}
+
+/** An article's body as plain text: headings and list items marked, pictures left out. */
+export function articleText(article: FxArticle): string {
+  const lines: string[] = [];
+  let n = 0;
+  for (const b of article.content?.blocks ?? []) {
+    const text = (b.text ?? "").trim();
+    n = b.type === "ordered-list-item" ? n + 1 : 0;
+    if (!text || b.type === "atomic") continue;
+    if (b.type === "header-one") lines.push(`# ${text}`);
+    else if (b.type === "header-two" || b.type === "header-three") lines.push(`## ${text}`);
+    else if (b.type === "unordered-list-item") lines.push(`- ${text}`);
+    else if (b.type === "ordered-list-item") lines.push(`${n}. ${text}`);
+    else lines.push(text);
+  }
+  const body = lines.join("\n\n") || (article.preview_text ?? "").trim();
+  const title = (article.title ?? "").trim();
+  return [title, body].filter(Boolean).join("\n\n");
+}
+
+/** The post's own words, without the link to its article. */
+const ARTICLE_LINK = /https?:\/\/(?:www\.)?(?:x|twitter)\.com\/i\/article\/\d+\S*/g;
 
 const fxMedia = (post: FxPost): TweetMedia[] => [
   ...(post.media?.photos ?? []).map((p) => ({ type: "photo" as const, url: p.url })),
@@ -133,12 +169,17 @@ export function mapFxThread(json: unknown, id: string): TweetClip | null {
   // The thread is the author's own run of posts, oldest first. A lone post
   // comes back as a thread of one, or with no thread at all.
   const posts = data.thread?.length ? data.thread : [main];
-  const media = posts.flatMap(fxMedia);
+  const article = main.article ?? posts.find((p) => p.article)?.article;
+  const coverUrl = article?.cover_media?.media_info?.original_img_url;
+  const media: TweetMedia[] = [
+    ...(coverUrl ? [{ type: "photo" as const, url: coverUrl }] : []),
+    ...posts.flatMap(fxMedia),
+  ];
+  const words = posts
+    .map((p) => (article ? (p.text ?? "").replace(ARTICLE_LINK, "") : (p.text ?? "")).trim())
+    .filter(Boolean);
   return {
-    text: posts
-      .map((p) => (p.text ?? "").trim())
-      .filter(Boolean)
-      .join("\n\n"),
+    text: [...words, ...(article ? [articleText(article)] : [])].filter(Boolean).join("\n\n"),
     author: {
       name: main.author?.name ?? "",
       handle: main.author?.screen_name ?? "",
@@ -154,6 +195,7 @@ export function mapFxThread(json: unknown, id: string): TweetClip | null {
     retweetCount: main.reposts ?? main.retweets,
     publishedAt: main.created_at ? new Date(main.created_at).toISOString() : undefined,
     heroImageUrl: media[0]?.previewUrl ?? media[0]?.url,
+    ...(article ? { article: { title: (article.title ?? "").trim(), coverUrl } } : {}),
   };
 }
 
@@ -195,6 +237,8 @@ export async function extractTweetClip(url: string): Promise<TweetClip> {
     quotedTweet: embed.quotedTweet ?? full.quotedTweet,
     threadTweetIds: full.threadTweetIds.length ? full.threadTweetIds : embed.threadTweetIds,
     threadTruncated: false,
-    heroImageUrl: embed.heroImageUrl ?? full.heroImageUrl,
+    // X's embed has no picture for an article; its cover comes from FxTwitter.
+    heroImageUrl: full.article ? full.heroImageUrl : (embed.heroImageUrl ?? full.heroImageUrl),
+    ...(full.article ? { article: full.article } : {}),
   };
 }
