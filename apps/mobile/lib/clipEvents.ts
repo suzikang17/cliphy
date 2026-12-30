@@ -14,3 +14,20 @@ export function onClipGone(listener: Listener): () => void {
 export function clipGone(id: string): void {
   for (const listener of listeners) listener(id);
 }
+
+// A clip opened (or marked unread) from its own page: the Inbox drops it, or
+// reads itself again, and the Library's unread dot follows.
+type ReadListener = (id: string, readAt: string | null) => void;
+
+const readListeners = new Set<ReadListener>();
+
+export function onClipRead(listener: ReadListener): () => void {
+  readListeners.add(listener);
+  return () => {
+    readListeners.delete(listener);
+  };
+}
+
+export function clipRead(id: string, readAt: string | null): void {
+  for (const listener of readListeners) listener(id, readAt);
+}

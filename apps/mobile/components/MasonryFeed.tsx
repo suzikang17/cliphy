@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { View, useWindowDimensions } from "react-native";
 import type { Summary } from "@cliphy/shared";
-import { splitColumns } from "@cliphy/shared";
+import { neon, splitColumns } from "@cliphy/shared";
 import { ClipCard } from "./ClipCard";
 import { feedColumns } from "../lib/libraryLayout";
 
@@ -24,9 +24,31 @@ export function MasonryFeed({
     >
       {columns.map((column, i) => (
         <View key={i} className="flex-1 gap-3">
-          {column.map((c) => (
-            <ClipCard key={c.id} item={c} onArchive={onArchive} />
-          ))}
+          {column.map((c) =>
+            c.readAt ? (
+              <ClipCard key={c.id} item={c} onArchive={onArchive} />
+            ) : (
+              // Not opened yet (still in the Inbox): a small dot on the corner.
+              <View key={c.id}>
+                <ClipCard item={c} onArchive={onArchive} />
+                <View
+                  pointerEvents="none"
+                  accessibilityLabel="Unread"
+                  style={{
+                    position: "absolute",
+                    top: -3,
+                    right: -3,
+                    width: 12,
+                    height: 12,
+                    borderRadius: 6,
+                    borderWidth: 2,
+                    borderColor: "#ffffff",
+                    backgroundColor: neon[600],
+                  }}
+                />
+              </View>
+            ),
+          )}
         </View>
       ))}
     </View>

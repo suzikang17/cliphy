@@ -45,7 +45,7 @@ import { EmptyState } from "../../components/EmptyState";
 import { Logo } from "../../components/Logo";
 import { brutalShadowSm } from "../../lib/theme";
 import { onCaptureRequested } from "../../lib/captureBus";
-import { onClipGone } from "../../lib/clipEvents";
+import { onClipGone, onClipRead } from "../../lib/clipEvents";
 import { readLibraryCache, writeLibraryCache } from "../../lib/libraryCache";
 import { getColorMode } from "../../lib/theme";
 import { TopicsList } from "../../components/TopicsList";
@@ -78,6 +78,17 @@ export default function QueueScreen() {
       onClipGone((id) => {
         setItems((prev) => prev.filter((i) => i.id !== id));
         setSearchResults((prev) => (prev ? prev.filter((i) => i.id !== id) : prev));
+      }),
+    [],
+  );
+
+  // Opened, done or marked unread elsewhere: the unread dot follows.
+  useEffect(
+    () =>
+      onClipRead((id, readAt) => {
+        const patch = (i: Summary) => (i.id === id ? { ...i, readAt: readAt ?? undefined } : i);
+        setItems((prev) => prev.map(patch));
+        setSearchResults((prev) => (prev ? prev.map(patch) : prev));
       }),
     [],
   );

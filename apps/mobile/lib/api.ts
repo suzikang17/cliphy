@@ -24,6 +24,7 @@ import type {
   StartMapRequest,
   LibraryTopic,
   LibraryTopics,
+  InboxResponse,
 } from "@cliphy/shared";
 import { API_ROUTES } from "@cliphy/shared";
 
@@ -222,6 +223,20 @@ export const getSummary = (id: string) => apiFetch<{ summary: Summary }>(`/api/s
 
 export const deleteSummary = (id: string) =>
   apiFetch<{ deleted: true }>(`/api/summaries/${id}`, { method: "DELETE" });
+
+// Inbox: unread clips, and new things from the sources to save or skip.
+// Saving and skipping use the digest and podcast calls below.
+export const getInbox = () => apiFetch<InboxResponse>(API_ROUTES.INBOX);
+
+export const markRead = (id: string) =>
+  apiFetch<{ id: string; readAt: string | null }>(API_ROUTES.SUMMARIES.READ(id), {
+    method: "POST",
+  });
+
+export const markUnread = (id: string) =>
+  apiFetch<{ id: string; readAt: string | null }>(API_ROUTES.SUMMARIES.UNREAD(id), {
+    method: "POST",
+  });
 
 // Usage
 export const getUsage = () => apiFetch<{ usage: UsageInfo }>("/api/usage");

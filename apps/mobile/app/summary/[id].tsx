@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -16,8 +16,15 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import type { Summary } from "@cliphy/shared";
 import { neon, formatTimeSaved } from "@cliphy/shared";
-import { getSummary, getRelatedClips, archiveClip, deleteSummary } from "../../lib/api";
-import { clipGone } from "../../lib/clipEvents";
+import {
+  getSummary,
+  getRelatedClips,
+  archiveClip,
+  deleteSummary,
+  markRead,
+  markUnread,
+} from "../../lib/api";
+import { clipGone, clipRead } from "../../lib/clipEvents";
 import { SummaryContent } from "../../components/SummaryContent";
 import { OriginalText, originalText } from "../../components/OriginalText";
 import { LessonCard } from "../../components/LessonCard";
@@ -45,6 +52,21 @@ export default function SummaryDetailScreen() {
       .then(setRelated)
       .catch(() => {});
   }, [id]);
+
+  // Opening a clip takes it out of the Inbox, once per visit (so Mark
+  // unread here sticks).
+  const markedRef = useRef(false);
+  useEffect(() => {
+    if (!summary || summary.id !== id || summary.readAt || markedRef.current) return;
+    markedRef.current = true;
+    markRead(id)
+      .then((res) => {
+        const readAt = res.readAt ?? new Date().toISOString();
+        setSummary((s) => (s && s.id === id ? { ...s, readAt } : s));
+        clipRead(id, readAt);
+      })
+      .catch(() => {});
+  }, [id, summary]);
 
   // A voice note fills in over a few seconds: its words first, then its
   // summary, category and tags. Read it again until they are there.
@@ -126,6 +148,17 @@ export default function SummaryDetailScreen() {
     archiveClip(id).then(gone).catch(failed);
   }
 
+  function toggleRead() {
+    const call = summary?.readAt ? markUnread(id) : markRead(id);
+    call
+      .then((res) => {
+        const readAt = res.readAt ?? undefined;
+        setSummary((s) => (s ? { ...s, readAt } : s));
+        clipRead(id, res.readAt ?? null);
+      })
+      .catch(failed);
+  }
+
   function confirmDelete() {
     Alert.alert("Delete this clip?", undefined, [
       { text: "Cancel", style: "cancel" },
@@ -140,6 +173,7 @@ export default function SummaryDetailScreen() {
   function showMenu() {
     const actions = [
       ...(open ? [{ label: where.label, run: open }] : []),
+      { label: summary?.readAt ? "Mark unread" : "Mark done", run: toggleRead },
       { label: "Archive", run: archive },
       { label: "Delete", run: confirmDelete, destructive: true },
     ];

@@ -85,7 +85,8 @@ export default function RootLayout() {
     if (!signedIn && !inAuth) {
       router.replace("/(auth)/login");
     } else if (signedIn && (inAuth || atRoot) && !onReset) {
-      router.replace("/(tabs)");
+      // The app opens on the Inbox.
+      router.replace("/inbox");
     }
   }, [signedIn, initialized, fontsLoaded, segments, router]);
 
