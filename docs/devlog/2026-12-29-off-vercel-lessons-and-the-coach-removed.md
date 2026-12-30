@@ -83,3 +83,9 @@ title: "Day 78 — Off Vercel for good, tweets that teach get a lesson, the coac
 - Cloudflare in front of cliphy.app answers Python's default user agent with 403; curl gets through.
 - The old Creators feature (`creator_dossiers`, `/creators` web page, official X/YouTube APIs never keyed) is superseded by maps and can be removed.
 - Apify also has AEO scrapers: Google AI Mode ($0.20 a query), AI Overviews ($0.003), and multi-engine answer scrapers (about $0.01–0.03).
+
+### Later: ask a map's account; creator research removed
+
+- `POST /api/maps/:id/chat`: Sonnet 5.5 answers from the account's own posts or video notes (the whole map in a cached system block), cites them as [n]; the server renumbers marks to the answer's sources and keeps the chat on the map (migration 059). 50 questions a day per map. Live: two questions on the Paul Graham map, 8–10 s each, every claim cited (9c58395).
+- Phone: "Ask <name>" under the thesis, a chat with tappable source pills and a sources list (32ca598).
+- The creator research feature (official X / YouTube APIs, keys never set, 0 rows) is gone: routes, job, web page, shared types, tables. Its page-summary helper lives on as `services/evidence.ts` for the tab context route.
