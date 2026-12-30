@@ -112,3 +112,16 @@ export interface LibraryTopics {
   refreshedAt: string | null;
   error: string | null;
 }
+
+/** One turn of a chat with a map's account. */
+export interface MapChatMessage {
+  role: "user" | "assistant";
+  /** Assistant answers mark sources as [1], [2]… matching `sourceIds` (1-based). */
+  text: string;
+  /** MapItem ids the answer drew on, in the order of its [n] marks. */
+  sourceIds: string[];
+  at: string;
+}
+
+/** Questions a person can ask one map in a day. */
+export const MAP_CHAT_PER_DAY = 50;

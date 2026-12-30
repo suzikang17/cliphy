@@ -22,9 +22,6 @@ export function Nav({ right }: { right?: ReactNode }) {
               >
                 Dashboard
               </Link>
-              <Link to="/creators" className="text-sm font-semibold">
-                Creators
-              </Link>
               <Link to="/review" className="text-sm font-semibold">
                 Use what you saved
               </Link>

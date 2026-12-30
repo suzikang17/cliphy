@@ -2,8 +2,16 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@anthropic-ai/sdk", () => ({ default: class {} }));
 
-const { mapRequest, parseMapGrouping, parseTopics, readJson, topicsRequest } =
-  await import("../map-ai.js");
+const {
+  chatContext,
+  mapRequest,
+  parseMapGrouping,
+  parseTopics,
+  readJson,
+  renumberSources,
+  restoreRefs,
+  topicsRequest,
+} = await import("../map-ai.js");
 
 describe("readJson", () => {
   it("reads the object out of an answer", () => {
@@ -109,5 +117,26 @@ describe("parseTopics", () => {
     expect(
       topicsRequest([{ ref: 1, kind: "tweet", title: "T", author: "@a", text: "body" }]),
     ).toContain("[1] (tweet · @a) T: body");
+  });
+});
+
+describe("chat sources", () => {
+  it("renumbers item marks in order of first use and drops unknown ones", () => {
+    const r = renumberSources("Users first [40]. Investors later [3][40]. Made up [999].", 50);
+    expect(r.refs).toEqual([40, 3]);
+    expect(r.text).toBe("Users first [1]. Investors later [2][1]. Made up.");
+  });
+  it("puts stored marks back as item refs for the history", () => {
+    expect(restoreRefs("A [1], B [2], C [3].", [40, 3, undefined])).toBe("A [40], B [3], C .");
+  });
+  it("numbers the items in the context", () => {
+    const ctx = chatContext(
+      "Paul",
+      "Users matter.",
+      [],
+      [{ ref: 1, title: null, text: "Make\nsomething", publishedAt: "2026-12-01T10:00:00Z" }],
+    );
+    expect(ctx).toContain("Creator: Paul");
+    expect(ctx).toContain("[1] (2026-12-01) Make something");
   });
 });

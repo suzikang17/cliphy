@@ -89,6 +89,7 @@ export const API_ROUTES = {
     PREVIEW: "/api/maps/preview",
     ITEM: (id: string) => `/api/maps/${id}`,
     IDEA: (id: string, key: string) => `/api/maps/${id}/ideas/${encodeURIComponent(key)}`,
+    CHAT: (id: string) => `/api/maps/${id}/chat`,
   },
   TOPICS: {
     LIST: "/api/topics",

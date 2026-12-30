@@ -1,5 +1,4 @@
 import { Review } from "./pages/Review";
-import { Creators } from "./pages/Creators";
 import "@fontsource-variable/dm-sans";
 import "./main.css";
 
@@ -29,7 +28,6 @@ createRoot(document.getElementById("root")!).render(
           <Route path="/save" element={<SavePage />} />
           <Route element={<ProtectedRoute />}>
             <Route path="/review" element={<Review />} />
-            <Route path="/creators" element={<Creators />} />
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/summary/:id" element={<SummaryPage />} />
             <Route path="/subscriptions" element={<Subscriptions />} />

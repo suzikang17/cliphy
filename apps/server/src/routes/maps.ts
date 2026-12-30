@@ -1,12 +1,13 @@
 import { Hono } from "hono";
-import { PRO_FEATURES } from "@cliphy/shared";
-import type { AccountMap, MapItem, MapPreview, MapScope } from "@cliphy/shared";
+import { MAP_CHAT_PER_DAY, PRO_FEATURES } from "@cliphy/shared";
+import type { AccountMap, MapChatMessage, MapItem, MapPreview, MapScope } from "@cliphy/shared";
 import type { AppEnv } from "../env.js";
 import { authMiddleware } from "../middleware/auth.js";
 import { requirePro } from "../middleware/require-pro.js";
 import { supabase } from "../lib/supabase.js";
 import { jobs } from "../lib/jobs.js";
 import { apifyConfigured } from "../services/apify.js";
+import { askAccount, chatContext, renumberSources, restoreRefs } from "../services/map-ai.js";
 import {
   estimate,
   parseSource,
@@ -199,4 +200,126 @@ mapRoutes.delete("/:id", async (c) => {
   if (error) return c.json({ error: "Failed to delete the map" }, 500);
   if (!data?.length) return c.json({ error: "Map not found" }, 404);
   return c.json({ deleted: true });
+});
+
+// ── Ask the account ──────────────────────────────────────────────────────
+
+/** Turns of history sent with each question. */
+const CHAT_HISTORY = 12;
+
+async function chatState(userId: string, id: string) {
+  const { data } = await supabase
+    .from("account_maps")
+    .select(`${MAP_COLUMNS},chat_messages`)
+    .eq("id", id)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (!data) return null;
+  return {
+    map: toAccountMap(data),
+    messages: ((data as { chat_messages?: MapChatMessage[] }).chat_messages ??
+      []) as MapChatMessage[],
+  };
+}
+
+async function itemsById(mapId: string, ids: string[]): Promise<MapItem[]> {
+  if (ids.length === 0) return [];
+  const { data } = await supabase
+    .from("account_map_items")
+    .select("*")
+    .eq("map_id", mapId)
+    .in("item_id", [...new Set(ids)]);
+  return (data ?? []).map(toMapItem);
+}
+
+mapRoutes.get("/:id/chat", async (c) => {
+  const state = await chatState(c.get("userId"), c.req.param("id"));
+  if (!state) return c.json({ error: "Map not found" }, 404);
+  const items = await itemsById(
+    state.map.id,
+    state.messages.flatMap((m) => m.sourceIds),
+  );
+  return c.json({ messages: state.messages, items });
+});
+
+mapRoutes.post("/:id/chat", async (c) => {
+  const state = await chatState(c.get("userId"), c.req.param("id"));
+  if (!state) return c.json({ error: "Map not found" }, 404);
+  if (state.map.status !== "ready") return c.json({ error: "This map isn't ready yet" }, 409);
+  const body = await c.req.json<{ question?: string }>().catch(() => ({}) as { question?: string });
+  const question = (body.question ?? "").trim().slice(0, 2000);
+  if (!question) return c.json({ error: "question is required" }, 400);
+
+  const dayAgo = Date.now() - 86_400_000;
+  const asked = state.messages.filter(
+    (m) => m.role === "user" && Date.parse(m.at) >= dayAgo,
+  ).length;
+  if (asked >= MAP_CHAT_PER_DAY) {
+    return c.json({ error: `You can ask ${MAP_CHAT_PER_DAY} questions a day per map` }, 429);
+  }
+
+  const { data, error } = await supabase
+    .from("account_map_items")
+    .select("item_id,title,text,published_at")
+    .eq("map_id", state.map.id)
+    .order("published_at", { ascending: false, nullsFirst: false })
+    .order("item_id");
+  if (error) return c.json({ error: "Failed to load the map" }, 500);
+  const rows = (data ?? []) as {
+    item_id: string;
+    title: string | null;
+    text: string;
+    published_at: string | null;
+  }[];
+  const refOf = new Map(rows.map((r, i) => [r.item_id, i + 1]));
+
+  const context = chatContext(
+    state.map.name ?? (state.map.platform === "x" ? `@${state.map.handle}` : state.map.handle),
+    state.map.thesis,
+    state.map.ideas,
+    rows.map((r, i) => ({ ref: i + 1, title: r.title, text: r.text, publishedAt: r.published_at })),
+  );
+  const history = state.messages.slice(-CHAT_HISTORY).map((m) => ({
+    role: m.role,
+    text:
+      m.role === "assistant"
+        ? restoreRefs(
+            m.text,
+            m.sourceIds.map((id) => refOf.get(id)),
+          )
+        : m.text,
+  }));
+
+  const raw = await askAccount(context, history, question);
+  const { text, refs } = renumberSources(raw, rows.length);
+  const now = new Date().toISOString();
+  const message: MapChatMessage = {
+    role: "assistant",
+    text,
+    sourceIds: refs.map((n) => rows[n - 1].item_id),
+    at: now,
+  };
+  const messages = [
+    ...state.messages,
+    { role: "user" as const, text: question, sourceIds: [], at: now },
+    message,
+  ];
+  const { error: saveErr } = await supabase
+    .from("account_maps")
+    .update({ chat_messages: messages })
+    .eq("id", state.map.id);
+  if (saveErr) return c.json({ error: "Failed to save the answer" }, 500);
+  return c.json({ message, items: await itemsById(state.map.id, message.sourceIds) });
+});
+
+mapRoutes.delete("/:id/chat", async (c) => {
+  const { data, error } = await supabase
+    .from("account_maps")
+    .update({ chat_messages: [] })
+    .eq("id", c.req.param("id"))
+    .eq("user_id", c.get("userId"))
+    .select("id");
+  if (error) return c.json({ error: "Failed to clear the chat" }, 500);
+  if (!data?.length) return c.json({ error: "Map not found" }, 404);
+  return c.json({ cleared: true });
 });

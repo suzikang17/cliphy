@@ -348,3 +348,85 @@ export async function writePlan(topic: string, clips: ClipInput[]): Promise<stri
   );
   return text.trim();
 }
+
+// ── Asking a map's account ──────────────────────────────────────────────
+
+export interface ChatItem {
+  ref: number;
+  title: string | null;
+  text: string;
+  publishedAt: string | null;
+}
+
+const CHAT_SYSTEM = `You answer questions about one creator, using only their own posts or videos given below. Each item is marked [n].
+- Answer from what the creator actually said. Cite the items you draw on with their marks, like [12] or [3][40], right after the sentence they support.
+- When the items don't cover the question, say so plainly and say what they do cover. Don't fill gaps from general knowledge about the person.
+- Where the creator changed their mind or contradicts themselves, say so with both items cited.
+- Keep answers short: a few sentences or a short list. Plain words.`;
+
+export function chatContext(
+  name: string,
+  thesis: string | null,
+  ideas: MapIdea[],
+  items: ChatItem[],
+): string {
+  const ideaLines = ideas.map((i) => `- ${i.title}: ${i.point}`).join("\n");
+  const itemLines = items
+    .map((i) => {
+      const date = i.publishedAt ? ` (${i.publishedAt.slice(0, 10)})` : "";
+      const head = i.title ? `${i.title}: ` : "";
+      return `[${i.ref}]${date} ${head}${i.text}`.replace(/\s+/g, " ");
+    })
+    .join("\n");
+  return `Creator: ${name}\n\nTheir thesis, as mapped: ${thesis ?? "(none)"}\n\nTheir main ideas:\n${ideaLines}\n\nTheir items:\n${itemLines}`;
+}
+
+/**
+ * An answer's [n] marks (item refs) renumbered [1], [2]… in order of first
+ * use, with the items they point to. Marks for items that don't exist are dropped.
+ */
+export function renumberSources(text: string, refCount: number): { text: string; refs: number[] } {
+  const refs: number[] = [];
+  const out = text.replace(/\[(\d+)\]/g, (_, d: string) => {
+    const n = Number(d);
+    if (n < 1 || n > refCount) return "";
+    let k = refs.indexOf(n);
+    if (k < 0) k = refs.push(n) - 1;
+    return `[${k + 1}]`;
+  });
+  return { text: out.replace(/[ \t]+([.,;:])/g, "$1").trim(), refs };
+}
+
+/** A stored answer with its [k] marks put back as item refs, for replaying the history. */
+export function restoreRefs(text: string, sourceRefs: (number | undefined)[]): string {
+  return text.replace(/\[(\d+)\]/g, (m, d: string) => {
+    const ref = sourceRefs[Number(d) - 1];
+    return ref ? `[${ref}]` : "";
+  });
+}
+
+export async function askAccount(
+  context: string,
+  history: { role: "user" | "assistant"; text: string }[],
+  question: string,
+): Promise<string> {
+  const text = await ask(
+    {
+      model: GROUP_MODEL,
+      max_tokens: 16000,
+      system: [
+        { type: "text", text: CHAT_SYSTEM },
+        // The account's items change only when the map is rebuilt: cached across questions.
+        { type: "text", text: context, cache_control: { type: "ephemeral" } },
+      ],
+      output_config: { effort: "medium" },
+      fallbacks: "default",
+      messages: [
+        ...history.map((m) => ({ role: m.role, content: m.text })),
+        { role: "user" as const, content: question },
+      ],
+    },
+    true,
+  );
+  return text.trim();
+}
