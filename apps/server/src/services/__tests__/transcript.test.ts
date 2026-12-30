@@ -208,19 +208,21 @@ describe("pickTrack", () => {
     languageCode,
     kind,
   });
-  it("takes the spoken language over a translated track listed first", () => {
-    expect(pickTrack([t("ar"), t("de"), t("en", "asr"), t("es")]).languageCode).toBe("en");
+  it("takes the reader's language over a translation listed first", () => {
+    expect(pickTrack([t("ar"), t("de"), t("en"), t("es")]).languageCode).toBe("en");
   });
-  it("prefers a written track in the spoken language over the auto one", () => {
-    const picked = pickTrack([t("ar"), t("en", "asr"), t("en")]);
-    expect(picked.kind).toBeUndefined();
-    expect(picked.languageCode).toBe("en");
+  it("prefers a written track in the reader's language over a dubbed auto track", () => {
+    const picked = pickTrack([t("ar", "asr"), t("en-US"), t("fr")]);
+    expect(picked.languageCode).toBe("en-US");
   });
-  it("keeps a non-English spoken language", () => {
-    expect(pickTrack([t("en"), t("ko", "asr")]).languageCode).toBe("ko");
+  it("prefers written over auto in the same language", () => {
+    expect(pickTrack([t("en", "asr"), t("en")]).kind).toBeUndefined();
   });
-  it("without an auto track, takes English, else the first", () => {
-    expect(pickTrack([t("ar"), t("en-GB")]).languageCode).toBe("en-GB");
+  it("follows the reader's language", () => {
+    expect(pickTrack([t("en"), t("ko")], "ko").languageCode).toBe("ko");
+  });
+  it("without the reader's language, takes the speech, else the first", () => {
+    expect(pickTrack([t("fr"), t("ja", "asr")]).languageCode).toBe("ja");
     expect(pickTrack([t("fr"), t("de")]).languageCode).toBe("fr");
   });
 });

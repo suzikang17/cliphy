@@ -154,20 +154,21 @@ function captionTracksOf(data: PlayerResponse): PlayerResult {
 }
 
 /**
- * Pick the track in the language the video is spoken in. YouTube's list is
- * not in a reliable order: videos with many translated tracks can list, say,
- * Arabic first. The auto-generated ("asr") track is made from the speech, so
- * its language is the spoken one; a track a person wrote in that language is
- * preferred over it. Without one, English (we ask with hl=en), then the first.
+ * Pick the track to read. YouTube's list is in no reliable order (videos with
+ * many translations can list Arabic first), and with AI-dubbed audio even the
+ * auto-generated ("asr") track can be in a dubbed language. So: a written
+ * track in the reader's language, then an auto one in it, then the auto
+ * track (the speech), then the first.
  */
-export function pickTrack(tracks: CaptionTrack[]): CaptionTrack {
-  const spoken = tracks.find((t) => t.kind === "asr");
-  if (spoken) {
-    return tracks.find((t) => t.kind !== "asr" && t.languageCode === spoken.languageCode) ?? spoken;
-  }
-  const isEnglish = (t: CaptionTrack) =>
-    t.languageCode === "en" || t.languageCode.startsWith("en-");
-  return tracks.find(isEnglish) ?? tracks[0];
+export function pickTrack(tracks: CaptionTrack[], preferred = "en"): CaptionTrack {
+  const base = (code: string) => code.toLowerCase().split("-")[0];
+  const inPreferred = tracks.filter((t) => base(t.languageCode) === base(preferred));
+  return (
+    inPreferred.find((t) => t.kind !== "asr") ??
+    inPreferred[0] ??
+    tracks.find((t) => t.kind === "asr") ??
+    tracks[0]
+  );
 }
 
 export interface TimedSegment {
@@ -298,13 +299,13 @@ export interface TranscriptResult {
 
 export async function fetchTranscript(
   videoId: string,
-  options: { signal?: AbortSignal } = {},
+  options: { signal?: AbortSignal; language?: string } = {},
 ): Promise<TranscriptResult> {
   const { tracks, title, channel, durationSeconds } = await fetchCaptionTracks(
     videoId,
     options.signal,
   );
-  const track = pickTrack(tracks);
+  const track = pickTrack(tracks, options.language);
   const segments = await fetchTimedText(track, options.signal);
 
   const transcript = assembleTranscript(segments);

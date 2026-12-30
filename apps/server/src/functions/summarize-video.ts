@@ -178,7 +178,7 @@ export const summarizeVideo = jobs.define(
       }
 
       try {
-        const result = await fetchTranscript(videoId);
+        const result = await fetchTranscript(videoId, { language: summaryLang });
         log.info("Transcript fetched", {
           videoId,
           chars: result.text.length,

@@ -175,7 +175,7 @@ describe("summarize-video", () => {
       const result = await (summarizeVideo as unknown as AnyFn)({ event: defaultEvent, step });
 
       expect(result).toEqual({ summaryId: "sum-123", status: "completed" });
-      expect(mockFetchTranscript).toHaveBeenCalledWith("dQw4w9WgXcQ");
+      expect(mockFetchTranscript).toHaveBeenCalledWith("dQw4w9WgXcQ", { language: "en" });
       expect(mockSummarizeTranscript).toHaveBeenCalledWith(
         "transcript text",
         "Test Video",
