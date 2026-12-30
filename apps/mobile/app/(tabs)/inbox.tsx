@@ -241,7 +241,7 @@ export default function InboxScreen() {
             hasNoSources(data.sources) ? (
               <View style={{ gap: 4 }}>
                 <Text style={{ fontFamily: FONT, fontSize: 14, color: p.soft }}>
-                  Nothing suggests here yet. Turn one on:
+                  Nothing to suggest yet. Turn on a source:
                 </Text>
                 <SourceLink label="Weekly digest" onPress={() => router.push("/weekly-digest")} />
                 <SourceLink label="Podcasts" onPress={() => router.push("/podcasts")} />
