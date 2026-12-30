@@ -108,3 +108,9 @@ title: "Day 78 — Off Vercel for good, tweets that teach get a lesson, the coac
 - Bottom bar is now Inbox · + · Library; the app opens on Inbox. Inbox = **To read** (saved, not opened: `clips.read_at` is null; migration 060 marked everything older than 14 days read, leaving 11) plus **Suggested** (latest weekly digest picks and podcast episodes awaiting approval, with Save/Skip through the existing digest and podcast routes). `GET /api/inbox`, `POST /api/summaries/:id/read|unread` (cbce2b1). Phone: Inbox screen, Done / Mark all done, opening a clip marks it read, Mark unread on the clip page, unread dots in Library (9b398d9, aa2e22f). EAS Update on runtime 5f14b9d7, the Dec 30 TestFlight build.
 - The owner's sources are all off (Liked/Watch Later pulls inactive, no podcasts, digest never run), so Suggested shows links to turn one on.
 - GitHub Actions left the cbce2b1 runs queued for ~50 minutes with no runner and status "operational"; they started on their own.
+
+### Map from a clip (2026-12-30)
+
+- Start-a-map sheet: the iPhone URL keyboard had no @ key; now the default keyboard, the sheet declared in the root stack instead of from inside the screen, keyboard insets from the scroll view (917337e).
+- X clips: "Map @handle" under the post and in the menu, opening the sheet filled in (7191c3d).
+- YouTube clips: "Map <channel>"; the server turns a video link into its channel through YouTube's oEmbed `author_url` (no key, no bot check) (ab79df2, bf9ba23). Live preview of a saved video gave @TheJapaneseMethod0, ~$0.49 per 100 videos.
