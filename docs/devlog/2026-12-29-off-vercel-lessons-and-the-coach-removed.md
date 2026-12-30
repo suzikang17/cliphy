@@ -89,3 +89,11 @@ title: "Day 78 — Off Vercel for good, tweets that teach get a lesson, the coac
 - `POST /api/maps/:id/chat`: Sonnet 5.5 answers from the account's own posts or video notes (the whole map in a cached system block), cites them as [n]; the server renumbers marks to the answer's sources and keeps the chat on the map (migration 059). 50 questions a day per map. Live: two questions on the Paul Graham map, 8–10 s each, every claim cited (9c58395).
 - Phone: "Ask <name>" under the thesis, a chat with tappable source pills and a sources list (32ca598).
 - The creator research feature (official X / YouTube APIs, keys never set, 0 rows) is gone: routes, job, web page, shared types, tables. Its page-summary helper lives on as `services/evidence.ts` for the tab context route.
+
+### Later still (2026-12-30): web vs Mac, and how the Mac app updates
+
+- Checked parity: the Mac window is the phone app built for the desktop and passes every `/api/` call (POST too), so it has Topics, Maps, Ask and lessons; the web app (`apps/web`) has none of them.
+- Self-update built but left off (ADR 0079): `src/updates.ts` (electron-updater, check at launch and every 4 h, "Restart to update" in the menu), and the workflow versions builds `0.3.<run>`, signs and notarizes them and publishes to R2 only when the `MAC_CERT_*` / `MAC_NOTARY_*` secrets exist (240c0d3). The owner chose to build on their own Mac instead: `pnpm --filter cliphy-helper-app install-local` (1d54b0e). A locally built app is not quarantined, so no Developer ID is needed. Not yet run on a Mac.
+- Three Mac builds failed with "job was not acquired by Runner": GitHub had no macOS runners free. Rerunning fixed it; not our code.
+- The first publish job tried `wrangler r2 bucket create` with an unsigned build and failed; the step now skips when unsigned (1d54b0e, verified on run 52647756681).
+- An unused Developer ID CSR and private key are in 1Password ("cliphy mac developer id CSR" / "… private key").
