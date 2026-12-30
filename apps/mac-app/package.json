@@ -17,6 +17,7 @@
     "@types/node": "^22.10.0",
     "electron": "45.3.2",
     "electron-builder": "^26.18.0",
+    "electron-updater": "^6.8.11",
     "esbuild": "^0.25.0",
     "typescript": "~5.9.2"
   },
@@ -42,15 +43,28 @@
           "arch": [
             "universal"
           ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "universal"
+          ]
         }
       ],
       "hardenedRuntime": true,
       "extendInfo": {
         "LSUIElement": true
-      }
+      },
+      "notarize": true
     },
     "dmg": {
       "title": "Cliphy Helper"
-    }
+    },
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://cliphy.app/downloads/mac"
+      }
+    ]
   }
 }

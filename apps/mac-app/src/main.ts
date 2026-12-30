@@ -11,6 +11,7 @@ import {
   shell,
   Tray,
 } from "electron";
+import { autoUpdater } from "electron-updater";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createAppServer } from "./appServer.js";
@@ -28,6 +29,7 @@ import { fakeApi } from "./fakeApi.js";
 import { fetchPost } from "./pair.js";
 import { stayInMenuBar } from "./quit.js";
 import { statusLine } from "./status.js";
+import { startUpdates } from "./updates.js";
 
 // Cliphy Helper: lives in the menu bar, pairs with the phone, saves links and
 // images, and shows the app in a window. Connecting is in controller.ts,
@@ -48,6 +50,9 @@ protocol.registerSchemesAsPrivileged([
 
 let win: BrowserWindow | null = null;
 let tray: Tray | null = null;
+/** A downloaded update waiting to be installed, and how to install it now. */
+let updateReady: string | null = null;
+let installUpdate: () => void = () => {};
 const menuBar = stayInMenuBar(app);
 let lastStep: AppState["step"] = "checking";
 
@@ -132,6 +137,9 @@ function drawTray(state: AppState): void {
         click: (item) => app.setLoginItemSettings({ openAtLogin: item.checked }),
       },
       { type: "separator" },
+      ...(updateReady
+        ? [{ label: `Restart to update (${updateReady})`, click: () => installUpdate() }]
+        : []),
       { label: "Quit", click: () => app.quit() },
     ]),
   );
@@ -347,5 +355,16 @@ if (!app.requestSingleInstanceLock()) {
     // Not connected: show the window with the code. Otherwise stay out of the way.
     if (!loadConfig(DIR)) showWindow();
     void controller.start();
+
+    // A build run from source has nothing to update to.
+    if (app.isPackaged) {
+      installUpdate = startUpdates(autoUpdater, {
+        log,
+        onReady: (version) => {
+          updateReady = version;
+          drawTray(controller.state);
+        },
+      }).install;
+    }
   });
 }
