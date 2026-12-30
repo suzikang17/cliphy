@@ -29,8 +29,8 @@ const YT_TABS = new Set(["videos", "shorts", "streams", "featured", "about", "pl
 
 /**
  * Whether what was typed looks like an X account or a YouTube channel: a URL
- * of the profile or channel, an @handle, or a bare handle. A link to one
- * tweet or one video is not an account.
+ * of the profile or channel, an @handle, a bare handle, or a link to one
+ * YouTube video (the server maps its channel). A link to one tweet is not.
  */
 export function looksLikeSource(input: string): boolean {
   const s = input.trim();
@@ -49,8 +49,16 @@ export function looksLikeSource(input: string): boolean {
     return /^[A-Za-z0-9_]{1,15}$/.test(handle) && !X_RESERVED.has(handle.toLowerCase());
   }
 
+  if (host === "youtu.be") return /^[A-Za-z0-9_-]{11}$/.test(parts[0] ?? "");
   if (host === "youtube.com") {
     if (parts.length === 0) return false;
+    // One video: the server maps its channel.
+    if (parts[0] === "watch") return /[?&]v=[A-Za-z0-9_-]{11}/.test(s);
+    if (
+      (parts[0] === "shorts" || parts[0] === "live") &&
+      /^[A-Za-z0-9_-]{11}$/.test(parts[1] ?? "")
+    )
+      return true;
     const [first, second] = parts;
     let rest: string[];
     if (/^@[A-Za-z0-9_.-]{1,100}$/.test(first)) rest = parts.slice(1);
@@ -248,16 +256,28 @@ export function needsPro(err: unknown): boolean {
 }
 
 /**
- * What to map from a saved clip: "@handle" for a post on X, or null. The
- * handle is kept in the clip's source metadata when the post was read.
+ * What to map from a saved clip, and the button's words: a post on X maps
+ * its author ("@handle", kept in the clip's metadata); a YouTube video maps
+ * its channel (the server looks the channel up from the video's link).
  */
 export function mapSourceOf(clip: {
   sourceType: string;
   sourceMetadata?: Record<string, unknown>;
-}): string | null {
-  if (clip.sourceType !== "tweet") return null;
-  const handle = clip.sourceMetadata?.handle;
-  if (typeof handle !== "string") return null;
-  const clean = handle.replace(/^@/, "").trim();
-  return /^[A-Za-z0-9_]{1,15}$/.test(clean) ? `@${clean}` : null;
+  videoId?: string;
+  videoChannel?: string;
+}): { source: string; label: string } | null {
+  if (clip.sourceType === "tweet") {
+    const handle = clip.sourceMetadata?.handle;
+    if (typeof handle !== "string") return null;
+    const clean = handle.replace(/^@/, "").trim();
+    if (!/^[A-Za-z0-9_]{1,15}$/.test(clean)) return null;
+    return { source: `@${clean}`, label: `Map @${clean}` };
+  }
+  if (clip.sourceType === "youtube" && clip.videoId && /^[A-Za-z0-9_-]{11}$/.test(clip.videoId)) {
+    return {
+      source: `https://www.youtube.com/watch?v=${clip.videoId}`,
+      label: clip.videoChannel ? `Map ${clip.videoChannel}` : "Map this channel",
+    };
+  }
+  return null;
 }

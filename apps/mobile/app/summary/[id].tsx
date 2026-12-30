@@ -174,13 +174,13 @@ export default function SummaryDetailScreen() {
   // A post on X: map its author's account, the sheet filled in.
   const mapSource = summary ? mapSourceOf(summary) : null;
   function openMap() {
-    if (mapSource) router.push(`/maps/new?source=${encodeURIComponent(mapSource)}` as never);
+    if (mapSource) router.push(`/maps/new?source=${encodeURIComponent(mapSource.source)}` as never);
   }
 
   function showMenu() {
     const actions = [
       ...(open ? [{ label: where.label, run: open }] : []),
-      ...(mapSource ? [{ label: `Map ${mapSource}`, run: openMap }] : []),
+      ...(mapSource ? [{ label: mapSource.label, run: openMap }] : []),
       { label: summary?.readAt ? "Mark unread" : "Mark done", run: toggleRead },
       { label: "Archive", run: archive },
       { label: "Delete", run: confirmDelete, destructive: true },
@@ -381,7 +381,7 @@ export default function SummaryDetailScreen() {
               <Pressable
                 onPress={openMap}
                 accessibilityRole="button"
-                accessibilityLabel={`Map ${mapSource}'s account`}
+                accessibilityLabel={mapSource.label}
                 className="flex-row items-center self-start mb-3 rounded-full border border-[#d1d5db] dark:border-[#374151]"
                 style={{ paddingHorizontal: 12, minHeight: 36, gap: 6 }}
               >
@@ -390,7 +390,7 @@ export default function SummaryDetailScreen() {
                   className="text-sm font-bold text-[#111827] dark:text-white"
                   style={{ fontFamily: "DMSans" }}
                 >
-                  Map {mapSource}
+                  {mapSource.label}
                 </Text>
               </Pressable>
             ) : null}

@@ -231,16 +231,43 @@ describe("maps", () => {
 
 describe("mapSourceOf", () => {
   it("maps a post's author", () => {
-    expect(mapSourceOf({ sourceType: "tweet", sourceMetadata: { handle: "paulg" } })).toBe(
-      "@paulg",
+    expect(mapSourceOf({ sourceType: "tweet", sourceMetadata: { handle: "paulg" } })).toEqual({
+      source: "@paulg",
+      label: "Map @paulg",
+    });
+    expect(mapSourceOf({ sourceType: "tweet", sourceMetadata: { handle: "@sama" } })?.source).toBe(
+      "@sama",
     );
-    expect(mapSourceOf({ sourceType: "tweet", sourceMetadata: { handle: "@sama" } })).toBe("@sama");
+  });
+  it("maps a video's channel by the video's link", () => {
+    expect(
+      mapSourceOf({
+        sourceType: "youtube",
+        videoId: "oEqDr8Qe-Fk",
+        videoChannel: "The Japanese Method",
+      }),
+    ).toEqual({
+      source: "https://www.youtube.com/watch?v=oEqDr8Qe-Fk",
+      label: "Map The Japanese Method",
+    });
+    expect(mapSourceOf({ sourceType: "youtube", videoId: "oEqDr8Qe-Fk" })?.label).toBe(
+      "Map this channel",
+    );
   });
   it("offers nothing for other clips or odd handles", () => {
-    expect(mapSourceOf({ sourceType: "youtube", sourceMetadata: { handle: "x" } })).toBeNull();
+    expect(mapSourceOf({ sourceType: "web" })).toBeNull();
     expect(mapSourceOf({ sourceType: "tweet", sourceMetadata: {} })).toBeNull();
     expect(
       mapSourceOf({ sourceType: "tweet", sourceMetadata: { handle: "not a handle" } }),
     ).toBeNull();
+  });
+});
+
+describe("looksLikeSource with a video", () => {
+  it("takes one YouTube video, whose channel the server maps", () => {
+    expect(looksLikeSource("https://www.youtube.com/watch?v=oEqDr8Qe-Fk")).toBe(true);
+    expect(looksLikeSource("https://youtu.be/wZYnJfL4c2Y")).toBe(true);
+    expect(looksLikeSource("youtube.com/shorts/wZYnJfL4c2Y")).toBe(true);
+    expect(looksLikeSource("https://x.com/paulg/status/1")).toBe(false);
   });
 });
