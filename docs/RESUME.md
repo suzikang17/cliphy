@@ -4,7 +4,7 @@
 
 **Next:**
 
-1. Owner: on the MacBook, `git pull && pnpm --filter cliphy-helper-app install-local` (never run on a Mac yet; the script is `apps/mac-app/install-local.sh`).
+1. Owner: install the new TestFlight build (Dec 30); Maps/Topics are under Library → Clips · Topics · Maps. Then on the MacBook, `git pull && pnpm --filter cliphy-helper-app install-local` (never run on a Mac yet; the script is `apps/mac-app/install-local.sh`).
 2. Decide whether to bring Maps, Ask, Topics and tweet lessons to the web app (pages only; the API exists).
 3. Owner leftovers: force-close the phone app twice for the OTA update; delete the Vercel project and Inngest app; run the Tweet lessons workflow with apply; decide on the unused Developer ID CSR/key in 1Password.
 

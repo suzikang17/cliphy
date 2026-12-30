@@ -97,3 +97,8 @@ title: "Day 78 — Off Vercel for good, tweets that teach get a lesson, the coac
 - Three Mac builds failed with "job was not acquired by Runner": GitHub had no macOS runners free. Rerunning fixed it; not our code.
 - The first publish job tried `wrangler r2 bucket create` with an unsigned build and failed; the step now skips when unsigned (1d54b0e, verified on run 52647756681).
 - An unused Developer ID CSR and private key are in 1Password ("cliphy mac developer id CSR" / "… private key").
+
+### Phone not updating; Arabic transcripts (2026-12-30)
+
+- **Maps missing on the phone:** the coach removal (9711ef8) changed the share-store Swift module, so the app's fingerprint runtime moved from 487e534b to 5f14b9d7 and no EAS Update since b999583 reached the Dec 13 App Store/TestFlight build. Started a production build with TestFlight submit (eas-build.yml run 52680395847, succeeded). Remember: any change under `apps/mobile/modules/**/ios` needs a native build, not just an update.
+- **Arabic transcripts on English videos:** `pickTrack` took YouTube's first caption track, which on videos with many translations can be Arabic. Picking the `asr` track fixed 1 of 5 (60f6b35); on AI-dubbed videos even the asr track was Arabic. Now the reader's language (summary_language) wins, written over auto, then asr, then the first (3243cc0). All 5 clips re-run and now English.
