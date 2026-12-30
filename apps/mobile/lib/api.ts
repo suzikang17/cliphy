@@ -16,6 +16,7 @@ import type {
   PodcastEpisode,
   PodcastFeedSettings,
   AccountMap,
+  MapChatMessage,
   MapIdea,
   MapItem,
   MapPreview,
@@ -38,8 +39,9 @@ export class AuthError extends Error {
 export class RateLimitError extends Error {
   limit: number;
   plan: string;
-  constructor(limit: number, plan: string) {
-    super(`Monthly limit reached (${limit})`);
+  constructor(limit: number, plan: string, message?: string) {
+    // The server's own words when it sends some (e.g. a map chat's daily limit).
+    super(message || `Monthly limit reached (${limit})`);
     this.name = "RateLimitError";
     this.limit = limit;
     this.plan = plan;
@@ -107,8 +109,8 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
   }
 
   if (res.status === 429) {
-    const body = await res.json();
-    throw new RateLimitError(body.limit, body.plan);
+    const body = await res.json().catch(() => ({}));
+    throw new RateLimitError(body.limit, body.plan, body.error);
   }
 
   if (res.status === 402) {
@@ -365,6 +367,20 @@ export const getMapIdea = (id: string, key: string) =>
 
 export const deleteMap = (id: string) =>
   apiFetch<{ deleted: true }>(API_ROUTES.MAPS.ITEM(id), { method: "DELETE" });
+
+/** The chat with a map so far, and every item its answers cite. */
+export const getMapChat = (id: string) =>
+  apiFetch<{ messages: MapChatMessage[]; items: MapItem[] }>(API_ROUTES.MAPS.CHAT(id));
+
+/** Asks the map a question: the server keeps both turns and returns the answer and its sources. */
+export const askMap = (id: string, question: string) =>
+  apiFetch<{ message: MapChatMessage; items: MapItem[] }>(API_ROUTES.MAPS.CHAT(id), {
+    method: "POST",
+    body: JSON.stringify({ question }),
+  });
+
+export const clearMapChat = (id: string) =>
+  apiFetch<{ cleared: true }>(API_ROUTES.MAPS.CHAT(id), { method: "DELETE" });
 
 // Library topics
 export const getTopics = () => apiFetch<LibraryTopics>(API_ROUTES.TOPICS.LIST);

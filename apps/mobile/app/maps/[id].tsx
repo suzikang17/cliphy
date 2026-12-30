@@ -11,12 +11,14 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import type { AccountMap, MapIdea } from "@cliphy/shared";
 import { neon } from "@cliphy/shared";
 import { deleteMap, getMap } from "../../lib/api";
 import { errorText } from "../../lib/errorText";
 import { ideaShare, mapMetaLine, mapSettled, progressLine, splitIdeas } from "../../lib/maps";
+import { askName } from "../../lib/mapChat";
 import { usePoll } from "../../lib/usePoll";
 import { QueueCardSkeleton } from "../../components/Skeleton";
 import {
@@ -246,6 +248,31 @@ export default function MapScreen() {
                 {map.thesis}
               </Text>
             </LilacCard>
+          ) : null}
+
+          {map.status === "ready" ? (
+            <Card
+              onPress={() =>
+                router.push({
+                  pathname: "/maps/[id]/chat",
+                  params: { id: map.id, name: map.name ?? "", handle: map.handle },
+                } as never)
+              }
+              accessibilityLabel={`Ask ${askName(map.name, map.handle)}`}
+              style={{
+                minHeight: 48,
+                paddingHorizontal: 14,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 8,
+              }}
+            >
+              <Ionicons name="chatbubble-ellipses-outline" size={19} color={neon[600]} />
+              <Text style={{ fontFamily: FONT, fontSize: 15, fontWeight: "700", color: p.text }}>
+                Ask {askName(map.name, map.handle)}
+              </Text>
+            </Card>
           ) : null}
 
           {main.length ? (
