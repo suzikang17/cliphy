@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
+  resolveSource,
+  videoIdOf,
   approximateDate,
   durationSeconds,
   estimate,
@@ -164,5 +166,39 @@ describe("transcripts", () => {
         },
       ]),
     ).toEqual(["bbbbbbbbbbb", "ddddddddddd"]);
+  });
+});
+
+describe("videoIdOf", () => {
+  it("reads the common video links", () => {
+    expect(videoIdOf("https://www.youtube.com/watch?v=oEqDr8Qe-Fk&is=abc")).toBe("oEqDr8Qe-Fk");
+    expect(videoIdOf("https://youtu.be/wZYnJfL4c2Y")).toBe("wZYnJfL4c2Y");
+    expect(videoIdOf("youtube.com/shorts/wZYnJfL4c2Y")).toBe("wZYnJfL4c2Y");
+    expect(videoIdOf("https://www.youtube.com/@OpenAI")).toBeNull();
+    expect(videoIdOf("https://x.com/paulg")).toBeNull();
+  });
+});
+
+describe("resolveSource", () => {
+  const answer = (body: unknown, ok = true) =>
+    (async () => ({ ok, json: async () => body })) as unknown as typeof fetch;
+  it("keeps accounts as they are, without asking YouTube", async () => {
+    const f = vi.fn();
+    expect((await resolveSource("@paulg", f as unknown as typeof fetch))?.platform).toBe("x");
+    expect(f).not.toHaveBeenCalled();
+  });
+  it("turns a video into its channel", async () => {
+    const s = await resolveSource(
+      "https://youtu.be/wZYnJfL4c2Y",
+      answer({ author_url: "https://www.youtube.com/@OpenAI" }),
+    );
+    expect(s).toEqual({
+      platform: "youtube",
+      handle: "@OpenAI",
+      url: "https://www.youtube.com/@OpenAI",
+    });
+  });
+  it("gives up quietly when YouTube says no", async () => {
+    expect(await resolveSource("https://youtu.be/wZYnJfL4c2Y", answer({}, false))).toBeNull();
   });
 });

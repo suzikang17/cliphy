@@ -30,6 +30,49 @@ const X_RESERVED = new Set([
   "hashtag",
 ]);
 
+/** The video id in a YouTube video link (watch, youtu.be, shorts, live), or null. */
+export function videoIdOf(input: string): string | null {
+  let url: URL;
+  try {
+    const raw = input.trim();
+    url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+  } catch {
+    return null;
+  }
+  const id = /^(?:www\.)?youtu\.be$/i.test(url.hostname)
+    ? url.pathname.split("/")[1]
+    : YT_HOSTS.test(url.hostname)
+      ? url.pathname === "/watch"
+        ? url.searchParams.get("v")
+        : /^\/(?:shorts|live)\/([^/]+)/.exec(url.pathname)?.[1]
+      : null;
+  return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+}
+
+/**
+ * Like parseSource, and a link to one YouTube video names its channel:
+ * YouTube's oEmbed answer carries the channel's link (no key, no bot check).
+ */
+export async function resolveSource(
+  input: string,
+  fetcher: typeof fetch = fetch,
+): Promise<MapSource | null> {
+  const direct = parseSource(input);
+  if (direct) return direct;
+  const id = videoIdOf(input);
+  if (!id) return null;
+  try {
+    const res = await fetcher(
+      `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}`,
+    );
+    if (!res.ok) return null;
+    const body = (await res.json()) as { author_url?: unknown };
+    return typeof body.author_url === "string" ? parseSource(body.author_url) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The account a pasted link or handle names, or null for anything else (a single post, a video, a search). */
 export function parseSource(input: string): MapSource | null {
   const raw = input.trim();

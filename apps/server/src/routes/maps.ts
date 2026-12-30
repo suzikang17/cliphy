@@ -10,7 +10,7 @@ import { apifyConfigured } from "../services/apify.js";
 import { askAccount, chatContext, renumberSources, restoreRefs } from "../services/map-ai.js";
 import {
   estimate,
-  parseSource,
+  resolveSource,
   profileFor,
   scopeLimit,
   validScope,
@@ -72,8 +72,9 @@ mapRoutes.post("/preview", async (c) => {
   const body = await c.req
     .json<{ source?: string; scope?: unknown }>()
     .catch(() => ({}) as { source?: string; scope?: unknown });
-  const source = parseSource(body.source ?? "");
-  if (!source) return c.json({ error: "Paste an X account or a YouTube channel" }, 400);
+  const source = await resolveSource(body.source ?? "");
+  if (!source)
+    return c.json({ error: "Paste an X account, a YouTube channel, or one of its videos" }, 400);
   const scope = body.scope === undefined ? DEFAULT_SCOPE : validScope(body.scope);
   if (!scope) return c.json({ error: "Invalid scope" }, 400);
   const profile = await profileFor(source);
@@ -97,8 +98,9 @@ mapRoutes.post("/", requirePro(PRO_FEATURES.ACCOUNT_MAPS), async (c) => {
   const body = await c.req
     .json<{ source?: string; scope?: unknown; skipReplies?: boolean }>()
     .catch(() => ({}) as { source?: string; scope?: unknown; skipReplies?: boolean });
-  const source = parseSource(body.source ?? "");
-  if (!source) return c.json({ error: "Paste an X account or a YouTube channel" }, 400);
+  const source = await resolveSource(body.source ?? "");
+  if (!source)
+    return c.json({ error: "Paste an X account, a YouTube channel, or one of its videos" }, 400);
   const scope = validScope(body.scope);
   if (!scope) return c.json({ error: "Invalid scope" }, 400);
   if (!apifyConfigured()) return c.json({ error: "Maps are not set up on this server" }, 503);
