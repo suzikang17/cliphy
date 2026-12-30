@@ -102,3 +102,9 @@ title: "Day 78 — Off Vercel for good, tweets that teach get a lesson, the coac
 
 - **Maps missing on the phone:** the coach removal (9711ef8) changed the share-store Swift module, so the app's fingerprint runtime moved from 487e534b to 5f14b9d7 and no EAS Update since b999583 reached the Dec 13 App Store/TestFlight build. Started a production build with TestFlight submit (eas-build.yml run 52680395847, succeeded). Remember: any change under `apps/mobile/modules/**/ios` needs a native build, not just an update.
 - **Arabic transcripts on English videos:** `pickTrack` took YouTube's first caption track, which on videos with many translations can be Arabic. Picking the `asr` track fixed 1 of 5 (60f6b35); on AI-dubbed videos even the asr track was Arabic. Now the reader's language (summary_language) wins, written over auto, then asr, then the first (3243cc0). All 5 clips re-run and now English.
+
+### Inbox tab (2026-12-30)
+
+- Bottom bar is now Inbox · + · Library; the app opens on Inbox. Inbox = **To read** (saved, not opened: `clips.read_at` is null; migration 060 marked everything older than 14 days read, leaving 11) plus **Suggested** (latest weekly digest picks and podcast episodes awaiting approval, with Save/Skip through the existing digest and podcast routes). `GET /api/inbox`, `POST /api/summaries/:id/read|unread` (cbce2b1). Phone: Inbox screen, Done / Mark all done, opening a clip marks it read, Mark unread on the clip page, unread dots in Library (9b398d9, aa2e22f). EAS Update on runtime 5f14b9d7, the Dec 30 TestFlight build.
+- The owner's sources are all off (Liked/Watch Later pulls inactive, no podcasts, digest never run), so Suggested shows links to turn one on.
+- GitHub Actions left the cbce2b1 runs queued for ~50 minutes with no runner and status "operational"; they started on their own.
