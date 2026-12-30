@@ -215,7 +215,11 @@ export default function RootLayout() {
             gestureEnabled: true,
             contentStyle: { backgroundColor: bg },
           }}
-        />
+        >
+          {/* Sheets are declared here: set from inside the screen, the
+              presentation changes after it has opened, which iOS mishandles. */}
+          <Stack.Screen name="maps/new" options={{ presentation: "modal" }} />
+        </Stack>
         {savedNotice ? (
           <View
             pointerEvents="none"

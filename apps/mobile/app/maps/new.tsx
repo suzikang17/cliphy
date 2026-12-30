@@ -1,15 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  Switch,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
-import { Stack, useRouter } from "expo-router";
+import { Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
+import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import type { MapPreview } from "@cliphy/shared";
 import { MAP_COUNTS, neon } from "@cliphy/shared";
@@ -106,13 +97,12 @@ export default function NewMapScreen() {
   } as const;
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-      style={{ flex: 1, backgroundColor: p.bg }}
-    >
-      <Stack.Screen options={{ presentation: "modal", gestureEnabled: true }} />
+    // A sheet (set in app/_layout.tsx). The scroll view makes room for the
+    // keyboard itself; a KeyboardAvoidingView inside a sheet misplaces it.
+    <View style={{ flex: 1, backgroundColor: p.bg }}>
       <ScrollView
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
         contentContainerStyle={{
           paddingHorizontal: 20,
           paddingTop: 10,
@@ -165,7 +155,11 @@ export default function NewMapScreen() {
             autoFocus
             autoCapitalize="none"
             autoCorrect={false}
-            keyboardType="url"
+            spellCheck={false}
+            // Not "url": the iPhone's URL keyboard has no @ key.
+            keyboardType="default"
+            textContentType="none"
+            returnKeyType="done"
             placeholder="@handle or a link"
             placeholderTextColor="#9ca3af"
             accessibilityLabel="X account or YouTube channel"
@@ -373,6 +367,6 @@ export default function NewMapScreen() {
           onPress={() => void start()}
         />
       </ScrollView>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
