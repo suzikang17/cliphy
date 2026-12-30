@@ -3,6 +3,7 @@ import { layer, epic, feature } from "allure-js-commons";
 import type { AccountMap, MapIdea, MapItem } from "@cliphy/shared";
 import {
   avatarColor,
+  mapSourceOf,
   compactCount,
   estimateLine,
   formatDuration,
@@ -225,5 +226,21 @@ describe("maps", () => {
     expect(needsPro(Object.assign(new Error("boom"), { status: 500 }))).toBe(false);
     expect(needsPro(Object.assign(new Error("x"), { name: "ProRequiredError" }))).toBe(true);
     expect(needsPro(undefined)).toBe(false);
+  });
+});
+
+describe("mapSourceOf", () => {
+  it("maps a post's author", () => {
+    expect(mapSourceOf({ sourceType: "tweet", sourceMetadata: { handle: "paulg" } })).toBe(
+      "@paulg",
+    );
+    expect(mapSourceOf({ sourceType: "tweet", sourceMetadata: { handle: "@sama" } })).toBe("@sama");
+  });
+  it("offers nothing for other clips or odd handles", () => {
+    expect(mapSourceOf({ sourceType: "youtube", sourceMetadata: { handle: "x" } })).toBeNull();
+    expect(mapSourceOf({ sourceType: "tweet", sourceMetadata: {} })).toBeNull();
+    expect(
+      mapSourceOf({ sourceType: "tweet", sourceMetadata: { handle: "not a handle" } }),
+    ).toBeNull();
   });
 });

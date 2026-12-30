@@ -246,3 +246,18 @@ export function needsPro(err: unknown): boolean {
   const e = err as { name?: string; status?: number } | null;
   return e?.name === "ProRequiredError" || e?.status === 402;
 }
+
+/**
+ * What to map from a saved clip: "@handle" for a post on X, or null. The
+ * handle is kept in the clip's source metadata when the post was read.
+ */
+export function mapSourceOf(clip: {
+  sourceType: string;
+  sourceMetadata?: Record<string, unknown>;
+}): string | null {
+  if (clip.sourceType !== "tweet") return null;
+  const handle = clip.sourceMetadata?.handle;
+  if (typeof handle !== "string") return null;
+  const clean = handle.replace(/^@/, "").trim();
+  return /^[A-Za-z0-9_]{1,15}$/.test(clean) ? `@${clean}` : null;
+}

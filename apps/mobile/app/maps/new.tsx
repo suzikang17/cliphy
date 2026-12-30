@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import type { MapPreview } from "@cliphy/shared";
 import { MAP_COUNTS, neon } from "@cliphy/shared";
@@ -25,7 +25,10 @@ const COUNTS: Count[] = [...MAP_COUNTS, "all"];
 export default function NewMapScreen() {
   const router = useRouter();
   const p = usePalette();
-  const [source, setSource] = useState("");
+  // Opened from a saved post: its author is filled in.
+  const params = useLocalSearchParams<{ source?: string }>();
+  const given = typeof params.source === "string" ? params.source : "";
+  const [source, setSource] = useState(given);
   const [mode, setMode] = useState<"latest" | "since">("latest");
   const [count, setCount] = useState<Count>(100);
   const [since, setSince] = useState("");
@@ -152,7 +155,7 @@ export default function NewMapScreen() {
           <TextInput
             value={source}
             onChangeText={setSource}
-            autoFocus
+            autoFocus={!given}
             autoCapitalize="none"
             autoCorrect={false}
             spellCheck={false}
