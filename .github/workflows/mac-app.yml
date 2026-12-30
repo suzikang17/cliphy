@@ -149,6 +149,7 @@ jobs:
       BUCKET: cliphy-downloads
     steps:
       - name: Make sure the bucket exists
+        if: env.SIGNED == 'true'
         run: npx -y wrangler@4 r2 bucket create "$BUCKET" || npx -y wrangler@4 r2 bucket info "$BUCKET"
 
       - uses: actions/download-artifact@v4

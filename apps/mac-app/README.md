@@ -50,15 +50,26 @@ It starts at login once connected, lives in the menu bar, and keeps running
 when the window is closed; Quit is in the menu. Quit the installed Cliphy
 Helper before running `start`; only one copy runs at a time.
 
-## Until it is signed
+## Installing on your own Mac
 
-Builds are not signed with a Developer ID yet. After copying the app to
-Applications, either allow it in System Settings → Privacy & Security → "Open
-Anyway", or run:
+Builds are not signed with a Developer ID (ADR 0079 has what switching that
+on takes), so the simplest install is to build it on the Mac itself: a
+locally built app is not quarantined and opens without a warning.
 
 ```sh
-xattr -dr com.apple.quarantine "/Applications/Cliphy Helper.app"
+git pull
+pnpm --filter cliphy-helper-app install-local
 ```
+
+That builds for this Mac, quits the running copy, replaces
+`/Applications/Cliphy Helper.app` and opens it. Run the same two lines to
+update. The pairing key lives in `~/.cliphy-helper`, so it survives updates.
+Full Disk Access may need granting again after a rebuild, since the app's
+signature changes.
+
+A disk image downloaded from the workflow's artifacts is quarantined: allow it
+in System Settings → Privacy & Security → "Open Anyway", or run
+`xattr -dr com.apple.quarantine "/Applications/Cliphy Helper.app"`.
 
 ## Settings for development
 

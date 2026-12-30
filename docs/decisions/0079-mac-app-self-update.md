@@ -3,8 +3,12 @@ type: decision
 title: "Mac app updates itself: Developer ID, notarization, electron-updater from R2"
 date: 2026-12-30
 category: Capture
-revisit: false
+revisit: true
 ---
+
+## Status (2026-12-30)
+
+Built, not switched on. For now the owner builds the app on their own Mac from the repo (a locally built app is not quarantined, so Gatekeeper lets it run unsigned) and updates by pulling and rebuilding. The updater code ships and stays idle: unsigned builds are not published. To switch on: make a Developer ID Application certificate (Xcode → Settings → Accounts → Manage Certificates), export it as .p12, add an App Store Connect API key for notarizing, set the `MAC_CERT_*` and `MAC_NOTARY_*` secrets, and add the `/downloads/mac/` Worker route over the R2 bucket.
 
 ## Why this choice
 
