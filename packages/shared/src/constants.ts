@@ -146,6 +146,7 @@ export const API_ROUTES = {
     NOTES: "/api/tabs/notes",
     NOTE: (tag: string) => `/api/tabs/notes/${encodeURIComponent(tag)}`,
   },
+  INBOX: "/api/inbox",
   SUMMARIES: {
     LIST: "/api/summaries",
     ITEM: (id: string) => `/api/summaries/${id}`,
@@ -154,6 +155,8 @@ export const API_ROUTES = {
     SEARCH: "/api/summaries/search",
     ARCHIVE: (id: string) => `/api/summaries/${id}/archive`,
     UNARCHIVE: (id: string) => `/api/summaries/${id}/unarchive`,
+    READ: (id: string) => `/api/summaries/${id}/read`,
+    UNREAD: (id: string) => `/api/summaries/${id}/unread`,
     ENRICH: (id: string) => `/api/summaries/${id}/enrich`,
     AUTO_TAG: (id: string) => `/api/summaries/${id}/auto-tag`,
     AUTO_TAG_BULK: "/api/summaries/auto-tag/bulk",

@@ -579,6 +579,27 @@ summaryRoutes.post("/:id/unarchive", async (c) => {
   return c.json({ id: data.id, archivedAt: null });
 });
 
+// ── POST /:id/read, /:id/unread — out of or back into the Inbox ──
+
+for (const [path, value] of [
+  ["read", () => new Date().toISOString()],
+  ["unread", () => null],
+] as const) {
+  summaryRoutes.post(`/:id/${path}`, async (c) => {
+    const userId = c.get("userId");
+    const { data, error } = await supabase
+      .from("clips")
+      .update({ read_at: value() })
+      .eq("id", c.req.param("id"))
+      .eq("user_id", userId)
+      .select("id, read_at")
+      .maybeSingle();
+    if (error) return c.json({ error: error.message }, 500);
+    if (!data) return c.json({ error: "Summary not found" }, 404);
+    return c.json({ id: data.id, readAt: data.read_at ?? null });
+  });
+}
+
 // ── POST /:id/enrich — promote a bookmark to a full clip ──────
 
 summaryRoutes.post("/:id/enrich", async (c) => {

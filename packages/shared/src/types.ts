@@ -141,6 +141,8 @@ export interface Summary {
   userNotes?: string;
   enrichmentTier?: EnrichmentTier;
   archivedAt?: string;
+  /** When it was opened or marked done; unread clips sit in the Inbox. */
+  readAt?: string;
   deletedAt?: string;
   createdAt: string;
   updatedAt: string;
@@ -533,4 +535,34 @@ export interface PinPageResponse {
   clip: Summary;
   /** false when the page was already pinned. */
   created: boolean;
+}
+
+/** Something new from a source, waiting for Save or Skip. */
+export type InboxSuggestion =
+  | {
+      kind: "digest";
+      id: string;
+      title: string;
+      channel: string | null;
+      url: string;
+      why: string | null;
+      publishedAt: string | null;
+    }
+  | {
+      kind: "episode";
+      id: string;
+      title: string;
+      channel: string | null;
+      url: string;
+      artworkUrl: string | null;
+      publishedAt: string | null;
+      durationSeconds: number | null;
+    };
+
+export interface InboxResponse {
+  /** Saved and not opened yet, newest first. */
+  unread: Summary[];
+  suggestions: InboxSuggestion[];
+  /** Which sources feed the suggestions, for the empty state. */
+  sources: { digest: boolean; podcasts: number; youtube: number };
 }

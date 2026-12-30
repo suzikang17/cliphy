@@ -29,6 +29,7 @@ export function toClip(row: Record<string, unknown>): Summary {
     userNotes: (row.user_notes as string) ?? undefined,
     enrichmentTier: (row.enrichment_tier as Summary["enrichmentTier"]) ?? "full",
     archivedAt: (row.archived_at as string) ?? undefined,
+    readAt: (row.read_at as string) ?? undefined,
     createdAt: row.created_at as string,
     updatedAt: row.updated_at as string,
   };
