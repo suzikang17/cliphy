@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  pickTrack,
   assembleTranscript,
   decodeHtmlEntities,
   formatTimestamp,
@@ -198,5 +199,28 @@ describe("assembleTranscript", () => {
     ];
     const result = assembleTranscript(segments);
     expect(result).toContain("[1:00:00] One hour in");
+  });
+});
+
+describe("pickTrack", () => {
+  const t = (languageCode: string, kind?: string) => ({
+    baseUrl: languageCode,
+    languageCode,
+    kind,
+  });
+  it("takes the spoken language over a translated track listed first", () => {
+    expect(pickTrack([t("ar"), t("de"), t("en", "asr"), t("es")]).languageCode).toBe("en");
+  });
+  it("prefers a written track in the spoken language over the auto one", () => {
+    const picked = pickTrack([t("ar"), t("en", "asr"), t("en")]);
+    expect(picked.kind).toBeUndefined();
+    expect(picked.languageCode).toBe("en");
+  });
+  it("keeps a non-English spoken language", () => {
+    expect(pickTrack([t("en"), t("ko", "asr")]).languageCode).toBe("ko");
+  });
+  it("without an auto track, takes English, else the first", () => {
+    expect(pickTrack([t("ar"), t("en-GB")]).languageCode).toBe("en-GB");
+    expect(pickTrack([t("fr"), t("de")]).languageCode).toBe("fr");
   });
 });

@@ -70,9 +70,11 @@ export function decodeHtmlEntities(text: string): string {
   return decode(decode(text));
 }
 
-interface CaptionTrack {
+export interface CaptionTrack {
   baseUrl: string;
   languageCode: string;
+  /** "asr" for captions YouTube made from the speech itself. */
+  kind?: string;
 }
 
 interface PlayerResponse {
@@ -151,9 +153,21 @@ function captionTracksOf(data: PlayerResponse): PlayerResult {
   return { tracks, title, channel, durationSeconds };
 }
 
-/** Pick the best caption track: always use the original language (first track). */
-function pickTrack(tracks: CaptionTrack[]): CaptionTrack {
-  return tracks[0];
+/**
+ * Pick the track in the language the video is spoken in. YouTube's list is
+ * not in a reliable order: videos with many translated tracks can list, say,
+ * Arabic first. The auto-generated ("asr") track is made from the speech, so
+ * its language is the spoken one; a track a person wrote in that language is
+ * preferred over it. Without one, English (we ask with hl=en), then the first.
+ */
+export function pickTrack(tracks: CaptionTrack[]): CaptionTrack {
+  const spoken = tracks.find((t) => t.kind === "asr");
+  if (spoken) {
+    return tracks.find((t) => t.kind !== "asr" && t.languageCode === spoken.languageCode) ?? spoken;
+  }
+  const isEnglish = (t: CaptionTrack) =>
+    t.languageCode === "en" || t.languageCode.startsWith("en-");
+  return tracks.find(isEnglish) ?? tracks[0];
 }
 
 export interface TimedSegment {
