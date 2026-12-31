@@ -1,10 +1,9 @@
 ---
-type: devlog
-created: "2026-12-31"
-title: Small repairs, extension live updates and a clean test run
+day: 78
+date: 2026-12-31
+phase: Growth
+title: "Day 78 — Small repairs: extension live updates and a clean test run"
 ---
-
-# Small repairs: extension live updates and a clean test run
 
 - **Extension live updates listened to a table that no longer exists** (`summaries`, renamed `clips` in migration 022). They listen to `clips` now. The side panel no longer puts any changed clip at the top: a clip deleted or archived elsewhere leaves the list, and an older clip that isn't loaded stays out (`lib/liveClips.ts`).
 - **Page card:** "Saved ✓" could be wiped by the reset for a new page, or show on the next page when a save ended late. The message is kept with its page. This was also a test that failed about half the time.
