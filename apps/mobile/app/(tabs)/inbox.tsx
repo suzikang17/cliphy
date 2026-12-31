@@ -38,7 +38,7 @@ import {
 import { clipThumb, clipTitle } from "../../lib/topics";
 import { ClipLoader } from "../../components/ClipLoader";
 import { Logo } from "../../components/Logo";
-import { Card, FONT, QuietButton, SectionLabel, usePalette } from "../../components/mapsUi";
+import { Card, FONT, QuietButton, SectionLabel, usePalette, Tap } from "../../components/mapsUi";
 
 function failed(err: unknown) {
   Alert.alert(errorText(err));
@@ -317,12 +317,15 @@ function ClipRow({
   const title = clipTitle(clip);
   return (
     <Card style={{ flexDirection: "row", alignItems: "center", paddingLeft: 10 }}>
-      <Pressable
+      <Tap
         onPress={onOpen}
-        style={({ pressed }) => [
-          { flex: 1, flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10 },
-          pressed ? { opacity: 0.6 } : null,
-        ]}
+        style={{
+          flex: 1,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 10,
+          paddingVertical: 10,
+        }}
         accessibilityRole="button"
         accessibilityLabel={title}
       >
@@ -348,7 +351,7 @@ function ClipRow({
             {isWorking(clip) ? " · Working…" : ""}
           </Text>
         </View>
-      </Pressable>
+      </Tap>
       <Pressable
         onPress={onDone}
         style={{ width: 48, height: 48, alignItems: "center", justifyContent: "center" }}
@@ -376,9 +379,8 @@ function SuggestionRow({
   const meta = suggestionMeta(s);
   return (
     <Card style={{ padding: 12 }}>
-      <Pressable
+      <Tap
         onPress={() => void Linking.openURL(s.url).catch(failed)}
-        style={({ pressed }) => (pressed ? { opacity: 0.6 } : null)}
         accessibilityRole="link"
         accessibilityLabel={s.title}
       >
@@ -404,7 +406,7 @@ function SuggestionRow({
             {s.why}
           </Text>
         ) : null}
-      </Pressable>
+      </Tap>
       <View className="flex-row" style={{ gap: 8, marginTop: 10 }}>
         <SmallButton label="Save" primary disabled={busy} onPress={onSave} />
         <SmallButton label="Skip" disabled={busy} onPress={onSkip} />

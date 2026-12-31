@@ -32,6 +32,7 @@ import {
   SectionLabel,
   TopBar,
   usePalette,
+  Tap,
 } from "../../../components/mapsUi";
 
 /** A turn on screen: a stored message, or a question sent here that may have failed. */
@@ -44,7 +45,12 @@ const openItem = (item: MapItem) => void Linking.openURL(item.url);
 
 /** Ask a map's account anything; answers cite its posts or videos. */
 export default function MapChatScreen() {
-  const params = useLocalSearchParams<{ id: string; name?: string; handle?: string }>();
+  const params = useLocalSearchParams<{
+    id: string;
+    name?: string;
+    handle?: string;
+    focus?: string;
+  }>();
   const id = params.id;
   const p = usePalette();
   const insets = useSafeAreaInsets();
@@ -192,19 +198,18 @@ export default function MapChatScreen() {
                 </Text>
                 <View style={{ gap: 8, alignItems: "flex-start" }}>
                   {suggestions.map((s) => (
-                    <Pressable
+                    <Tap
                       key={s}
                       onPress={() => send(s)}
                       disabled={waiting}
-                      style={({ pressed }) => ({
+                      style={{
                         minHeight: 44,
                         justifyContent: "center",
                         paddingHorizontal: 14,
                         paddingVertical: 8,
                         borderRadius: 999,
                         backgroundColor: p.lilac,
-                        opacity: pressed ? 0.6 : 1,
-                      })}
+                      }}
                       accessibilityRole="button"
                       accessibilityLabel={s}
                     >
@@ -218,7 +223,7 @@ export default function MapChatScreen() {
                       >
                         {s}
                       </Text>
-                    </Pressable>
+                    </Tap>
                   ))}
                 </View>
               </View>
@@ -249,7 +254,7 @@ export default function MapChatScreen() {
           className="flex-row items-end"
           style={{
             gap: 8,
-            paddingHorizontal: 12,
+            paddingHorizontal: 16,
             paddingTop: 8,
             paddingBottom: Math.max(insets.bottom, 8),
             borderTopWidth: 1,
@@ -263,6 +268,7 @@ export default function MapChatScreen() {
             placeholder={who ? `Ask ${who}…` : "Ask…"}
             placeholderTextColor={p.muted}
             multiline
+            autoFocus={params.focus === "1"}
             maxLength={1000}
             accessibilityLabel="Question"
             style={{

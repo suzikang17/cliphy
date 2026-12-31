@@ -11,7 +11,6 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import type { AccountMap, MapIdea } from "@cliphy/shared";
 import { neon } from "@cliphy/shared";
@@ -25,10 +24,10 @@ import {
   progressLine,
   splitIdeas,
 } from "../../lib/maps";
-import { askName } from "../../lib/mapChat";
 import { usePoll } from "../../lib/usePoll";
 import { QueueCardSkeleton } from "../../components/Skeleton";
 import {
+  AskBar,
   Avatar,
   Card,
   FONT,
@@ -139,7 +138,12 @@ export default function MapScreen() {
         onPress={() =>
           router.push({
             pathname: "/maps/[id]/[idea]",
-            params: { id: map.id, idea: idea.key, name: map.name ?? map.handle },
+            params: {
+              id: map.id,
+              idea: idea.key,
+              name: map.name ?? map.handle,
+              handle: map.handle,
+            },
           } as never)
         }
         accessibilityLabel={`${idea.title}, ${idea.itemCount}`}
@@ -197,9 +201,9 @@ export default function MapScreen() {
         <ScrollView
           contentContainerStyle={{
             paddingHorizontal: 16,
-            paddingTop: 14,
-            paddingBottom: 40,
-            gap: 12,
+            paddingTop: 16,
+            paddingBottom: 24,
+            gap: 18,
           }}
           refreshControl={
             <RefreshControl
@@ -215,24 +219,25 @@ export default function MapScreen() {
           <View className="flex-row items-center" style={{ gap: 12 }}>
             <Avatar name={map.name} handle={map.handle} url={map.avatarUrl} size={52} />
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text
-                style={{
-                  fontFamily: FONT,
-                  fontSize: 20,
-                  lineHeight: 24,
-                  fontWeight: "700",
-                  color: p.text,
-                }}
-                accessibilityRole="header"
-              >
-                {map.name ?? map.handle}
-              </Text>
-              <View className="flex-row items-center" style={{ gap: 6, marginTop: 2 }}>
-                <PlatformIcon platform={map.platform} />
-                <Text style={{ flex: 1, fontFamily: FONT, fontSize: 13, color: p.muted }}>
-                  {mapMetaLine(map)}
+              <View className="flex-row items-center" style={{ gap: 6 }}>
+                <Text
+                  style={{
+                    flexShrink: 1,
+                    fontFamily: FONT,
+                    fontSize: 22,
+                    lineHeight: 28,
+                    fontWeight: "700",
+                    color: p.text,
+                  }}
+                  accessibilityRole="header"
+                >
+                  {map.name ?? map.handle}
                 </Text>
+                <PlatformIcon platform={map.platform} />
               </View>
+              <Text style={{ fontFamily: FONT, fontSize: 13, color: p.muted, marginTop: 2 }}>
+                {mapMetaLine(map)}
+              </Text>
             </View>
           </View>
 
@@ -262,54 +267,30 @@ export default function MapScreen() {
             </LilacCard>
           ) : null}
 
-          {map.status === "ready" ? (
-            <Card
-              onPress={() =>
-                router.push({
-                  pathname: "/maps/[id]/chat",
-                  params: { id: map.id, name: map.name ?? "", handle: map.handle },
-                } as never)
-              }
-              accessibilityLabel={`Ask ${askName(map.name, map.handle)}`}
-              style={{
-                minHeight: 48,
-                paddingHorizontal: 14,
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 8,
-              }}
-            >
-              <Ionicons name="chatbubble-ellipses-outline" size={19} color={neon[600]} />
-              <Text style={{ fontFamily: FONT, fontSize: 15, fontWeight: "700", color: p.text }}>
-                Ask {askName(map.name, map.handle)}
-              </Text>
-            </Card>
-          ) : null}
-
           {main.length ? (
-            <View className="flex-row items-baseline justify-between" style={{ gap: 8 }}>
-              <Text style={{ fontFamily: FONT, fontSize: 15, fontWeight: "700", color: p.text }}>
+            <View>
+              <SectionLabel>
                 {main.length} {main.length === 1 ? "idea" : "ideas"}
-              </Text>
+              </SectionLabel>
+              <View style={{ gap: 8 }}>{main.map(ideaCard)}</View>
               {map.duplicateCount > 0 ? (
-                <Text style={{ fontFamily: FONT, fontSize: 12, color: p.muted }}>
+                <Text style={{ fontFamily: FONT, fontSize: 12, color: p.muted, marginTop: 8 }}>
                   {map.duplicateCount} {map.duplicateCount === 1 ? "repeat" : "repeats"} counted
                   once
                 </Text>
               ) : null}
             </View>
           ) : null}
-          <View style={{ gap: 8 }}>{main.map(ideaCard)}</View>
 
           {aside.length ? (
-            <View style={{ gap: 8, marginTop: 4 }}>
+            <View>
               <SectionLabel>Off-topic</SectionLabel>
-              {aside.map(ideaCard)}
+              <View style={{ gap: 8 }}>{aside.map(ideaCard)}</View>
             </View>
           ) : null}
         </ScrollView>
       )}
+      {map?.status === "ready" ? <AskBar id={map.id} name={map.name} handle={map.handle} /> : null}
     </SafeAreaView>
   );
 }

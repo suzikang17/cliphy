@@ -106,10 +106,81 @@ const library = [
   }),
 ];
 
+const mapIdea = (key: string, title: string, point: string, itemCount: number, aside = false) => ({
+  key,
+  title,
+  point,
+  mainPoints: ["Write the smallest version first.", "Ask five people before building."],
+  itemCount,
+  aside,
+  startWith: [],
+  tryIt: null,
+});
+const accountMap = (id: string, name: string, handle: string, over: object = {}) => ({
+  id,
+  platform: "x",
+  handle,
+  name,
+  avatarUrl: null,
+  url: `https://x.com/${handle}`,
+  scope: { mode: "latest", count: 100 },
+  skipReplies: true,
+  status: "ready",
+  progress: null,
+  error: null,
+  itemCount: 100,
+  duplicateCount: 0,
+  thesis: "A small studio lasts by selling one clear thing well, and saying no to the rest.",
+  ideas: [
+    mapIdea("i1", "Sell one thing", "One offer people can repeat beats ten they can't.", 41),
+    mapIdea("i2", "Price in public", "A price on the page saves both sides a week.", 27),
+    mapIdea("i3", "Studio news", "Openings, moves and thanks.", 8, true),
+  ],
+  createdAt: day(-1),
+  readyAt: day(-1),
+  ...over,
+});
+const maps = [
+  accountMap("map-1", "Maren Holt", "marenholt"),
+  accountMap("map-2", "Alder House", "alderhouse", {
+    status: "fetching",
+    progress: "Reading threads, 0 of 64 posts",
+    ideas: [],
+    thesis: null,
+  }),
+];
+
 const ROUTES: [RegExp, unknown][] = [
   [/^\/api\/auth\/me$/, { user: { id: "user-1", email: "maren@example.com", plan: "pro" } }],
   [/^\/api\/queue$/, { items: library }],
   [/^\/api\/usage$/, { usage: { used: 3, limit: 100, plan: "pro" } }],
+  [/^\/api\/maps$/, { maps }],
+  [/^\/api\/maps\/[^/]+\/chat$/, { messages: [], items: [] }],
+  [
+    /^\/api\/maps\/[^/]+\/ideas\/[^/]+$/,
+    {
+      idea: {
+        ...maps[0].ideas[0],
+        startWith: [{ id: "p1", why: "The whole method in one thread" }],
+      },
+      items: [
+        {
+          id: "p1",
+          kind: "tweet",
+          url: "https://x.com/marenholt/status/1",
+          title: null,
+          text: "How we got to one offer:\n\n1. We listed all nine.\n\n2. We asked who bought each twice.\n\n3. We kept the one with an answer.",
+          publishedAt: day(-3),
+          likes: 412,
+          views: 21000,
+          durationSeconds: null,
+          thumbnailUrl: null,
+          ideaKey: "i1",
+        },
+      ],
+    },
+  ],
+  [/^\/api\/maps\/[^/]+$/, { map: maps[0], items: [] }],
   [/^\/api\/summaries$/, { summaries: library }],
   [/^\/api\/summaries\/clip-new$/, { summary: library.find((c) => c.id === "clip-new") }],
   [/^\/api\/summaries\/[^/]+$/, { summary: voiceNote }],

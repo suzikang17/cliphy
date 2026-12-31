@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Image, Pressable, ScrollView, Text, View } from "react-native";
+import { Image, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import type { LibraryTopic, Summary } from "@cliphy/shared";
@@ -15,6 +15,7 @@ import {
   SectionLabel,
   TopBar,
   usePalette,
+  Tap,
 } from "../../components/mapsUi";
 
 /** One topic in your Library: what its clips say together, and a plan from them. */
@@ -210,16 +211,11 @@ export default function TopicScreen() {
                   const thumb = clipThumb(clip);
                   const title = clipTitle(clip);
                   return (
-                    <Pressable
+                    <Tap
                       key={clip.id}
                       onPress={() => openClip(clip.id)}
                       className="flex-row items-center"
-                      style={({ pressed }) => ({
-                        gap: 10,
-                        minHeight: 44,
-                        paddingVertical: 4,
-                        opacity: pressed ? 0.6 : 1,
-                      })}
+                      style={{ gap: 10, minHeight: 44, paddingVertical: 4 }}
                       accessibilityRole="button"
                       accessibilityLabel={title}
                     >
@@ -257,7 +253,7 @@ export default function TopicScreen() {
                       >
                         {title}
                       </Text>
-                    </Pressable>
+                    </Tap>
                   );
                 })}
               </View>

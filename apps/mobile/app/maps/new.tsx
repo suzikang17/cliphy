@@ -215,7 +215,7 @@ export default function NewMapScreen() {
           </Text>
           <View
             className="flex-row"
-            style={{ ...control, borderRadius: 10, overflow: "hidden" }}
+            style={{ ...control, borderRadius: 999, overflow: "hidden" }}
             accessibilityRole="tablist"
           >
             {(
@@ -231,7 +231,7 @@ export default function NewMapScreen() {
                   onPress={() => setMode(key)}
                   style={{
                     flex: 1,
-                    minHeight: 44,
+                    minHeight: 40,
                     alignItems: "center",
                     justifyContent: "center",
                     backgroundColor: on ? neon[600] : p.card,
@@ -265,9 +265,10 @@ export default function NewMapScreen() {
                   <Pressable
                     key={label}
                     onPress={() => setCount(c)}
+                    hitSlop={{ top: 4, bottom: 4 }}
                     style={{
                       flex: 1,
-                      minHeight: 44,
+                      minHeight: 36,
                       borderRadius: 999,
                       borderWidth: 1,
                       borderColor: on ? neon[600] : p.control,
@@ -365,6 +366,7 @@ export default function NewMapScreen() {
 
         <MainButton
           label="Map it"
+          align="center"
           busy={starting}
           disabled={!preview || !scope || previewing}
           onPress={() => void start()}

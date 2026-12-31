@@ -1,17 +1,28 @@
-import { useState, type ReactNode } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 import * as Clipboard from "expo-clipboard";
-import { ActivityIndicator, Image, Pressable, Text, View, type ViewStyle } from "react-native";
+import {
+  ActivityIndicator,
+  Image,
+  Pressable,
+  Text,
+  View,
+  type PressableProps,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { MapPlatform } from "@cliphy/shared";
 import { neon } from "@cliphy/shared";
-import { brutalShadowSm, getColorMode } from "../lib/theme";
+import { getColorMode } from "../lib/theme";
+import { askName } from "../lib/mapChat";
 import { avatarColor, initials } from "../lib/maps";
 
 /**
  * The lighter look of maps and topics: white cards with a 1px grey line,
- * lilac fills for the thesis, lessons and Try it, and the brand's black
- * border and hard shadow on the one main button only.
+ * lilac fills for the thesis, lessons and Try it, and round buttons only as
+ * wide as their label, the main one purple.
  */
 export function usePalette() {
   const dark = getColorMode() === "dark";
@@ -45,6 +56,34 @@ const ICON_BUTTON: ViewStyle = {
   justifyContent: "center",
   alignItems: "center",
 };
+
+/**
+ * A Pressable that dims while pressed. Its style is a plain one on purpose:
+ * on the phone, NativeWind drops a style given as a function
+ * (`style={({ pressed }) => …}`), and with it every border, colour and row.
+ */
+export function Tap({
+  style,
+  onPressIn,
+  onPressOut,
+  ...props
+}: Omit<PressableProps, "style"> & { style?: StyleProp<ViewStyle>; className?: string }) {
+  const [pressed, setPressed] = useState(false);
+  return (
+    <Pressable
+      {...props}
+      onPressIn={(e) => {
+        setPressed(true);
+        onPressIn?.(e);
+      }}
+      onPressOut={(e) => {
+        setPressed(false);
+        onPressOut?.(e);
+      }}
+      style={[style, pressed ? { opacity: 0.6 } : null]}
+    />
+  );
+}
 
 /** Back on the left; a quiet line of context; share and more on the right. */
 export function TopBar({
@@ -128,14 +167,14 @@ export function Card({
   };
   if (!onPress) return <View style={look}>{children}</View>;
   return (
-    <Pressable
+    <Tap
       onPress={onPress}
-      style={({ pressed }) => [look, pressed ? { opacity: 0.6 } : null]}
+      style={look}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
     >
       {children}
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -155,14 +194,14 @@ export function LilacCard({
   const look: ViewStyle = { borderRadius: 12, backgroundColor: p.lilac, ...style };
   if (!onPress) return <View style={look}>{children}</View>;
   return (
-    <Pressable
+    <Tap
       onPress={onPress}
-      style={({ pressed }) => [look, pressed ? { opacity: 0.6 } : null]}
+      style={look}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
     >
       {children}
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -186,68 +225,140 @@ export function SectionLabel({ children, lilac }: { children: ReactNode; lilac?:
   );
 }
 
-/** The screen's one main action: purple, black border, hard shadow. */
+type IconName = ComponentProps<typeof Ionicons>["name"];
+
+/** A round button, only as wide as its label. 40 high, with the touch area of 48. */
+const PILL: ViewStyle = {
+  minHeight: 40,
+  borderRadius: 999,
+  borderWidth: 1,
+  flexDirection: "row",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: 6,
+};
+const PILL_SLOP = { top: 4, bottom: 4 };
+
+/** The screen's one main action: a round purple button. */
 export function MainButton({
   label,
   onPress,
+  icon,
+  align = "flex-start",
   busy,
   disabled,
   accessibilityLabel,
 }: {
   label: string;
   onPress: () => void;
+  icon?: IconName;
+  align?: "flex-start" | "center";
   busy?: boolean;
   disabled?: boolean;
   accessibilityLabel?: string;
 }) {
   const off = disabled || busy;
   return (
-    <Pressable
+    <Tap
       onPress={onPress}
       disabled={off}
-      className="border-2 border-black dark:border-[#505050] rounded-lg items-center justify-center flex-row gap-2"
+      hitSlop={PILL_SLOP}
       style={{
-        minHeight: 50,
-        paddingHorizontal: 16,
+        ...PILL,
+        alignSelf: align,
+        paddingLeft: icon ? 12 : 20,
+        paddingRight: icon ? 16 : 20,
+        borderColor: neon[600],
         backgroundColor: neon[600],
         opacity: disabled && !busy ? 0.5 : 1,
-        ...brutalShadowSm(),
       }}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: !!off, busy: !!busy }}
     >
-      {busy ? <ActivityIndicator color="#ffffff" /> : null}
-      <Text style={{ fontFamily: FONT, fontSize: 16, fontWeight: "700", color: "#ffffff" }}>
+      {busy ? (
+        <ActivityIndicator size="small" color="#ffffff" />
+      ) : icon ? (
+        <Ionicons name={icon} size={18} color="#ffffff" />
+      ) : null}
+      <Text style={{ fontFamily: FONT, fontSize: 14, fontWeight: "700", color: "#ffffff" }}>
         {label}
       </Text>
-    </Pressable>
+    </Tap>
   );
 }
 
-/** A quiet bordered button (Retry, Delete map). */
+/** A quiet round button with a thin line (Retry, Delete map). */
 export function QuietButton({ label, onPress }: { label: string; onPress: () => void }) {
   const p = usePalette();
   return (
-    <Pressable
+    <Tap
       onPress={onPress}
+      hitSlop={PILL_SLOP}
       style={{
-        minHeight: 44,
+        ...PILL,
+        alignSelf: "flex-start",
         paddingHorizontal: 16,
-        borderWidth: 1,
         borderColor: p.control,
-        borderRadius: 10,
-        justifyContent: "center",
-        alignItems: "center",
         backgroundColor: p.card,
       }}
       accessibilityRole="button"
       accessibilityLabel={label}
     >
-      <Text style={{ fontFamily: FONT, fontSize: 15, fontWeight: "700", color: p.text }}>
+      <Text style={{ fontFamily: FONT, fontSize: 14, fontWeight: "700", color: p.text }}>
         {label}
       </Text>
-    </Pressable>
+    </Tap>
+  );
+}
+
+/**
+ * The way to ask a map's account: the chat's own message box, pinned to the
+ * bottom of the map and of each of its ideas. It opens the chat, ready to type.
+ */
+export function AskBar({ id, name, handle }: { id: string; name: string | null; handle: string }) {
+  const p = usePalette();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const label = `Ask ${askName(name, handle)}…`;
+  return (
+    <View
+      style={{
+        paddingHorizontal: 16,
+        paddingTop: 8,
+        paddingBottom: Math.max(insets.bottom, 8),
+        borderTopWidth: 1,
+        borderTopColor: p.cardLine,
+        backgroundColor: p.bg,
+      }}
+    >
+      <Tap
+        onPress={() =>
+          router.push({
+            pathname: "/maps/[id]/chat",
+            params: { id, name: name ?? "", handle, focus: "1" },
+          } as never)
+        }
+        style={{
+          minHeight: 44,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 8,
+          paddingHorizontal: 14,
+          borderWidth: 1,
+          borderColor: p.control,
+          borderRadius: 22,
+          backgroundColor: p.card,
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+      >
+        <Ionicons name="chatbubble-ellipses-outline" size={18} color={neon[600]} />
+        <Text numberOfLines={1} style={{ flex: 1, fontFamily: FONT, fontSize: 15, color: p.muted }}>
+          {label}
+        </Text>
+      </Tap>
+    </View>
   );
 }
 

@@ -9,6 +9,7 @@ import { errorText } from "../../../lib/errorText";
 import { itemMeta, startWithItems } from "../../../lib/maps";
 import { QueueCardSkeleton } from "../../../components/Skeleton";
 import {
+  AskBar,
   Bullet,
   Card,
   FONT,
@@ -25,7 +26,8 @@ export default function MapIdeaScreen() {
     id,
     idea: key,
     name,
-  } = useLocalSearchParams<{ id: string; idea: string; name?: string }>();
+    handle,
+  } = useLocalSearchParams<{ id: string; idea: string; name?: string; handle?: string }>();
   const p = usePalette();
   const [idea, setIdea] = useState<MapIdea | null>(null);
   const [items, setItems] = useState<MapItem[]>([]);
@@ -82,7 +84,7 @@ export default function MapIdeaScreen() {
       ) : (
         <ScrollView
           ref={scroller}
-          contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 18 }}
+          contentContainerStyle={{ padding: 16, paddingBottom: 24, gap: 18 }}
         >
           <View>
             <Text
@@ -152,6 +154,7 @@ export default function MapIdeaScreen() {
           ) : null}
         </ScrollView>
       )}
+      {idea ? <AskBar id={id} name={name ?? null} handle={handle ?? ""} /> : null}
     </SafeAreaView>
   );
 }

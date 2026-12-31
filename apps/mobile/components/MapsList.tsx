@@ -40,6 +40,8 @@ export function MapsList() {
 
   usePoll(() => void load(), !!maps?.some((m) => !mapSettled(m)));
 
+  const newMap = () => router.push("/maps/new" as never);
+
   return (
     <ScrollView
       contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 12 }}
@@ -54,7 +56,14 @@ export function MapsList() {
         />
       }
     >
-      <MainButton label="Map an account" onPress={() => router.push("/maps/new" as never)} />
+      {maps?.length ? (
+        <View className="flex-row items-center justify-between" style={{ gap: 12 }}>
+          <Text style={{ fontFamily: FONT, fontSize: 13, color: p.muted }}>
+            {maps.length} {maps.length === 1 ? "map" : "maps"}
+          </Text>
+          <MainButton label="New map" icon="add" onPress={newMap} />
+        </View>
+      ) : null}
       {problem?.pro ? <UpgradePrompt /> : null}
       {problem ? (
         <View style={{ gap: 12 }}>
@@ -64,10 +73,13 @@ export function MapsList() {
       ) : null}
       {!maps && !problem ? <ClipLoader /> : null}
       {maps && maps.length === 0 ? (
-        <Text style={{ fontFamily: FONT, fontSize: 14, lineHeight: 20, color: p.soft }}>
-          Paste an X account or a YouTube channel to see its ideas, grouped, with what to read or
-          watch first.
-        </Text>
+        <View style={{ gap: 14 }}>
+          <Text style={{ fontFamily: FONT, fontSize: 14, lineHeight: 20, color: p.soft }}>
+            Paste an X account or a YouTube channel to see its ideas, grouped, with what to read or
+            watch first.
+          </Text>
+          <MainButton label="Map an account" icon="add" onPress={newMap} />
+        </View>
       ) : null}
       {maps?.map((map) => {
         const status = progressLine(map);

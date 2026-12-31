@@ -122,3 +122,9 @@ title: "Day 78 — Off Vercel for good, tweets that teach get a lesson, the coac
 - Prompts now take up to 6,000 characters an item (20,000 when asking the account), with the longest shortened first past 600,000 in all. When FxTwitter can't be read, the opener is kept alone, with a warning in the log only.
 - Not yet run through a real map build (no Apify key on the devbox). Maps made before this need to be made again.
 - A map's ••• menu has "Map again": the start-a-map sheet with the account filled in. It makes a new map and keeps the old one.
+
+### Map screens: round buttons, Ask pinned, dropped styles (2026-12-31)
+
+- **On the phone NativeWind drops a Pressable's style when it is a function** (`style={({ pressed }) => …}`): seen on the iPhone as idea cards with no border or padding and "Ask" with its icon above its words. The web build draws them correctly, so the preview doesn't show it. `Tap` in `mapsUi.tsx` takes a plain style and dims while pressed; Maps, Topics and Inbox use it. `subscriptions.tsx` still has seven of the old form.
+- Main and quiet buttons are round and as wide as their label; "+ New map" sits at the top right of the list beside the count. Ask is the chat's message box pinned to the bottom of a map and each of its ideas, and opens the chat with the keyboard up.
+- The Mac app's `preview` has made-up maps, so these screens can be looked at in a browser.
