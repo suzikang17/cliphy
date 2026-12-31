@@ -1,8 +1,11 @@
+import { isRedditThread } from "@cliphy/shared";
 import { cut } from "../lib/cut.js";
+import { NonRetriableError } from "../lib/job-errors.js";
 import { jobs } from "../lib/jobs.js";
 import { supabase } from "../lib/supabase.js";
 import { logger } from "../lib/logger.js";
 import { extractWebClip } from "../services/extractors/web.js";
+import { fetchThread, redditFields } from "../services/extractors/reddit.js";
 import { extractTweetClip } from "../services/extractors/tweet.js";
 import { readTweetPhotos } from "../services/tweetPhotos.js";
 
@@ -44,6 +47,7 @@ export async function extractedFields(
       },
     };
   }
+  if (isRedditThread(url)) return redditFields(await fetchThread(url));
   const web = await extractWebClip(url);
   return {
     video_title: web.title,
@@ -57,6 +61,21 @@ export async function extractedFields(
       kind: web.kind,
     },
   };
+}
+
+/** Reddit threads read for one person in a day: each costs about ten cents. */
+export const REDDIT_A_DAY = 30;
+
+async function checkRedditLimit(userId: string): Promise<void> {
+  const { count } = await supabase
+    .from("clips")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .eq("source_type", "web")
+    .like("source_url", "https://%redd%it%")
+    .gte("created_at", new Date(Date.now() - 24 * 60 * 60_000).toISOString());
+  if ((count ?? 0) > REDDIT_A_DAY)
+    throw new NonRetriableError(`${REDDIT_A_DAY} Reddit threads a day is the most. Try tomorrow.`);
 }
 
 /**
@@ -73,13 +92,19 @@ export async function extractAndStore(
 ): Promise<"completed" | "skipped"> {
   const { data, error } = await supabase
     .from("clips")
-    .select("id, source_type, source_url, status")
+    .select("id, user_id, source_type, source_url, status")
     .eq("id", clipId)
     .single();
   if (error || !data) throw new Error(`Extract: clip ${clipId} not found: ${error?.message}`);
-  const clip = data as { source_type: string; source_url: string | null; status: string };
+  const clip = data as {
+    user_id: string;
+    source_type: string;
+    source_url: string | null;
+    status: string;
+  };
   if (clip.status !== "processing" || !clip.source_url) return "skipped";
 
+  if (isRedditThread(clip.source_url)) await checkRedditLimit(clip.user_id);
   const fields = await extractedFields(clip.source_type, clip.source_url);
   const found = Object.fromEntries(
     Object.entries(fields).filter(([, v]) => v !== null && v !== ""),

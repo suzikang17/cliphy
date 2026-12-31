@@ -10,6 +10,7 @@ export const ACTORS = {
   tweets: "apidojo~tweet-scraper",
   channelVideos: "streamers~youtube-channel-scraper",
   transcripts: "johnvc~YoutubeTranscripts",
+  redditThread: "clearpath~reddit-post-comments-bulk-scraper",
 } as const;
 
 export type RunStatus =
@@ -75,6 +76,12 @@ export async function startRun(
 
 export async function getRun(runId: string): Promise<ApifyRun> {
   const { data } = await call<{ data: RunData }>(`/actor-runs/${runId}`);
+  return toRun(data);
+}
+
+/** The run once it finishes, or as it stands after `secs` (60 at most). */
+export async function waitRun(runId: string, secs: number): Promise<ApifyRun> {
+  const { data } = await call<{ data: RunData }>(`/actor-runs/${runId}?waitForFinish=${secs}`);
   return toRun(data);
 }
 

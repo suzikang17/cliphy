@@ -30,6 +30,7 @@ vi.mock("../tagger.js", async (orig) => ({
 }));
 
 const { quickSave } = await import("../quick-save.js");
+const { jobs } = await import("../../lib/jobs.js");
 
 const page = {
   userId: "u1",
@@ -70,6 +71,27 @@ describe("quickSave", () => {
       }),
     );
     expect(r).toMatchObject({ ok: true, video: true, tags: [] });
+  });
+
+  it("reads a Reddit thread itself, whatever the page showed", async () => {
+    const insert = chain({ data: { id: "c1", status: "processing" }, error: null });
+    tables = { clips: [chain({ data: null }), insert] };
+    const r = await quickSave({
+      ...page,
+      url: "https://www.reddit.com/r/Pottery/comments/abc123/x/?utm_source=share",
+    });
+    expect(insert.insert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        source_type: "web",
+        source_url: "https://www.reddit.com/r/Pottery/comments/abc123/x/",
+        status: "processing",
+      }),
+    );
+    expect(jobs.send).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "clip/extract.requested", data: { clipId: "c1" } }),
+    );
+    expect(r).toMatchObject({ ok: true, tags: [] });
+    expect(enrichMock).not.toHaveBeenCalled();
   });
 
   it("returns the existing clip for a page already saved", async () => {

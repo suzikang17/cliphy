@@ -27,7 +27,7 @@ function textOf(msg: Anthropic.Message): string {
   return msg.content.map((b) => (b.type === "text" ? b.text : "")).join("");
 }
 
-async function ask(params: Params, fallback: boolean): Promise<string> {
+export async function ask(params: Params, fallback: boolean): Promise<string> {
   const stream = anthropic.messages.stream(
     params as unknown as Anthropic.MessageStreamParams,
     fallback ? { headers: FALLBACK_HEADERS } : undefined,
@@ -35,7 +35,7 @@ async function ask(params: Params, fallback: boolean): Promise<string> {
   return textOf(await stream.finalMessage());
 }
 
-function jsonFormat(schema: object) {
+export function jsonFormat(schema: object) {
   return { format: { type: "json_schema", schema } };
 }
 
@@ -52,7 +52,8 @@ export function readJson(raw: string): unknown {
   }
 }
 
-const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+export const str = (v: unknown, max: number) =>
+  typeof v === "string" ? v.trim().slice(0, max) : "";
 const ints = (v: unknown) =>
   Array.isArray(v) ? v.map(Number).filter((n) => Number.isInteger(n)) : [];
 

@@ -1,3 +1,5 @@
+import type { MapPlatform } from "./maps";
+
 export type SummaryStatus = "pending" | "processing" | "completed" | "failed";
 
 export type PlanTier = "free" | "pro";
@@ -93,6 +95,16 @@ export interface WebClipMetadata {
   faviconUrl?: string;
   readingTimeMin?: number;
   kind: "article" | "visual";
+}
+
+/** A web clip that is a Reddit thread; its post and comments are its content. */
+export interface RedditClipMetadata {
+  kind: "reddit";
+  /** "r/Pottery" */
+  siteName: string;
+  /** Comments on Reddit, which can be more than were read. */
+  commentCount: number;
+  score: number;
 }
 
 export interface ImageClipMetadata {
@@ -279,11 +291,43 @@ export interface VideoDigestItem {
   keptClipId: string | null;
 }
 
+/** A week, looked back on (ADR 0082). Days are YYYY-MM-DD, in UTC. */
+export interface WeekRecap {
+  weekStart: string;
+  weekEnd: string;
+  /** Two or three sentences on what the week's clips were about. May be empty. */
+  intro: string;
+  /** Clips saved that week. */
+  saved: number;
+  /** The topics that grew most, with how many of the week's clips each got. */
+  topics: { key: string; title: string; count: number }[];
+  creators: {
+    mapId: string;
+    platform: MapPlatform;
+    handle: string;
+    name: string | null;
+    avatarUrl: string | null;
+    /** Their main idea, in one line. */
+    idea: string;
+  }[];
+  /** Unread clips worth opening first. */
+  openFirst: { clipId: string; why: string }[];
+}
+
+/** The recap as the app shows it: what has been read since is gone. */
+export interface WeekRecapView extends Omit<WeekRecap, "openFirst"> {
+  openFirst: { clip: Summary; why: string }[];
+}
+
+/** "Your week": the recap, and new videos and episodes to save or skip. */
 export interface VideoDigestResponse {
   enabled: boolean;
   /** YYYY-MM-DD of the newest digest, or null when none has been made. */
   digestDate: string | null;
   items: VideoDigestItem[];
+  recap: WeekRecapView | null;
+  /** Podcast episodes waiting for a yes. */
+  episodes: InboxSuggestion[];
 }
 
 export type SubscriptionType = "channel" | "playlist" | "watch_later" | "liked" | "podcast_feed";

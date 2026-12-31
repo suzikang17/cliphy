@@ -9,6 +9,7 @@ import { autoTagClip } from "../services/auto-tag.js";
 import { rankTags } from "../services/tagger.js";
 import { tweetWords } from "../services/tweetPhotos.js";
 import { findLesson } from "../services/lesson.js";
+import { summarizeThread } from "../services/thread-summary.js";
 import type { SourceType, Summary, SummaryJson } from "@cliphy/shared";
 
 const log = logger.child({ fn: "embed-clip" });
@@ -115,7 +116,20 @@ export const embedClip = jobs.define(
               : (clip.content ?? ""),
           existingTags,
         });
-        const summaryJson: SummaryJson = { summary: e.summary, keyPoints: [], timestamps: [] };
+        // A Reddit thread gets what people agree on and where they don't.
+        let thread: SummaryJson | null = null;
+        if (clip.source_metadata?.kind === "reddit") {
+          try {
+            thread = await summarizeThread(clip.video_title ?? "", clip.content ?? "");
+          } catch (err) {
+            log.warn("Thread summary skipped", { clipId, error: (err as Error).message });
+          }
+        }
+        const summaryJson: SummaryJson = thread ?? {
+          summary: e.summary,
+          keyPoints: [],
+          timestamps: [],
+        };
         if (unsaved) {
           // The names it came up with are kept, to offer once it is saved.
           if (e.tags.length) summaryJson.topics = e.tags;
@@ -135,7 +149,7 @@ export const embedClip = jobs.define(
         const chosen = await chooseTags({
           kind: clip.source_type,
           title: clip.video_title ?? undefined,
-          summary: e.summary || (clip.content ?? "").slice(0, 600),
+          summary: summaryJson.summary || (clip.content ?? "").slice(0, 600),
           existingTags,
           proposed: e.tags,
           current: clip.tags ?? [],

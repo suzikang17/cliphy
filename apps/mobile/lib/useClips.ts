@@ -29,12 +29,15 @@ let channels = 0;
  * long press on one offers. `main` is Home's, which also asks for new videos
  * from the channels followed.
  */
-export function useClips({ main = false }: { main?: boolean } = {}) {
+export function useClips({
+  main = false,
+  start = "all",
+}: { main?: boolean; start?: ClipFilter } = {}) {
   const [items, setItems] = useState<Summary[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(false);
-  const [filter, setFilterShown] = useState<ClipFilter>("all");
+  const [filter, setFilterShown] = useState<ClipFilter>(start);
 
   // Off the list, and the next page starts one earlier, or it would skip a clip.
   const drop = useCallback((id: string) => {
@@ -90,7 +93,7 @@ export function useClips({ main = false }: { main?: boolean } = {}) {
   // is dropped instead of mixed in.
   const [nextOffset, setNextOffset] = useState<number | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
-  const filterRef = useRef<ClipFilter>("all");
+  const filterRef = useRef<ClipFilter>(start);
   const nextOffsetRef = useRef<number | null>(null);
   nextOffsetRef.current = nextOffset;
   const loadingMoreRef = useRef(false);

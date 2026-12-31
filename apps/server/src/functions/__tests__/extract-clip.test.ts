@@ -32,6 +32,12 @@ vi.mock("../../services/extractors/tweet.js", () => ({
   extractTweetClip: (...a: unknown[]) => extractTweetClip(...a),
 }));
 
+const fetchThread = vi.fn();
+vi.mock("../../services/extractors/reddit.js", async (orig) => ({
+  ...(await orig<typeof import("../../services/extractors/reddit.js")>()),
+  fetchThread: (...a: unknown[]) => fetchThread(...a),
+}));
+
 const { extractClip, sweepStuckExtracts } = await import("../extract-clip.js");
 const run = (data: Record<string, unknown> = {}) =>
   (extractClip as unknown as Handler)({
@@ -69,6 +75,44 @@ beforeEach(() => {
     threadTweetIds: ["111", "112"],
     threadTruncated: false,
     heroImageUrl: undefined,
+  });
+});
+
+describe("a Reddit thread", () => {
+  beforeEach(() => {
+    clip = {
+      id: "c1",
+      user_id: "u1",
+      source_type: "web",
+      source_url: "https://www.reddit.com/r/Pottery/comments/abc123/x/",
+      status: "processing",
+    };
+    fetchThread.mockResolvedValue({
+      title: "Which kiln?",
+      text: "Small garage.",
+      author: "claypot",
+      subreddit: "Pottery",
+      score: 4,
+      commentCount: 1,
+      publishedAt: null,
+      imageUrl: null,
+      comments: [{ author: "d", score: 2, depth: 0, text: "Buy used" }],
+    });
+  });
+  it("is read with its comments, not as a page", async () => {
+    db = makeDb((op: Op) => (op.single ? { data: clip } : { data: null, count: 1 }));
+    expect(await run()).toEqual({ clipId: "c1", status: "completed" });
+    expect(extractWebClip).not.toHaveBeenCalled();
+    expect(updates()[0].payload).toMatchObject({
+      video_title: "Which kiln?",
+      content: "Small garage.\n\nu/d · 2 points\nBuy used",
+      source_metadata: { kind: "reddit", siteName: "r/Pottery" },
+    });
+  });
+  it("stops at thirty a day for one person: each costs money", async () => {
+    db = makeDb((op: Op) => (op.single ? { data: clip } : { data: null, count: 31 }));
+    await expect(run()).rejects.toMatchObject({ name: "NonRetriableError" });
+    expect(fetchThread).not.toHaveBeenCalled();
   });
 });
 

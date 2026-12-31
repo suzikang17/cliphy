@@ -100,8 +100,10 @@ export default function RootLayout() {
   useEffect(() => {
     if (DESKTOP) return;
     const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
-      const summaryId = response.notification.request.content.data?.summaryId;
+      const { summaryId, type } = response.notification.request.content.data ?? {};
       if (summaryId) router.push(`/summary/${summaryId}`);
+      // Sunday's. The older name is on notifications sent before.
+      else if (type === "weekly_recap" || type === "video_digest") router.push("/weekly-digest");
     });
 
     return () => subscription.remove();

@@ -1,318 +1,289 @@
-import {
-  View,
-  Text,
-  ScrollView,
-  Pressable,
-  Switch,
-  Alert,
-  ActivityIndicator,
-  RefreshControl,
-  Linking,
-} from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Alert, RefreshControl, ScrollView, Switch, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useEffect, useState } from "react";
-import { useRouter } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
-import type { VideoDigestItem } from "@cliphy/shared";
+import { useFocusEffect, useRouter } from "expo-router";
+import type { VideoDigestResponse } from "@cliphy/shared";
 import { neon } from "@cliphy/shared";
 import {
+  buildWeek,
+  dismissDigestItem,
   getVideoDigest,
   keepDigestItem,
-  dismissDigestItem,
-  getSettings,
+  queuePodcastEpisode,
+  skipPodcastEpisode,
   updateSettings,
 } from "../lib/api";
-import { brutalShadowSm } from "../lib/theme";
+import { errorText } from "../lib/errorText";
+import { withoutId } from "../lib/inbox";
+import { usePoll } from "../lib/usePoll";
+import { weekRange } from "../lib/week";
+import { ClipLoader } from "../components/ClipLoader";
+import { Chip, ClipRow, Heading } from "../components/ClipRow";
+import { CreatorRow, EpisodeRow, VideoRow } from "../components/WeekRows";
+import {
+  BOLD,
+  FONT,
+  MEDIUM,
+  MainButton,
+  QuietButton,
+  TopBar,
+  WorkingLine,
+  usePalette,
+} from "../components/mapsUi";
 
-// The weekly digest: up to five new uploads from channels the person saves
-// from, each summarized so it need not be watched. Keep one to add it to the
-// library; dismiss it to take it off the list.
+/** A week is made in a minute or two; after this long, stop waiting for it. */
+const WAIT_MS = 6 * 60_000;
 
-const showError = (err: unknown) =>
-  Alert.alert("Error", err instanceof Error && err.message ? err.message : "Error");
-
-export default function WeeklyDigestScreen() {
+/**
+ * Your week (ADR 0082): what you were into, the topics that grew, the creators
+ * you added, what to open first, and new videos and episodes to save or skip.
+ */
+export default function YourWeekScreen() {
   const router = useRouter();
-  const [loading, setLoading] = useState(true);
+  const p = usePalette();
+  const [week, setWeek] = useState<VideoDigestResponse | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [enabled, setEnabled] = useState(false);
-  const [digestDate, setDigestDate] = useState<string | null>(null);
-  const [items, setItems] = useState<VideoDigestItem[]>([]);
+  const [making, setMaking] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  // Saved or skipped while a load was on its way stays gone.
+  const gone = useRef(new Set<string>());
 
-  useEffect(() => {
-    load();
-  }, []);
-
-  async function load() {
+  const load = useCallback(async () => {
     try {
-      const [digest, settings] = await Promise.all([getVideoDigest(), getSettings()]);
-      setEnabled(settings.weeklyDigest);
-      setDigestDate(digest.digestDate);
-      setItems(digest.items);
+      const next = await getVideoDigest();
+      setWeek({
+        ...next,
+        items: next.items.filter((i) => !gone.current.has(i.id)),
+        episodes: (next.episodes ?? []).filter((e) => !gone.current.has(e.id)),
+      });
+      setProblem(null);
+      if (next.recap) setMaking(false);
     } catch (err) {
-      showError(err);
+      setProblem(errorText(err));
     } finally {
-      setLoading(false);
       setRefreshing(false);
     }
+  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
+  usePoll(() => void load(), making);
+  useEffect(() => {
+    if (!making) return;
+    const timer = setTimeout(() => setMaking(false), WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [making]);
+
+  const failed = (err: unknown) => Alert.alert(errorText(err));
+
+  function toggle(on: boolean) {
+    setWeek((w) => (w ? { ...w, enabled: on } : w));
+    // Turning it on makes the first one now.
+    updateSettings({ weeklyDigest: on })
+      .then(() => setMaking(on))
+      .catch((err) => {
+        setWeek((w) => (w ? { ...w, enabled: !on } : w));
+        failed(err);
+      });
   }
 
-  async function toggle(value: boolean) {
-    setEnabled(value);
-    try {
-      await updateSettings({ weeklyDigest: value });
-    } catch (err) {
-      setEnabled(!value);
-      showError(err);
-    }
+  function makeNow() {
+    setMaking(true);
+    buildWeek().catch((err) => {
+      setMaking(false);
+      failed(err);
+    });
   }
 
-  async function keep(item: VideoDigestItem) {
-    setBusy(item.id);
-    try {
-      const res = await keepDigestItem(item.id);
-      setItems((prev) =>
-        prev.map((i) => (i.id === item.id ? { ...i, keptClipId: res.clipId } : i)),
-      );
-    } catch (err) {
-      showError(err);
-    } finally {
-      setBusy(null);
-    }
+  function act(id: string, call: Promise<unknown>, done: (w: VideoDigestResponse) => object) {
+    setBusy(id);
+    call
+      .then(() => setWeek((w) => (w ? { ...w, ...done(w) } : w)))
+      .catch(failed)
+      .finally(() => setBusy(null));
   }
+  const without = (id: string) => (w: VideoDigestResponse) => {
+    gone.current.add(id);
+    return { items: withoutId(w.items, id), episodes: withoutId(w.episodes, id) };
+  };
 
-  async function dismiss(item: VideoDigestItem) {
-    const before = items;
-    setItems((prev) => prev.filter((i) => i.id !== item.id));
-    try {
-      await dismissDigestItem(item.id);
-    } catch (err) {
-      setItems(before);
-      showError(err);
-    }
-  }
-
-  return (
-    <SafeAreaView edges={["top"]} className="flex-1 bg-white dark:bg-[#1e1e1e]">
-      <View className="flex-row items-center px-2 py-1 border-b border-[#e5e7eb] dark:border-[#2a2a2a]">
-        <Pressable
-          onPress={() => router.back()}
-          style={{
-            minHeight: 44,
-            minWidth: 44,
-            justifyContent: "center",
-            alignItems: "center",
-            flexDirection: "row",
-            paddingHorizontal: 8,
-          }}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <Ionicons name="chevron-back" size={20} color={neon[600]} />
-          <Text className="text-base" style={{ fontFamily: "DMSans", color: neon[600] }}>
-            Back
-          </Text>
-        </Pressable>
-        <Text
-          className="flex-1 text-base font-bold text-[#111827] dark:text-white text-center"
-          style={{ fontFamily: "DMSans" }}
-          numberOfLines={1}
-          accessibilityRole="header"
-        >
-          Weekly digest
-        </Text>
-        <View style={{ minWidth: 44 + 8 * 2 }} />
-      </View>
-
-      {loading ? (
-        <View className="flex-1 items-center justify-center">
-          <ActivityIndicator color={neon[600]} />
-        </View>
-      ) : (
-        <ScrollView
-          className="flex-1"
-          contentContainerStyle={{ padding: 24, paddingBottom: 48 }}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => {
-                setRefreshing(true);
-                load();
-              }}
-              tintColor={neon[600]}
-            />
-          }
-        >
-          <View className="flex-row items-center justify-between mb-6">
-            <View className="flex-1 mr-3">
-              <Text
-                className="text-sm font-bold text-[#111827] dark:text-white"
-                style={{ fontFamily: "DMSans" }}
-              >
-                Send me a weekly digest
-              </Text>
-              <Text
-                className="text-xs text-[#6b7280] dark:text-[#9ca3af] mt-0.5"
-                style={{ fontFamily: "DMSans" }}
-              >
-                Each Sunday: up to five new videos from channels you save from, summarized.
-              </Text>
-            </View>
-            <Switch
-              value={enabled}
-              onValueChange={toggle}
-              trackColor={{ false: "#d1d5db", true: neon[500] }}
-              thumbColor="white"
-              accessibilityLabel="Send me a weekly digest"
-            />
-          </View>
-
-          {items.length === 0 ? (
-            <Text
-              className="text-sm text-[#6b7280] dark:text-[#9ca3af]"
-              style={{ fontFamily: "DMSans" }}
-            >
-              {!enabled
-                ? "The digest is off."
-                : digestDate
-                  ? "Nothing left in this week's digest."
-                  : "Your first digest is being made. Pull down to check in a few minutes."}
+  function body(w: VideoDigestResponse) {
+    const { recap, items, episodes } = w;
+    const quiet =
+      recap && !recap.saved && !recap.creators.length && !recap.openFirst.length && !items.length;
+    return (
+      <>
+        {recap ? (
+          <View style={{ marginBottom: 10 }}>
+            <Text style={{ fontFamily: FONT, fontSize: 13, lineHeight: 18, color: p.muted }}>
+              {[
+                weekRange(recap.weekStart, recap.weekEnd),
+                recap.saved ? `${recap.saved} ${recap.saved === 1 ? "clip" : "clips"} saved` : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </Text>
-          ) : (
-            <View className="gap-4">
-              {digestDate ? (
-                <Text
-                  className="text-xs font-bold text-[#6b7280] dark:text-[#9ca3af] uppercase tracking-wide"
-                  style={{ fontFamily: "DMSans" }}
+            {recap.intro || quiet ? (
+              <Text
+                style={{
+                  fontFamily: FONT,
+                  fontSize: 16,
+                  lineHeight: 24,
+                  color: p.body,
+                  marginTop: 6,
+                }}
+              >
+                {recap.intro || "A quiet week: nothing saved or opened."}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
+
+        {recap?.topics.length ? (
+          <View style={{ marginBottom: 14 }}>
+            <Heading link="All topics" onLink={() => router.push("/topics")}>
+              Topics
+            </Heading>
+            <View className="flex-row flex-wrap" style={{ gap: 8 }}>
+              {recap.topics.map((t) => (
+                <Chip
+                  key={t.key}
+                  label={`${t.title}, ${t.count} added`}
+                  onPress={() => router.push(`/topics/${encodeURIComponent(t.key)}` as never)}
                 >
-                  {`Week of ${digestDate}`}
-                </Text>
-              ) : null}
-              {items.map((item) => (
-                <DigestCard
-                  key={item.id}
-                  item={item}
-                  busy={busy === item.id}
-                  onKeep={() => keep(item)}
-                  onDismiss={() => dismiss(item)}
-                />
+                  <Text
+                    numberOfLines={1}
+                    style={{ flexShrink: 1, fontFamily: BOLD, fontSize: 14, color: p.lilacLabel }}
+                  >
+                    {t.title}
+                  </Text>
+                  <Text style={{ fontFamily: FONT, fontSize: 14, color: p.lilacLabel }}>
+                    +{t.count}
+                  </Text>
+                </Chip>
               ))}
             </View>
-          )}
-        </ScrollView>
-      )}
-    </SafeAreaView>
-  );
-}
+          </View>
+        ) : null}
 
-function DigestCard({
-  item,
-  busy,
-  onKeep,
-  onDismiss,
-}: {
-  item: VideoDigestItem;
-  busy: boolean;
-  onKeep: () => void;
-  onDismiss: () => void;
-}) {
-  const kept = !!item.keptClipId;
-  const points = item.summaryJson.keyPoints ?? [];
-  return (
-    <View
-      className="border-2 border-black dark:border-[#505050] rounded-lg p-4 bg-[#f9fafb] dark:bg-[#282828]"
-      style={brutalShadowSm()}
-    >
-      <Text
-        className="text-base font-bold text-[#111827] dark:text-white"
-        style={{ fontFamily: "DMSans" }}
-      >
-        {item.title}
-      </Text>
-      {item.channel ? (
-        <Text
-          className="text-xs text-[#6b7280] dark:text-[#9ca3af] mt-0.5"
-          style={{ fontFamily: "DMSans" }}
-        >
-          {item.channel}
-        </Text>
-      ) : null}
-      {item.becauseTitle ? (
-        <Text
-          className="text-xs text-[#6b7280] dark:text-[#9ca3af] mt-0.5"
-          style={{ fontFamily: "DMSans" }}
-          numberOfLines={2}
-        >
-          {`Close to: ${item.becauseTitle}`}
-        </Text>
-      ) : null}
+        {recap?.creators.length ? (
+          <View style={{ marginBottom: 10 }}>
+            <Heading link="All creators" onLink={() => router.push("/creators")}>
+              Creators you added
+            </Heading>
+            {recap.creators.map((c) => (
+              <CreatorRow key={c.mapId} creator={c} />
+            ))}
+          </View>
+        ) : null}
 
-      <Text
-        className="text-sm text-[#1f2937] dark:text-[#f0f0f0] leading-5 mt-3"
-        style={{ fontFamily: "DMSans" }}
-      >
-        {item.summaryJson.summary}
-      </Text>
-      {points.length > 0 ? (
-        <View className="gap-1.5 mt-3">
-          {points.map((point, i) => (
-            <View key={i} className="flex-row gap-2">
-              <Text
-                className="text-sm font-bold"
-                style={{ fontFamily: "DMSans", color: neon[600] }}
-              >
-                {"•"}
-              </Text>
-              <Text
-                className="text-sm text-[#1f2937] dark:text-[#f0f0f0] leading-5 flex-1"
-                style={{ fontFamily: "DMSans" }}
-              >
-                {point}
-              </Text>
-            </View>
-          ))}
+        {recap?.openFirst.length ? (
+          <View style={{ marginBottom: 10 }}>
+            <Heading link="All unread" onLink={() => router.push("/clips?filter=unread" as never)}>
+              Not caught up yet
+            </Heading>
+            {recap.openFirst.map(({ clip, why }) => (
+              <ClipRow key={clip.id} clip={clip} note={why} />
+            ))}
+          </View>
+        ) : null}
+
+        {items.length || episodes.length ? (
+          <View style={{ marginBottom: 10 }}>
+            <Heading>New for you</Heading>
+            {items.map((item) => (
+              <VideoRow
+                key={item.id}
+                item={item}
+                busy={busy === item.id}
+                onSave={() =>
+                  act(item.id, keepDigestItem(item.id), (now) => ({
+                    items: now.items.map((i) =>
+                      i.id === item.id ? { ...i, keptClipId: item.id } : i,
+                    ),
+                  }))
+                }
+                onSkip={() => act(item.id, dismissDigestItem(item.id), without(item.id))}
+              />
+            ))}
+            {episodes.map((e) =>
+              e.kind === "episode" ? (
+                <EpisodeRow
+                  key={e.id}
+                  episode={e}
+                  busy={busy === e.id}
+                  onSave={() => act(e.id, queuePodcastEpisode(e.id), without(e.id))}
+                  onSkip={() => act(e.id, skipPodcastEpisode(e.id), without(e.id))}
+                />
+              ) : null,
+            )}
+          </View>
+        ) : null}
+
+        {making ? (
+          <WorkingLine text="Making your week. It takes a minute or two." />
+        ) : w.enabled && !recap ? (
+          <View style={{ gap: 12 }}>
+            <Text style={{ fontFamily: FONT, fontSize: 16, lineHeight: 24, color: p.body }}>
+              Your first one comes on Sunday.
+            </Text>
+            <MainButton label="Make it now" onPress={makeNow} />
+          </View>
+        ) : null}
+
+        <View className="flex-row items-center" style={{ gap: 12, minHeight: 60, marginTop: 14 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: MEDIUM, fontSize: 15, lineHeight: 20, color: p.text }}>
+              Every Sunday
+            </Text>
+            <Text style={{ fontFamily: FONT, fontSize: 13, lineHeight: 18, color: p.muted }}>
+              What you were into, what to open first, and up to five new videos.
+            </Text>
+          </View>
+          <Switch
+            value={w.enabled}
+            onValueChange={toggle}
+            trackColor={{ false: "#d1d5db", true: neon[500] }}
+            thumbColor="white"
+            accessibilityLabel="Make my week every Sunday"
+          />
         </View>
-      ) : null}
+      </>
+    );
+  }
 
-      <View className="flex-row gap-2 mt-4">
-        <CardButton
-          label={kept ? "Kept" : busy ? "Keeping…" : "Keep"}
-          onPress={onKeep}
-          disabled={kept || busy}
-        />
-        <CardButton label="Watch" onPress={() => Linking.openURL(item.videoUrl)} />
-        {!kept ? <CardButton label="Dismiss" onPress={onDismiss} disabled={busy} /> : null}
-      </View>
-    </View>
-  );
-}
-
-function CardButton({
-  label,
-  onPress,
-  disabled,
-}: {
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-}) {
   return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      className="flex-1 items-center justify-center border-2 border-black dark:border-[#505050] rounded-lg bg-white dark:bg-[#1e1e1e]"
-      style={{ minHeight: 44, opacity: disabled ? 0.5 : 1 }}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: !!disabled }}
-    >
-      <Text
-        className="font-bold text-sm text-[#111827] dark:text-white"
-        style={{ fontFamily: "DMSans" }}
+    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: p.bg }}>
+      <TopBar title="Your week" />
+      <ScrollView
+        contentContainerStyle={{ alignItems: "center", paddingBottom: 48 }}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              void load();
+            }}
+            tintColor={neon[600]}
+          />
+        }
       >
-        {label}
-      </Text>
-    </Pressable>
+        <View style={{ width: "100%", maxWidth: 720, paddingHorizontal: 16, paddingTop: 4 }}>
+          {week ? (
+            body(week)
+          ) : problem ? (
+            <View style={{ gap: 12 }}>
+              <Text style={{ fontFamily: FONT, fontSize: 14, color: p.soft }}>{problem}</Text>
+              <QuietButton label="Retry" onPress={() => void load()} />
+            </View>
+          ) : (
+            <ClipLoader />
+          )}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 }

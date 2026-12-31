@@ -29,6 +29,12 @@ describe("the Original tab", () => {
     ).toEqual({ title: "Post", text: "7 lessons\n\nIn the photos:\n\n1. Niche" });
   });
 
+  it("holds a Reddit thread, and calls it one", () => {
+    const sourceUrl = "https://www.reddit.com/r/a/comments/b1/c/";
+    expect(originalText(clip({ sourceUrl, content: "Q" }))).toEqual({ title: "Thread", text: "Q" });
+    expect(originalText(clip({ content: "Q" }))?.title).toBe("Article");
+  });
+
   it("is not there for a note, whose text is the clip itself", () => {
     expect(originalText(clip({ sourceType: "note", content: "Buy milk" }))).toBeNull();
   });

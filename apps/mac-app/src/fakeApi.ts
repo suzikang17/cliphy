@@ -53,6 +53,38 @@ const voiceNote = clip("clip-voice", {
 const photo = (seed: string, w: number, h: number) =>
   `https://picsum.photos/seed/${seed}/${w}/${h}`;
 
+const redditThread = clip("clip-reddit", {
+  sourceType: "web",
+  videoTitle: "Which kiln should I buy first for a small garage?",
+  sourceUrl: "https://www.reddit.com/r/Pottery/comments/abc123/which_kiln/",
+  author: "claypot",
+  content: [
+    "I have a normal outlet and about two square metres. Mostly mugs, some small bowls.",
+    "u/ovenbird · 148 points\nBuy used, and check your outlet before you fall in love with one. A small 120 V kiln fires mugs fine.",
+    "↳ u/slowglaze · 61 points\nThis. Mine was $400 from a school that was closing.",
+    "↳↳ u/claypot · 9 points\nI hadn't thought of schools. Thank you!",
+    "u/northkiln · 72 points\nGo bigger than you think. Everyone I know outgrew the small one in a year.\n\nThe electrician costs less than a second kiln.",
+    "↳ u/ovenbird · 25 points\nOnly if you fire every week.",
+  ].join("\n\n"),
+  summaryJson: {
+    summary:
+      "Someone with a small garage and a normal outlet asks which kiln to start with. The thread lands on a used 120 V kiln for mugs, checked against the outlet first.",
+    keyPoints: [
+      "Check what your outlet can carry before choosing a kiln.",
+      "Buy used: schools that close sell theirs for a few hundred dollars.",
+    ],
+    timestamps: [],
+    contextSection: {
+      title: "Where they disagree",
+      icon: "",
+      items: [
+        "Some say start small; others say you outgrow it in a year, so pay the electrician once.",
+      ],
+    },
+  },
+  sourceMetadata: { kind: "reddit", siteName: "r/Pottery", commentCount: 5, score: 96 },
+});
+
 const library = [
   clip("clip-image", {
     sourceType: "image",
@@ -79,6 +111,7 @@ const library = [
     excerpt: "Twelve floor plans that give the kitchen the best light in the house.",
     sourceMetadata: { kind: "article", siteName: "Dwell", readingTimeMin: 6 },
   }),
+  redditThread,
   clip("clip-youtube", {
     sourceType: "youtube",
     videoId: "jNQXAC9IVRw",
@@ -189,6 +222,59 @@ const inbox = {
   sources: { digest: true, podcasts: 1, youtube: 0 },
 };
 
+const week = {
+  enabled: true,
+  digestDate: day(0).slice(0, 10),
+  recap: {
+    weekStart: day(-7).slice(0, 10),
+    weekEnd: day(0).slice(0, 10),
+    intro:
+      "You spent the week on how small studios price their work: one clear offer, a price on the page, and saying no early. Alongside it, kitchens and the light in them.",
+    saved: 12,
+    topics: [
+      { key: "pricing", title: "Pricing", count: 5 },
+      { key: "light", title: "Kitchens and light", count: 3 },
+      { key: "studios", title: "Small studios", count: 2 },
+    ],
+    creators: [
+      {
+        mapId: "map-1",
+        platform: "x",
+        handle: "marenholt",
+        name: "Maren Holt",
+        avatarUrl: null,
+        idea: "A small studio lasts by selling one clear thing well, and saying no to the rest.",
+      },
+    ],
+    openFirst: [
+      {
+        clip: library.find((c) => c.id === "clip-web"),
+        why: "Twelve plans, all about north light",
+      },
+      { clip: redditThread, why: "The short answer on buying a first kiln" },
+    ],
+  },
+  items: [
+    {
+      id: "dv-1",
+      videoId: "jNQXAC9IVRw",
+      videoUrl: "https://www.youtube.com/watch?v=jNQXAC9IVRw",
+      title: "How a two-person studio books a full year",
+      channel: "Bench Notes",
+      publishedAt: day(-2),
+      summaryJson: {
+        summary:
+          "Two makers explain how one fixed offer and a waiting list filled their year without a single quote.",
+        keyPoints: ["Publish the price.", "Open bookings twice a year."],
+        timestamps: [],
+      },
+      becauseTitle: null,
+      keptClipId: null,
+    },
+  ],
+  episodes: inbox.suggestions,
+};
+
 const ROUTES: [RegExp, unknown][] = [
   [/^\/api\/queue\/counts$/, { clips: library.length, unread: 3 }],
   [/^\/api\/topics$/, topics],
@@ -226,9 +312,10 @@ const ROUTES: [RegExp, unknown][] = [
   [/^\/api\/maps\/[^/]+$/, { map: maps[0], items: [] }],
   [/^\/api\/summaries$/, { summaries: library }],
   [/^\/api\/summaries\/clip-new$/, { summary: library.find((c) => c.id === "clip-new") }],
+  [/^\/api\/summaries\/clip-reddit$/, { summary: redditThread }],
   [/^\/api\/summaries\/[^/]+$/, { summary: voiceNote }],
   [/^\/api\/clips\/[^/]+\/related$/, { clips: [] }],
-  [/^\/api\/digest$/, { items: [] }],
+  [/^\/api\/digest$/, week],
   [/^\/api\/subscriptions$/, { subscriptions: [] }],
   [/^\/api\/podcasts\/feeds$/, { feeds: [] }],
   [/^\/api\/keys$/, { keys: [] }],

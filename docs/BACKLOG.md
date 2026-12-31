@@ -32,7 +32,6 @@ the Atlas backlog page, or ask the agent) when it gets an owner, a link, or a pl
 - [ ] Templates can choose sections to include or not (was CLIP-65)
 - [ ] Video chat — conversational Q&A about video content — Chat interface on summary page — ask follow-up questions about the video. "What did they say about scaling?" "Explain the part about caching." Uses transc... (was CLIP-93)
 - [ ] Webhook API — on-summary-complete event for custom integrations — Fire a webhook when a summary completes. Payload includes summary, tags, key moments, source URL. Lets power users wire up Zapier, Make, Logseq, Roam, App... (was CLIP-98)
-- [ ] Weekly digest — smart notifications about your content — Push notification or in-app digest: "You saved 5 videos about system design this week — here’s a synthesis." Surfaces patterns in consumption. Drives re-e... (was CLIP-90)
 - [ ] (was CLIP-80)
 - [ ] Full multi-tweet / self-thread capture — free syndication + FixTweet endpoints only return the single root tweet (no forward thread children). Revisit via screenshot-OCR (subproject #2) or a paid path. See ADR 0043.
 - [ ] iOS full-page (PDF) screenshots — render PDF pages → images → vision. Deferred from subproject #2.
@@ -64,3 +63,4 @@ the Atlas backlog page, or ask the agent) when it gets an owner, a link, or a pl
 - [ ] `POST /summaries/:id/enrich` sets a bookmark to `pending` and nothing sets it back to `completed`.
 - [ ] Retry on a failed web or image clip sends it to the video summarizer with no video id.
 - [ ] The weekly digest may suggest a video again after its saved clip was deleted back to a map (ADR 0080).
+- [ ] All clips: a Reddit filter; threads are under Articles (ADR 0082).

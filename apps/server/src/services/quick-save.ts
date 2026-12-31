@@ -1,5 +1,11 @@
 import { cut } from "../lib/cut.js";
-import { MAX_TAGS_PER_SUMMARY, matchAllKeywordTags, type SummaryJson } from "@cliphy/shared";
+import {
+  MAX_TAGS_PER_SUMMARY,
+  cleanRedditUrl,
+  isRedditThread,
+  matchAllKeywordTags,
+  type SummaryJson,
+} from "@cliphy/shared";
 import { jobs } from "../lib/jobs.js";
 import { logger } from "../lib/logger.js";
 import { libraryClips } from "../lib/library.js";
@@ -41,7 +47,8 @@ export type QuickSaveResult =
   | { ok: false; status: 400 | 409 | 429 | 500; body: Record<string, unknown> };
 
 export async function quickSave(input: QuickSaveInput): Promise<QuickSaveResult> {
-  const { userId, url, title } = input;
+  const { userId, title } = input;
+  const url = cleanRedditUrl(input.url);
   const sourceType = detectSourceType(url);
 
   // Videos go through the summarize pipeline (which auto-tags after summarizing).
@@ -64,6 +71,31 @@ export async function quickSave(input: QuickSaveInput): Promise<QuickSaveResult>
       suggestedTags: (existing.suggested_tags as string[]) ?? [],
       duplicate: true,
     };
+  }
+
+  // A Reddit thread is read whole, with its comments, in the background: the
+  // page shows only some of them. Its tags follow.
+  if (isRedditThread(url)) {
+    const { data: row, error } = await supabase
+      .from("clips")
+      .insert({
+        user_id: userId,
+        source_type: sourceType,
+        source_url: url,
+        video_title: title || url,
+        status: "processing",
+        tags: [],
+        ...(input.note && { user_notes: input.note }),
+      })
+      .select("*")
+      .single();
+    if (error || !row) return { ok: false, status: 500, body: { error: "Failed to save clip" } };
+    await jobs.send({
+      id: `extract-${row.id as string}`,
+      name: "clip/extract.requested",
+      data: { clipId: row.id },
+    });
+    return { ok: true, clip: row, tags: [], suggestedTags: [] };
   }
 
   // A post a map already holds is marked saved instead of added again. Its tags

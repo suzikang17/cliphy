@@ -4,8 +4,16 @@ import { logger } from "../lib/logger.js";
 import { supabase } from "../lib/supabase.js";
 import { DIGEST_SIZE, MAX_ATTEMPTS, findCandidates, scoreCandidates } from "../services/digest.js";
 import { sendPush } from "../services/push.js";
+import {
+  gatherWeek,
+  recapLine,
+  storeRecap,
+  topicsAreBehind,
+  writeRecap,
+} from "../services/recap.js";
 import { summarizeTranscript } from "../services/summarizer.js";
 import { TranscriptNotAvailableError, fetchTranscript } from "../services/transcript.js";
+import { groupLibrary } from "./library-topics.js";
 
 const log = logger.child({ fn: "digest" });
 
@@ -32,7 +40,8 @@ export const weeklyDigestCron = jobs.define(
   },
 );
 
-// Worker: builds one person's digest. Also sent when they turn the digest on.
+// Worker: builds one person's week (ADR 0082): the recap first, which needs no
+// new uploads, then the videos. Also sent when they turn it on.
 export const buildDigest = jobs.define(
   {
     id: "build-digest",
@@ -56,14 +65,38 @@ export const buildDigest = jobs.define(
     });
     if (!enabled) return { userId, items: 0, reason: "digest is off" };
 
-    const candidates = await step.run("find-candidates", () => findCandidates(userId));
-    if (candidates.length === 0) return { userId, items: 0, reason: "no new uploads" };
+    const digestDate = await step.run("date", async () => new Date().toISOString().slice(0, 10));
+    // Turned on, or asked for, on a Sunday: the cron's own is not a second one.
+    const alreadyMade = await step.run("already-made", async () => {
+      const { data } = await supabase
+        .from("weekly_recaps")
+        .select("week_end")
+        .eq("user_id", userId)
+        .eq("week_end", digestDate)
+        .maybeSingle();
+      return !!data;
+    });
+    if (alreadyMade) return { userId, items: 0, reason: "made already today" };
 
-    const scored = await step.run("score", () => scoreCandidates(userId, candidates));
+    await step.run("group-topics", async () => {
+      try {
+        return (await topicsAreBehind(userId)) ? await groupLibrary(userId) : null;
+      } catch (err) {
+        // The topics as they were still count most of the week.
+        log.warn("Topics not refreshed", { userId, error: (err as Error).message });
+        return null;
+      }
+    });
+    const recap = await step.run("recap", async () => writeRecap(await gatherWeek(userId)));
+    await step.run("store-recap", () => storeRecap(userId, recap));
+
+    const candidates = await step.run("find-candidates", () => findCandidates(userId));
+    const scored = candidates.length
+      ? await step.run("score", () => scoreCandidates(userId, candidates))
+      : [];
 
     const languageName =
       SUMMARY_LANGUAGES[enabled.language as keyof typeof SUMMARY_LANGUAGES] ?? "English";
-    const digestDate = await step.run("date", async () => new Date().toISOString().slice(0, 10));
 
     let made = 0;
     for (const pick of scored.slice(0, MAX_ATTEMPTS)) {
@@ -111,13 +144,10 @@ export const buildDigest = jobs.define(
       made++;
     }
 
-    if (made > 0) {
+    const body = recapLine(recap, made);
+    if (body) {
       await step.run("notify", () =>
-        sendPush(userId, {
-          title: "Your weekly digest",
-          body: `${made} new video${made === 1 ? "" : "s"} from channels you save from, summarized.`,
-          data: { type: "video_digest" },
-        }),
+        sendPush(userId, { title: "Your week", body, data: { type: "weekly_recap" } }),
       );
     }
 

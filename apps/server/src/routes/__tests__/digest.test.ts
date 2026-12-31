@@ -8,6 +8,9 @@ let db: FakeDb;
 vi.mock("../../lib/supabase.js", () => ({ supabase: { from: (t: string) => db.from(t) } }));
 vi.mock("../../middleware/auth.js", () => passAuth);
 const enqueueVideo = vi.fn();
+const send = vi.fn();
+vi.mock("../../lib/jobs.js", () => ({ jobs: { send: (...a: unknown[]) => send(...a) } }));
+vi.mock("../../lib/storage.js", () => ({ resolveClipImage: async (c: unknown) => c }));
 vi.mock("../../services/enqueue-video.js", () => ({
   enqueueVideo: (...a: unknown[]) => enqueueVideo(...a),
 }));
@@ -39,6 +42,7 @@ describe("GET /digest", () => {
       if (op.table === "user_settings") return { data: { weekly_digest: true } };
       if (op.table === "clips")
         return { data: [{ id: "clip-9", video_title: "Dialing in espresso" }] };
+      if (op.table !== "digest_items") return { data: null };
       if (op.single) return { data: { digest_date: "2026-11-22" } };
       return { data: [row()] };
     });
@@ -62,6 +66,8 @@ describe("GET /digest", () => {
           keptClipId: null,
         },
       ],
+      recap: null,
+      episodes: [],
     });
     const list = db.ops.find((o) => o.table === "digest_items" && !o.single);
     expect(list?.filters).toEqual([
@@ -74,7 +80,92 @@ describe("GET /digest", () => {
   it("says so when no digest has been made yet", async () => {
     db = makeDb(() => ({ data: null }));
     const res = await app().request("/digest");
-    expect(await res.json()).toEqual({ enabled: false, digestDate: null, items: [] });
+    expect(await res.json()).toEqual({
+      enabled: false,
+      digestDate: null,
+      items: [],
+      recap: null,
+      episodes: [],
+    });
+  });
+
+  const recap = {
+    weekStart: "2026-11-22",
+    weekEnd: "2026-11-29",
+    intro: "Mostly pricing.",
+    saved: 4,
+    topics: [
+      { key: "pricing-1", title: "Pricing", count: 3 },
+      { key: "gone-2", title: "Gone", count: 1 },
+    ],
+    creators: [],
+    openFirst: [
+      { clipId: "b", why: "Short" },
+      { clipId: "read-since", why: "x" },
+      { clipId: "a", why: "Clear" },
+    ],
+  };
+  const weekDb = () =>
+    makeDb((op: Op) => {
+      if (op.table === "user_settings") return { data: { weekly_digest: true } };
+      if (op.table === "weekly_recaps") return { data: { recap } };
+      if (op.table === "library_topics")
+        return { data: { topics: [{ key: "pricing-7", title: "Pricing" }] } };
+      if (op.table === "podcast_episodes")
+        return {
+          data: [
+            {
+              id: "e1",
+              title: "Slow work",
+              audio_url: "https://a.test/1.mp3",
+              artwork_url: null,
+              duration_seconds: 60,
+              published_at: null,
+              podcast_feeds: { title: "Desk" },
+            },
+          ],
+        };
+      if (op.table === "clips")
+        return { data: [{ id: "a" }, { id: "b" }].map((c) => ({ ...c, source_type: "web" })) };
+      return op.single ? { data: { digest_date: "2026-11-22" } } : { data: [row()] };
+    });
+
+  it("gives the week's recap, without what was read since, its topics as they are now", async () => {
+    db = weekDb();
+    const body = await (await app().request("/digest")).json();
+    expect(body.recap).toMatchObject({ intro: "Mostly pricing.", saved: 4 });
+    expect(
+      body.recap.openFirst.map((o: { clip: { id: string }; why: string }) => [o.clip.id, o.why]),
+    ).toEqual([
+      ["b", "Short"],
+      ["a", "Clear"],
+    ]);
+    expect(body.recap.topics).toEqual([{ key: "pricing-7", title: "Pricing", count: 3 }]);
+    expect(body.episodes).toEqual([expect.objectContaining({ kind: "episode", id: "e1" })]);
+    const clips = db.ops.find((o) => o.table === "clips");
+    expect(clips?.filters).toContainEqual(["eq", "user_id", "test-user-id"]);
+    expect(clips?.filters).toContainEqual(["is", "read_at", null]);
+  });
+
+  it("leaves out videos from a week before the recap's", async () => {
+    db = weekDb();
+    expect((await (await app().request("/digest")).json()).items).toEqual([]);
+  });
+});
+
+describe("POST /digest/build", () => {
+  it("makes this week's now, for someone who has it on", async () => {
+    db = makeDb(() => ({ data: { weekly_digest: true } }));
+    expect((await post("/digest/build")).status).toBe(202);
+    expect(send).toHaveBeenCalledWith({
+      name: "digest/build.requested",
+      data: { userId: "test-user-id" },
+    });
+  });
+  it("refuses when it is off", async () => {
+    db = makeDb(() => ({ data: { weekly_digest: false } }));
+    expect((await post("/digest/build")).status).toBe(409);
+    expect(send).not.toHaveBeenCalled();
   });
 });
 

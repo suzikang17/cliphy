@@ -354,10 +354,12 @@ queueRoutes.post("/:id/retry", async (c) => {
     return c.json({ error: "Item must be in pending, failed, or completed state to retry" }, 409);
   }
 
-  // A post is read again, not summarized as a video. Saving one costs no slot.
-  if (row.source_type === "tweet") {
+  // A post or a page is read again, not summarized as a video. Saving one costs no slot.
+  if (row.source_type === "tweet" || row.source_type === "web") {
     const post = row as ClipRow;
-    const started = (await readInFull(post, Boolean(post.summary_json))) === "started";
+    const started =
+      (await readInFull(post, row.source_type === "web" || Boolean(post.summary_json))) ===
+      "started";
     return c.json({ summary: toSummary(started ? nowReading(post) : post) });
   }
 

@@ -239,8 +239,7 @@ export const readClip = (id: string) =>
 export const deleteSummary = (id: string) =>
   apiFetch<{ deleted: true }>(`/api/summaries/${id}`, { method: "DELETE" });
 
-// Inbox: unread clips, and new things from the sources to save or skip.
-// Saving and skipping use the digest and podcast calls below.
+// Every unread clip, for Mark all read.
 export const getInbox = () => apiFetch<InboxResponse>(API_ROUTES.INBOX);
 
 export const markRead = (id: string) =>
@@ -295,8 +294,11 @@ export const updateSettings = (body: Partial<UserSettings>) =>
     body: JSON.stringify(body),
   });
 
-// Weekly digest: new uploads from channels the person saves from, summarized
+// Your week: the recap, and new videos and episodes to save or skip
 export const getVideoDigest = () => apiFetch<VideoDigestResponse>("/api/digest");
+
+export const buildWeek = () =>
+  apiFetch<{ building: true }>("/api/digest/build", { method: "POST" });
 
 export const keepDigestItem = (id: string) =>
   apiFetch<{ clipId: string }>(`/api/digest/${id}/keep`, { method: "POST" });

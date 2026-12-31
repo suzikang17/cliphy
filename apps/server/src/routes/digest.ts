@@ -1,12 +1,23 @@
 import { Hono } from "hono";
-import type { VideoDigestItem, VideoDigestResponse, SummaryJson } from "@cliphy/shared";
+import type {
+  LibraryTopic,
+  SummaryJson,
+  VideoDigestItem,
+  VideoDigestResponse,
+  WeekRecap,
+  WeekRecapView,
+} from "@cliphy/shared";
 import type { AppEnv } from "../env.js";
 import { authMiddleware } from "../middleware/auth.js";
 import { libraryClips } from "../lib/library.js";
+import { jobs } from "../lib/jobs.js";
+import { toSummary } from "../lib/mappers.js";
+import { resolveClipImage } from "../lib/storage.js";
 import { supabase } from "../lib/supabase.js";
 import { enqueueVideo } from "../services/enqueue-video.js";
+import { pendingEpisodes } from "../services/pending-episodes.js";
 
-// The weekly digest (ADR 0072): read it, keep a video, or wave one away.
+// "Your week" (ADR 0072, 0082): read it, keep a video, or wave one away.
 
 export const digestRoutes = new Hono<AppEnv>();
 
@@ -14,11 +25,41 @@ digestRoutes.use("*", authMiddleware);
 
 const watchUrl = (videoId: string) => `https://www.youtube.com/watch?v=${videoId}`;
 
-// GET / — the newest digest: its videos that have not been dismissed
+/** The recap as it reads now: its topics by today's keys, its picks still unread. */
+async function currentRecap(userId: string, recap: WeekRecap): Promise<WeekRecapView> {
+  const ids = recap.openFirst.map((o) => o.clipId);
+  const [{ data: clips }, { data: library }] = await Promise.all([
+    ids.length
+      ? libraryClips()
+          .eq("user_id", userId)
+          .in("id", ids)
+          .is("read_at", null)
+          .is("deleted_at", null)
+          .is("archived_at", null)
+      : Promise.resolve({ data: [] }),
+    supabase.from("library_topics").select("topics").eq("user_id", userId).maybeSingle(),
+  ]);
+  const rows = new Map((clips ?? []).map((r) => [r.id as string, r as Record<string, unknown>]));
+  // Grouping again gives topics new keys: found by key, else by name.
+  const now = (library?.topics as LibraryTopic[] | undefined) ?? [];
+  const topics = recap.topics.flatMap((t) => {
+    const found = now.find((n) => n.key === t.key) ?? now.find((n) => n.title === t.title);
+    return found ? [{ ...t, key: found.key }] : [];
+  });
+  const openFirst = await Promise.all(
+    recap.openFirst.flatMap(({ clipId, why }) => {
+      const row = rows.get(clipId);
+      return row ? [resolveClipImage(toSummary(row)).then((clip) => ({ clip, why }))] : [];
+    }),
+  );
+  return { ...recap, topics, openFirst };
+}
+
+// GET / — the newest week: its recap, and its videos that have not been dismissed
 digestRoutes.get("/", async (c) => {
   const userId = c.get("userId");
 
-  const [{ data: settings }, { data: newest }] = await Promise.all([
+  const [{ data: settings }, { data: newest }, { data: week }, episodes] = await Promise.all([
     supabase.from("user_settings").select("weekly_digest").eq("user_id", userId).maybeSingle(),
     supabase
       .from("digest_items")
@@ -27,11 +68,23 @@ digestRoutes.get("/", async (c) => {
       .order("digest_date", { ascending: false })
       .limit(1)
       .maybeSingle(),
+    supabase
+      .from("weekly_recaps")
+      .select("recap")
+      .eq("user_id", userId)
+      .order("week_end", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    pendingEpisodes(userId),
   ]);
   const enabled = settings?.weekly_digest === true;
   const digestDate = (newest?.digest_date as string | undefined) ?? null;
-  if (!digestDate)
-    return c.json({ enabled, digestDate: null, items: [] } satisfies VideoDigestResponse);
+  const stored = (week?.recap as WeekRecap | undefined) ?? null;
+  const recap = stored ? await currentRecap(userId, stored) : null;
+  const answer = (items: VideoDigestItem[]) =>
+    c.json({ enabled, digestDate, items, recap, episodes } satisfies VideoDigestResponse);
+  // A week with no new videos doesn't show the week before's.
+  if (!digestDate || (recap && digestDate < recap.weekEnd)) return answer([]);
 
   const { data: rows, error } = await supabase
     .from("digest_items")
@@ -66,7 +119,20 @@ digestRoutes.get("/", async (c) => {
     becauseTitle: titles.get(r.because_clip_id as string) ?? null,
     keptClipId: (r.kept_clip_id as string | null) ?? null,
   }));
-  return c.json({ enabled, digestDate, items } satisfies VideoDigestResponse);
+  return answer(items);
+});
+
+// POST /build — make this week's now, rather than wait for Sunday
+digestRoutes.post("/build", async (c) => {
+  const userId = c.get("userId");
+  const { data } = await supabase
+    .from("user_settings")
+    .select("weekly_digest")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (data?.weekly_digest !== true) return c.json({ error: "Your week is turned off" }, 409);
+  await jobs.send({ name: "digest/build.requested", data: { userId } });
+  return c.json({ building: true }, 202);
 });
 
 // POST /:id/keep — save the video to the library, through the normal queue

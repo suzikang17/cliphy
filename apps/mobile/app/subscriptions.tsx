@@ -283,7 +283,7 @@ export default function SubscriptionsScreen() {
           Auto-queue new videos from channels, playlists, and your liked videos.
         </Text>
 
-        {/* Weekly digest: new uploads from channels saved from, summarized */}
+        {/* Your week: a look back each Sunday, with new videos summarized */}
         <Pressable
           onPress={() => router.push("/weekly-digest")}
           className="border-2 border-black dark:border-[#505050] rounded-lg p-4 bg-[#f9fafb] dark:bg-[#282828] mb-4"
@@ -291,19 +291,19 @@ export default function SubscriptionsScreen() {
             pressed ? { transform: [{ translateX: 2 }, { translateY: 2 }] } : brutalShadowSm()
           }
           accessibilityRole="button"
-          accessibilityLabel="Weekly digest"
+          accessibilityLabel="Your week"
         >
           <Text
             className="text-sm font-bold text-[#111827] dark:text-white mb-1"
             style={{ fontFamily: "DMSans" }}
           >
-            Weekly digest
+            Your week
           </Text>
           <Text
             className="text-sm text-[#6b7280] dark:text-[#9ca3af]"
             style={{ fontFamily: "DMSans" }}
           >
-            New videos from channels you save from, summarized so you can skip watching.
+            What you were into, what to open first, and new videos from channels you save from.
           </Text>
         </Pressable>
 

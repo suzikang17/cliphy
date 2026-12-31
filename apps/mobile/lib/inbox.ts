@@ -1,10 +1,6 @@
-import type { InboxResponse, InboxSuggestion, Summary } from "@cliphy/shared";
+import type { InboxSuggestion, Summary } from "@cliphy/shared";
+import { isReddit } from "@cliphy/shared";
 import { formatDuration, shortDate } from "./maps";
-
-/** No digest, no podcasts, no YouTube subscriptions: nothing can suggest. */
-export function hasNoSources(sources: InboxResponse["sources"]): boolean {
-  return !sources.digest && sources.podcasts === 0 && sources.youtube === 0;
-}
 
 /** Still being summarized. */
 export function isWorking(clip: Pick<Summary, "status">): boolean {
@@ -14,13 +10,6 @@ export function isWorking(clip: Pick<Summary, "status">): boolean {
 /** The list without one row; the same list when it isn't there. */
 export function withoutId<T extends { id: string }>(list: T[], id: string): T[] {
   return list.some((x) => x.id === id) ? list.filter((x) => x.id !== id) : list;
-}
-
-/** A row put back where it was, after a failed Done/Save/Skip. */
-export function putBack<T extends { id: string }>(list: T[], item: T, index: number): T[] {
-  if (list.some((x) => x.id === item.id)) return list;
-  const at = Math.max(0, Math.min(index, list.length));
-  return [...list.slice(0, at), item, ...list.slice(at)];
 }
 
 /** "now", "5m", "3h", "2d", then a date. */
@@ -47,14 +36,13 @@ function host(url: string | undefined): string | null {
   }
 }
 
-/** Where a clip is from: channel, author or site. */
+/** Where a clip is from: channel, author, subreddit or site. */
 export function clipSource(clip: Summary): string {
+  if (isReddit(clip)) {
+    const name = clip.sourceMetadata?.siteName;
+    return typeof name === "string" ? name : "Reddit";
+  }
   return clip.videoChannel || clip.author || host(clip.sourceUrl) || "";
-}
-
-/** "Lex Fridman · 3h" under a clip's title. */
-export function clipMeta(clip: Summary, now: Date = new Date()): string {
-  return [clipSource(clip), ago(clip.createdAt, now)].filter(Boolean).join(" · ");
 }
 
 /** "Podcast name · 1 h 5 min · 2d" under a suggestion's title. */

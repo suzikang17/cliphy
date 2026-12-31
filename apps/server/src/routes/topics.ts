@@ -6,7 +6,7 @@ import { libraryClips } from "../lib/library.js";
 import { supabase } from "../lib/supabase.js";
 import { jobs } from "../lib/jobs.js";
 import { toClip } from "../lib/mappers.js";
-import { clipInput, type TopicClipRow } from "../functions/library-topics.js";
+import { clipInput, type TopicClipRow } from "../services/clip-input.js";
 import { writePlan } from "../services/map-ai.js";
 
 /** Library topics (ADR 0078): a person's clips grouped by what they say. */

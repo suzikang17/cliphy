@@ -182,3 +182,22 @@ describe("POST /summaries/:id/save, pressed again", () => {
     expect(send).not.toHaveBeenCalled();
   });
 });
+
+describe("an article or a Reddit thread that failed", () => {
+  it("is read again, not summarized as a video", async () => {
+    Object.assign(clip, {
+      source_type: "web",
+      youtube_video_id: null,
+      status: "failed",
+      saved_at: "2026-12-30T10:00:00Z",
+    });
+    const res = await retry();
+    expect(res.status).toBe(200);
+    expect((await res.json()).summary).toMatchObject({ id: "c1", status: "processing" });
+    expect(send).toHaveBeenCalledWith({
+      name: "clip/extract.requested",
+      data: { clipId: "c1", again: true },
+    });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+});

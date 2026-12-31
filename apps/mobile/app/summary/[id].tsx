@@ -15,7 +15,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import type { Summary } from "@cliphy/shared";
-import { neon, formatTimeSaved } from "@cliphy/shared";
+import { formatTimeSaved, isReddit, neon } from "@cliphy/shared";
 import {
   getSummary,
   getRelatedClips,
@@ -24,10 +24,12 @@ import {
   markRead,
   markUnread,
   readClip,
+  retryQueueItem,
   saveClip,
 } from "../../lib/api";
 import { clipGone, clipRead, clipSaved } from "../../lib/clipEvents";
 import { errorText } from "../../lib/errorText";
+import { clipSource } from "../../lib/inbox";
 import {
   clipTab,
   inProgress,
@@ -40,6 +42,7 @@ import {
 } from "../../lib/mapClip";
 import { Section, SummaryContent } from "../../components/SummaryContent";
 import { OriginalText, originalText } from "../../components/OriginalText";
+import { ThreadText } from "../../components/ThreadText";
 import { LessonCard } from "../../components/LessonCard";
 import { ClipCard } from "../../components/ClipCard";
 import { QueueCardSkeleton } from "../../components/Skeleton";
@@ -129,7 +132,10 @@ export default function SummaryDetailScreen() {
   // So is a map's clip whose full summary was asked for here.
   const fullWaiting =
     following && !asking && !gaveUp && !!summary && !summary.summaryJson && inProgress(summary);
-  const waiting = voiceWaiting || fullWaiting;
+  // And a Reddit thread just saved: reading it takes half a minute.
+  const threadWaiting =
+    !!summary && isReddit(summary) && summary.status !== "failed" && !summary.summaryJson;
+  const waiting = voiceWaiting || fullWaiting || threadWaiting;
   // Give up after a minute and a half; reopening the note reads it again. A
   // video may need its transcript fetched first: three minutes, then Retry.
   const maxTries = fullWaiting ? 60 : 30;
@@ -170,9 +176,11 @@ export default function SummaryDetailScreen() {
       ? { icon: "logo-youtube" as const, color: "#ff0000", label: "Watch on YouTube" }
       : summary?.sourceType === "tweet"
         ? { icon: "logo-x" as const, color: undefined, label: "Open on X" }
-        : summary?.sourceType === "podcast"
-          ? { icon: "headset-outline" as const, color: neon[600], label: "Open episode" }
-          : { icon: "open-outline" as const, color: neon[600], label: "Open link" };
+        : summary && isReddit(summary)
+          ? { icon: "logo-reddit" as const, color: "#ff4500", label: "Open on Reddit" }
+          : summary?.sourceType === "podcast"
+            ? { icon: "headset-outline" as const, color: neon[600], label: "Open episode" }
+            : { icon: "open-outline" as const, color: neon[600], label: "Open link" };
 
   // The summary first; what it was made from, in full, a tab away. With
   // nothing summarized yet, the original is all there is to show.
@@ -220,6 +228,13 @@ export default function SummaryDetailScreen() {
       })
       .catch(failed)
       .finally(() => setSaving(false));
+  }
+
+  function retryRead() {
+    setGaveUp(false);
+    retryQueueItem(id)
+      .then((res) => setSummary(res.summary))
+      .catch(failed);
   }
 
   function gone() {
@@ -385,7 +400,12 @@ export default function SummaryDetailScreen() {
                   summary.videoDurationSeconds && summary.videoDurationSeconds > 0
                     ? formatTimeSaved(summary.videoDurationSeconds)
                     : null;
-                const meta = [summary.videoChannel, length].filter(Boolean).join(" · ");
+                const meta = [
+                  isReddit(summary) ? clipSource(summary) : summary.videoChannel,
+                  length,
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
                 return (
                   <View className="flex-row p-3 gap-3">
                     {thumb ? (
@@ -515,6 +535,24 @@ export default function SummaryDetailScreen() {
               </View>
             ) : null}
 
+            {/* A page or a thread that is still being read, or couldn't be. */}
+            {threadWaiting && !gaveUp ? (
+              <View className="mb-3" accessibilityLiveRegion="polite">
+                <WorkingLine text="Reading the thread…" />
+              </View>
+            ) : summary.sourceType === "web" && summary.status === "failed" ? (
+              <View className="mb-3 gap-3">
+                <Text
+                  className="text-sm text-[#374151] dark:text-[#d1d5db]"
+                  style={{ fontFamily: "DMSans" }}
+                  accessibilityRole="alert"
+                >
+                  {summary.errorMessage ?? "Couldn't read this page."}
+                </Text>
+                <QuietButton label="Retry" onPress={retryRead} />
+              </View>
+            ) : null}
+
             {/* A voice note: play it back, and say so while its words are still being worked out. */}
             {summary.sourceType === "voice" ? (
               <View className="mb-3 gap-3">
@@ -574,7 +612,11 @@ export default function SummaryDetailScreen() {
 
           <View className={`px-4 ${original ? "pt-5" : "pt-1"}`}>
             {original && shown === "original" ? (
-              <OriginalText text={original.text} />
+              isReddit(summary) ? (
+                <ThreadText content={original.text} />
+              ) : (
+                <OriginalText text={original.text} />
+              )
             ) : (
               <>
                 {summary.summaryJson?.lesson ? (

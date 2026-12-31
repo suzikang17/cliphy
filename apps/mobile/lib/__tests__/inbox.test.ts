@@ -1,16 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { layer, epic, feature } from "allure-js-commons";
 import type { InboxSuggestion, Summary } from "@cliphy/shared";
-import {
-  ago,
-  clipMeta,
-  clipSource,
-  hasNoSources,
-  isWorking,
-  putBack,
-  suggestionMeta,
-  withoutId,
-} from "../inbox";
+import { ago, clipSource, isWorking, suggestionMeta, withoutId } from "../inbox";
 
 const NOW = new Date("2026-12-30T12:00:00Z");
 
@@ -45,28 +36,17 @@ describe("inbox", () => {
     await feature("Inbox list");
   });
 
-  it("knows when no source can suggest anything", () => {
-    expect(hasNoSources({ digest: false, podcasts: 0, youtube: 0 })).toBe(true);
-    expect(hasNoSources({ digest: true, podcasts: 0, youtube: 0 })).toBe(false);
-    expect(hasNoSources({ digest: false, podcasts: 2, youtube: 0 })).toBe(false);
-    expect(hasNoSources({ digest: false, podcasts: 0, youtube: 1 })).toBe(false);
-  });
-
   it("marks pending and processing clips as working", () => {
     expect(isWorking(clip({ status: "pending" }))).toBe(true);
     expect(isWorking(clip({ status: "processing" }))).toBe(true);
     expect(isWorking(clip())).toBe(false);
   });
 
-  it("removes a row, and puts it back where it was", () => {
+  it("removes a row", () => {
     const list = [clip({ id: "a" }), clip({ id: "b" }), clip({ id: "c" })];
     const without = withoutId(list, "b");
     expect(without.map((c) => c.id)).toEqual(["a", "c"]);
     expect(withoutId(list, "zzz")).toBe(list);
-    expect(putBack(without, list[1], 1).map((c) => c.id)).toEqual(["a", "b", "c"]);
-    expect(putBack(without, list[1], 99).map((c) => c.id)).toEqual(["a", "c", "b"]);
-    // Already back (a reload brought it): not twice.
-    expect(putBack(list, list[1], 0)).toBe(list);
   });
 
   it("says how long ago, briefly", () => {
@@ -85,8 +65,13 @@ describe("inbox", () => {
       "example.com",
     );
     expect(clipSource(clip({ sourceType: "note" }))).toBe("");
-    expect(clipMeta(clip({ videoChannel: "Veritasium" }), NOW)).toBe("Veritasium · 3h");
-    expect(clipMeta(clip({ sourceType: "note" }), NOW)).toBe("3h");
+    const thread = { sourceType: "web", sourceUrl: "https://www.reddit.com/r/a/comments/b1/c/" };
+    expect(clipSource(clip(thread as Partial<Summary>))).toBe("Reddit");
+    expect(
+      clipSource(
+        clip({ ...thread, author: "x", sourceMetadata: { siteName: "r/a" } } as Partial<Summary>),
+      ),
+    ).toBe("r/a");
   });
 
   it("describes a suggestion with its channel, length and age", () => {

@@ -1,3 +1,4 @@
+import { cleanRedditUrl } from "@cliphy/shared";
 import { Hono, type Context } from "hono";
 import type { AppEnv } from "../env.js";
 import { authMiddleware } from "../middleware/auth.js";
@@ -176,6 +177,7 @@ clipsRoutes.post("/", async (c) => {
 
   if (!body.url) return c.json({ error: "url is required" }, 400);
 
+  body.url = cleanRedditUrl(body.url);
   const sourceType = detectSourceType(body.url);
 
   // YouTube → the summarize pipeline (same path as POST /queue), so share-sheet,

@@ -3,14 +3,15 @@ import { RefreshControl, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import type { AccountMap, LibraryTopics } from "@cliphy/shared";
+import type { AccountMap, LibraryTopics, VideoDigestResponse } from "@cliphy/shared";
 import { neon } from "@cliphy/shared";
-import { getInbox, getMaps, getTopics } from "../lib/api";
+import { getMaps, getTopics, getVideoDigest } from "../lib/api";
 import { oneEach } from "../lib/home";
 import { mapSettled } from "../lib/maps";
 import { peekStoredSession } from "../lib/storedSession";
 import { useClips } from "../lib/useClips";
 import { usePoll } from "../lib/usePoll";
+import { homeWeekLine } from "../lib/week";
 import { BAR_SPACE, BottomBar, useBar } from "../components/BottomBar";
 import { ClipboardBanner } from "../components/ClipboardBanner";
 import { ClipLoader } from "../components/ClipLoader";
@@ -32,7 +33,7 @@ export default function HomeScreen() {
   const [initial, setInitial] = useState<string | null>(null);
   const [maps, setMaps] = useState<AccountMap[] | null>(null);
   const [topics, setTopics] = useState<LibraryTopics | null>(null);
-  const [suggested, setSuggested] = useState(0);
+  const [week, setWeek] = useState<VideoDigestResponse | null>(null);
 
   useEffect(() => {
     void peekStoredSession().then((saved) => {
@@ -49,8 +50,8 @@ export default function HomeScreen() {
     getTopics()
       .then(setTopics)
       .catch(() => {});
-    getInbox()
-      .then((r) => setSuggested(r.suggestions.length))
+    getVideoDigest()
+      .then(setWeek)
       .catch(() => {});
   }, []);
   useFocusEffect(load);
@@ -150,19 +151,25 @@ export default function HomeScreen() {
             )}
           </View>
 
-          {suggested > 0 ? (
-            <Tap
-              onPress={() => router.push("/inbox")}
-              className="flex-row items-center"
-              style={{ minHeight: 48, gap: 8, marginTop: 6 }}
-              accessibilityRole="link"
-            >
-              <Text style={{ flex: 1, fontFamily: MEDIUM, fontSize: 15, color: p.text }}>
-                {suggested} new from your podcasts and digest
+          <Tap
+            onPress={() => router.push("/weekly-digest")}
+            className="flex-row items-center"
+            style={{ minHeight: 60, gap: 8, marginTop: 8 }}
+            accessibilityRole="link"
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: BOLD, fontSize: 16, lineHeight: 22, color: p.text }}>
+                Your week
               </Text>
-              <Ionicons name="chevron-forward" size={18} color={p.muted} />
-            </Tap>
-          ) : null}
+              <Text
+                numberOfLines={1}
+                style={{ fontFamily: FONT, fontSize: 13, lineHeight: 18, color: p.muted }}
+              >
+                {homeWeekLine(week)}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={p.muted} />
+          </Tap>
 
           {topics ? (
             <View style={{ marginTop: 10 }}>

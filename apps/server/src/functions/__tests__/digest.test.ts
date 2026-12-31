@@ -37,6 +37,31 @@ vi.mock("../../services/transcript.js", () => ({
   fetchTranscript: (...a: unknown[]) => fetchTranscript(...a),
 }));
 
+const recap = {
+  weekStart: "2026-11-15",
+  weekEnd: "2026-11-22",
+  intro: "",
+  saved: 3,
+  topics: [],
+  creators: [],
+  openFirst: [],
+};
+const writeRecap = vi.fn();
+const storeRecap = vi.fn();
+const topicsAreBehind = vi.fn();
+const groupLibrary = vi.fn();
+vi.mock("../../services/recap.js", () => ({
+  gatherWeek: async () => ({}),
+  recapLine: (r: { saved: number }, videos: number) =>
+    r.saved || videos ? `${r.saved} saved, ${videos} videos` : null,
+  storeRecap: (...a: unknown[]) => storeRecap(...a),
+  topicsAreBehind: (...a: unknown[]) => topicsAreBehind(...a),
+  writeRecap: (...a: unknown[]) => writeRecap(...a),
+}));
+vi.mock("../library-topics.js", () => ({
+  groupLibrary: (...a: unknown[]) => groupLibrary(...a),
+}));
+
 const { buildDigest, weeklyDigestCron } = await import("../digest.js");
 const run = () =>
   (buildDigest as unknown as Handler)({
@@ -69,6 +94,9 @@ beforeEach(() => {
   }));
   summarizeTranscript.mockResolvedValue({ summary: "tl;dr", keyPoints: [], timestamps: [] });
   sendPush.mockResolvedValue({ sent: 1, dead: 0 });
+  writeRecap.mockResolvedValue(recap);
+  topicsAreBehind.mockResolvedValue(false);
+  groupLibrary.mockResolvedValue(4);
 });
 
 describe("build-digest", () => {
@@ -100,8 +128,9 @@ describe("build-digest", () => {
     expect(sendPush).toHaveBeenCalledWith(
       "u1",
       expect.objectContaining({
-        body: "2 new videos from channels you save from, summarized.",
-        data: { type: "video_digest" },
+        title: "Your week",
+        body: "3 saved, 2 videos",
+        data: { type: "weekly_recap" },
       }),
     );
   });
@@ -127,7 +156,8 @@ describe("build-digest", () => {
     expect(fetchTranscript).not.toHaveBeenCalledWith("g");
   });
 
-  it("gives up after nine tries, and stays quiet when nothing could be summarized", async () => {
+  it("gives up after nine tries, and stays quiet when the week holds nothing else", async () => {
+    writeRecap.mockResolvedValue({ ...recap, saved: 0 });
     scoreCandidates.mockResolvedValue(
       Array.from({ length: 12 }, (_, i) => pick(`v${i}`, 0.9 - i / 100)),
     );
@@ -146,10 +176,39 @@ describe("build-digest", () => {
     expect(findCandidates).not.toHaveBeenCalled();
   });
 
-  it("does nothing when the channels have nothing new", async () => {
+  it("makes the week's recap even when the channels have nothing new", async () => {
     findCandidates.mockResolvedValue([]);
-    expect(await run()).toMatchObject({ items: 0, reason: "no new uploads" });
+    expect(await run()).toMatchObject({ items: 0 });
+    expect(storeRecap).toHaveBeenCalledWith("u1", recap);
     expect(scoreCandidates).not.toHaveBeenCalled();
+    expect(sendPush).toHaveBeenCalledWith(
+      "u1",
+      expect.objectContaining({ body: "3 saved, 0 videos" }),
+    );
+  });
+
+  it("groups the topics again only when clips were saved since", async () => {
+    findCandidates.mockResolvedValue([]);
+    await run();
+    expect(groupLibrary).not.toHaveBeenCalled();
+    topicsAreBehind.mockResolvedValue(true);
+    // A grouping that fails leaves the topics as they were.
+    groupLibrary.mockRejectedValue(new Error("busy"));
+    await run();
+    expect(groupLibrary).toHaveBeenCalledWith("u1");
+    expect(storeRecap).toHaveBeenCalledTimes(2);
+  });
+
+  it("makes one a day: turned on on a Sunday, the cron's is left out", async () => {
+    db = makeDb((op: Op) =>
+      op.table === "user_settings"
+        ? { data: settings }
+        : op.table === "weekly_recaps"
+          ? { data: { week_end: "2026-11-22" } }
+          : { data: null },
+    );
+    expect(await run()).toMatchObject({ reason: "made already today" });
+    expect(storeRecap).not.toHaveBeenCalled();
     expect(sendPush).not.toHaveBeenCalled();
   });
 

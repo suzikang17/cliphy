@@ -6,6 +6,7 @@ import { libraryClips } from "../lib/library.js";
 import { supabase } from "../lib/supabase.js";
 import { toSummary } from "../lib/mappers.js";
 import { resolveClipImage } from "../lib/storage.js";
+import { pendingEpisodes } from "../services/pending-episodes.js";
 
 /**
  * The Inbox: clips saved and not opened yet, and new things from the
@@ -37,15 +38,7 @@ inboxRoutes.get("/", async (c) => {
       .order("digest_date", { ascending: false })
       .limit(1)
       .maybeSingle(),
-    supabase
-      .from("podcast_episodes")
-      .select(
-        "id, title, audio_url, artwork_url, duration_seconds, published_at, podcast_feeds(title)",
-      )
-      .eq("user_id", userId)
-      .eq("status", "pending_approval")
-      .order("published_at", { ascending: false })
-      .limit(SUGGESTION_LIMIT),
+    pendingEpisodes(userId, SUGGESTION_LIMIT),
     supabase.from("user_settings").select("weekly_digest").eq("user_id", userId).maybeSingle(),
     supabase
       .from("podcast_feeds")
@@ -92,19 +85,7 @@ inboxRoutes.get("/", async (c) => {
       });
     }
   }
-  for (const e of episodes.data ?? []) {
-    const feed = e.podcast_feeds as unknown as { title?: string } | null;
-    suggestions.push({
-      kind: "episode",
-      id: e.id as string,
-      title: e.title as string,
-      channel: feed?.title ?? null,
-      url: e.audio_url as string,
-      artworkUrl: (e.artwork_url as string | null) ?? null,
-      publishedAt: (e.published_at as string | null) ?? null,
-      durationSeconds: (e.duration_seconds as number | null) ?? null,
-    });
-  }
+  suggestions.push(...episodes);
 
   const body: InboxResponse = {
     unread: await Promise.all(

@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { Alert, RefreshControl, ScrollView, SectionList, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import type { LibraryCounts } from "@cliphy/shared";
 import { neon } from "@cliphy/shared";
 import { getInbox, getLibraryCounts } from "../lib/api";
@@ -32,7 +32,8 @@ const FILTERS: { key: ClipFilter; label: string }[] = [
 export default function ClipsScreen() {
   const p = usePalette();
   const bar = useBar();
-  const clips = useClips();
+  const { filter } = useLocalSearchParams<{ filter?: string }>();
+  const clips = useClips({ start: FILTERS.find((f) => f.key === filter)?.key });
   const [counts, setCounts] = useState<LibraryCounts | null>(null);
 
   const [marking, setMarking] = useState(false);

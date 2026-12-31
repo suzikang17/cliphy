@@ -3,7 +3,7 @@ import { Image, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import type { LibraryTopic, SourceType, Summary } from "@cliphy/shared";
-import { neon } from "@cliphy/shared";
+import { isReddit, neon } from "@cliphy/shared";
 import { rowPicture } from "../lib/home";
 import { clipSource, isWorking } from "../lib/inbox";
 import { clipTitle } from "../lib/topics";
@@ -19,19 +19,30 @@ const ICON: Record<SourceType, { name: ComponentProps<typeof Ionicons>["name"]; 
   voice: { name: "mic-circle-outline", label: "Voice note" },
 };
 
+const REDDIT = { name: "logo-reddit", label: "Reddit" } as const;
+
 /** Where a clip is from, as its logo. */
 export function SourceIcon({
   source,
+  reddit,
   size = 16,
   color,
 }: {
   source: SourceType;
+  /** A web clip that is a Reddit thread. */
+  reddit?: boolean;
   size?: number;
   color?: string;
 }) {
   const p = usePalette();
-  const { name, label } = ICON[source];
-  const own = source === "youtube" ? "#ff0000" : source === "tweet" ? p.text : p.muted;
+  const { name, label } = reddit ? REDDIT : ICON[source];
+  const own = reddit
+    ? "#ff4500"
+    : source === "youtube"
+      ? "#ff0000"
+      : source === "tweet"
+        ? p.text
+        : p.muted;
   return (
     <Ionicons
       name={name}
@@ -47,8 +58,11 @@ export function ClipRow({
   clip,
   onOpen,
   onLongPress,
+  note,
 }: {
   clip: Summary;
+  /** Why it is worth opening, under it. */
+  note?: string;
   onOpen?: () => void;
   onLongPress?: (id: string) => void;
 }) {
@@ -56,6 +70,7 @@ export function ClipRow({
   const router = useRouter();
   const picture = rowPicture(clip);
   const title = clipTitle(clip);
+  const reddit = isReddit(clip);
   const from = clipSource(clip) || ICON[clip.sourceType].label;
   const state = isWorking(clip) ? "Working…" : clip.status === "failed" ? "Error" : null;
   return (
@@ -73,7 +88,7 @@ export function ClipRow({
         minHeight: 60,
       }}
       accessibilityRole="button"
-      accessibilityLabel={[title, from, state, clip.readAt ? null : "unread"]
+      accessibilityLabel={[title, from, state, note, clip.readAt ? null : "unread"]
         .filter(Boolean)
         .join(", ")}
     >
@@ -96,7 +111,7 @@ export function ClipRow({
           }}
           aria-hidden
         >
-          <SourceIcon source={clip.sourceType} size={22} color={p.lilacLabel} />
+          <SourceIcon source={clip.sourceType} reddit={reddit} size={22} color={p.lilacLabel} />
         </View>
       )}
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -107,7 +122,7 @@ export function ClipRow({
           {title}
         </Text>
         <View className="flex-row items-center" style={{ gap: 6, marginTop: 1 }}>
-          <SourceIcon source={clip.sourceType} />
+          <SourceIcon source={clip.sourceType} reddit={reddit} />
           <Text
             numberOfLines={1}
             style={{
@@ -121,6 +136,13 @@ export function ClipRow({
             {[from, state].filter(Boolean).join(" · ")}
           </Text>
         </View>
+        {note ? (
+          <Text
+            style={{ fontFamily: FONT, fontSize: 14, lineHeight: 20, color: p.soft, marginTop: 2 }}
+          >
+            {note}
+          </Text>
+        ) : null}
       </View>
       {clip.readAt ? null : (
         <View

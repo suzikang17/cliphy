@@ -12,13 +12,14 @@ date_evaluated: 2026-12-29
 
 ## Why
 
-Scrapers for whole X accounts and YouTube channels, for account and channel maps (ADR 0078). One account covers other sites later.
+Scrapers for whole X accounts and YouTube channels, for account and channel maps (ADR 0078), and Reddit threads (ADR 0082). One account covers other sites later.
 
 ## Scrapers in use
 
 - `apidojo/tweet-scraper`: $0.40 per 1,000 tweets. Search in date windows for full history.
 - `johnvc/YoutubeTranscripts`: about $0.0025 per transcript; also lists a channel's videos.
 - `streamers/youtube-channel-scraper`: $0.50–1.30 per 1,000 videos; takes an oldest date.
+- `clearpath/reddit-post-comments-bulk-scraper`: $0.003 per thread plus $0.99 per 1,000 comments, about $0.10 for 100. Takes share links and `redd.it`; answers `_status: not_found` for a thread that isn't there. 5 to 10 seconds.
 
 ## Cost notes
 

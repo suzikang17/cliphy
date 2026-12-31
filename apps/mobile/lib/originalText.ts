@@ -1,4 +1,5 @@
 import type { Summary } from "@cliphy/shared";
+import { isReddit } from "@cliphy/shared";
 
 /**
  * What a clip was made from, in full: a video's or episode's transcript, a
@@ -19,7 +20,13 @@ export function originalText(summary: Summary): { title: string; text: string } 
         ? summary.sourceMetadata.mediaText.trim()
         : "";
     return {
-      title: t === "tweet" ? "Post" : t === "image" ? "Text in the picture" : "Article",
+      title: isReddit(summary)
+        ? "Thread"
+        : t === "tweet"
+          ? "Post"
+          : t === "image"
+            ? "Text in the picture"
+            : "Article",
       text: inPhotos ? `${text}\n\nIn the photos:\n\n${inPhotos}` : text,
     };
   }
