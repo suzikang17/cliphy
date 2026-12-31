@@ -9,6 +9,7 @@ import { extractVideoId, PLAN_LIMITS, PRO_FEATURES } from "@cliphy/shared";
 import { toSummary } from "../lib/mappers.js";
 import type { Summary } from "@cliphy/shared";
 import { enqueueVideo } from "../services/enqueue-video.js";
+import { promote } from "../services/save-clip.js";
 import { resolveClipImages } from "../lib/storage.js";
 
 // Columns to select on list/search queries — omits heavy vector + raw transcript columns.
@@ -172,7 +173,12 @@ queueRoutes.post("/batch", requirePro(PRO_FEATURES.BATCH_QUEUE), async (c) => {
       uniqueByVideoId.set(item.videoId, item);
     }
   }
-  const uniqueVideos = [...uniqueByVideoId.values()];
+  const allVideos = [...uniqueByVideoId.values()];
+
+  // The ones a map already holds are marked saved: not added again, not counted.
+  const held = await Promise.all(allVideos.map((v) => promote(userId, "youtube", v.videoId)));
+  const promoted = held.filter((row) => row !== null);
+  const uniqueVideos = allVideos.filter((_, i) => !held[i]);
 
   // Check for existing duplicates in DB
   const videoIds = uniqueVideos.map((v) => v.videoId);
@@ -187,10 +193,15 @@ queueRoutes.post("/batch", requirePro(PRO_FEATURES.BATCH_QUEUE), async (c) => {
   const toInsert = uniqueVideos.filter((v) => !existingSet.has(v.videoId));
 
   if (toInsert.length === 0) {
-    return c.json({
-      summaries: [],
-      skipped: uniqueVideos.length,
-    });
+    if (promoted.length === 0) return c.json({ summaries: [], skipped: uniqueVideos.length });
+    return c.json(
+      {
+        summaries: promoted.map(toSummary),
+        added: promoted.length,
+        skipped: uniqueVideos.length,
+      },
+      201,
+    );
   }
 
   // Rate limit check — atomic batch increment via DB function
@@ -207,6 +218,18 @@ queueRoutes.post("/batch", requirePro(PRO_FEATURES.BATCH_QUEUE), async (c) => {
   });
 
   const allowedCount = (allowed as number) ?? 0;
+
+  if (allowedCount <= 0 && promoted.length > 0) {
+    return c.json(
+      {
+        summaries: promoted.map(toSummary),
+        added: promoted.length,
+        skipped: uniqueVideos.length,
+        rateLimited: true,
+      },
+      201,
+    );
+  }
 
   if (allowedCount <= 0) {
     return c.json(
@@ -270,8 +293,8 @@ queueRoutes.post("/batch", requirePro(PRO_FEATURES.BATCH_QUEUE), async (c) => {
 
   return c.json(
     {
-      summaries: rows.map(toSummary),
-      added: rows.length,
+      summaries: [...promoted, ...rows].map(toSummary),
+      added: promoted.length + rows.length,
       skipped: uniqueVideos.length - rows.length,
       ...(rateLimited && { rateLimited: true }),
     },

@@ -2,9 +2,11 @@ import { extractVideoId } from "@cliphy/shared";
 import { jobs } from "../lib/jobs.js";
 import { toClip, toPinnedItem } from "../lib/mappers.js";
 import { libraryClips } from "../lib/library.js";
+import { externalIdOf } from "../lib/externalId.js";
 import { supabase } from "../lib/supabase.js";
 import { detectSourceType } from "./detectSourceType.js";
 import { extractWebMetadata } from "./extractors/webMetadata.js";
+import { promote } from "./save-clip.js";
 import { pageKey, tagsForPages } from "./page-tags.js";
 
 export interface PinPageInput {
@@ -38,6 +40,11 @@ export async function pinPage({ userId, url, title, note }: PinPageInput) {
   const existing = (matches as Record<string, unknown>[] | null)?.[0] ?? null;
 
   let clipRow = existing as Record<string, unknown> | null;
+  // One only a map holds is saved, as pinning any other page saves it.
+  const externalId = externalIdOf(detectSourceType(url), url);
+  if (!clipRow && externalId) {
+    clipRow = await promote(userId, detectSourceType(url), externalId, note);
+  }
   if (!clipRow) {
     let md: Awaited<ReturnType<typeof extractWebMetadata>>;
     try {

@@ -24,6 +24,8 @@ import { rankTags } from "../services/tagger.js";
 import { requirePro } from "../middleware/require-pro.js";
 import { APIConnectionError, APIError } from "@anthropic-ai/sdk";
 import { chatWithVideo } from "../services/chat.js";
+import { readInFull, nowReading, type ClipRow } from "../services/read-in-full.js";
+import { afterSave } from "../services/save-clip.js";
 import { translateSummaryJson } from "../services/translator.js";
 
 export const summaryRoutes = new Hono<AppEnv>();
@@ -584,6 +586,56 @@ for (const [path, value] of [
     return c.json({ id: data.id, readAt: data.read_at ?? null });
   });
 }
+
+// ── POST /:id/save — put a map's clip in the Library ──────────
+// ── POST /:id/full — summarize it, the first time it is opened ─
+
+async function ownClip(userId: string, id: string): Promise<ClipRow | null> {
+  const { data, error } = await supabase
+    .from("clips")
+    .select("*")
+    .eq("id", id)
+    .eq("user_id", userId)
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return data as ClipRow | null;
+}
+
+const answer = async (row: ClipRow) => ({ summary: await resolveClipImage(toSummary(row)) });
+
+/** Start the full read of a clip that is waiting for one; one that failed waits for a retry. */
+async function openInFull(row: ClipRow): Promise<ClipRow> {
+  if (row.status !== "completed" || row.summary_json) return row;
+  return (await readInFull(row)) === "started" ? nowReading(row) : row;
+}
+
+summaryRoutes.post("/:id/save", async (c) => {
+  const userId = c.get("userId");
+  const id = c.req.param("id");
+  const { data: saved, error } = await supabase
+    .from("clips")
+    .update({ saved_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("user_id", userId)
+    .is("saved_at", null)
+    .is("deleted_at", null)
+    .select("*")
+    .maybeSingle();
+  if (error) return c.json({ error: error.message }, 500);
+  if (saved) return c.json(await answer(await afterSave(saved as ClipRow)));
+
+  const row = await ownClip(userId, id);
+  if (!row) return c.json({ error: "Summary not found" }, 404);
+  // Saved before. Its summary starts here only if that save could not start it.
+  return c.json(await answer(await openInFull(row)));
+});
+
+summaryRoutes.post("/:id/full", async (c) => {
+  const row = await ownClip(c.get("userId"), c.req.param("id"));
+  if (!row) return c.json({ error: "Summary not found" }, 404);
+  return c.json(await answer(await openInFull(row)));
+});
 
 // ── POST /:id/enrich — promote a bookmark to a full clip ──────
 

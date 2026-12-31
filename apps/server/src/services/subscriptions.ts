@@ -3,6 +3,7 @@ import { jobs } from "../lib/jobs.js";
 import { logger } from "../lib/logger.js";
 import { libraryClips } from "../lib/library.js";
 import { supabase } from "../lib/supabase.js";
+import { promote } from "./save-clip.js";
 import {
   fetchChannelVideos,
   fetchLikedVideos,
@@ -305,6 +306,18 @@ export async function pollAndQueueSubscription(subscriptionId: string): Promise<
   let skippedThisRun = 0;
 
   for (const video of newVideos) {
+    // A map already holds it: saved without a count, at the limit too.
+    try {
+      if (await promote(userId, "youtube", video.videoId)) continue;
+    } catch (err) {
+      // They are all marked seen: one that fails must not lose the rest.
+      log.warn("Could not save a map's video", {
+        videoId: video.videoId,
+        error: (err as Error).message,
+      });
+      continue;
+    }
+
     const { data: allowed } = await supabase.rpc("increment_monthly_count", {
       p_user_id: userId,
       p_limit: limit,

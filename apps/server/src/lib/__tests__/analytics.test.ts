@@ -75,6 +75,8 @@ describe("saveKind", () => {
     ["POST", "/api/clips/quick", "quick"],
     ["POST", "/api/notes", "note"],
     ["POST", "/api/notes/voice", "voice"],
+    ["POST", "/api/summaries/abc/save", "map"],
+    ["POST", "/api/summaries/abc/full", null],
     ["GET", "/api/queue", null],
     ["POST", "/api/queue/abc/retry", null],
     ["POST", "/api/notes/voice/upload-url", null],

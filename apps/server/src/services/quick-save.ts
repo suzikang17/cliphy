@@ -2,10 +2,12 @@ import { MAX_TAGS_PER_SUMMARY, matchAllKeywordTags, type SummaryJson } from "@cl
 import { jobs } from "../lib/jobs.js";
 import { logger } from "../lib/logger.js";
 import { libraryClips } from "../lib/library.js";
+import { externalIdOf } from "../lib/externalId.js";
 import { supabase } from "../lib/supabase.js";
 import { detectSourceType } from "./detectSourceType.js";
 import { enqueueVideo } from "./enqueue-video.js";
 import { enrichClip } from "./enrich.js";
+import { promote } from "./save-clip.js";
 import { isTaggerConfigured, mergeTags, rankTags, tagClip } from "./tagger.js";
 import { tagsForPages } from "./page-tags.js";
 
@@ -60,6 +62,19 @@ export async function quickSave(input: QuickSaveInput): Promise<QuickSaveResult>
       tags: (existing.tags as string[]) ?? [],
       suggestedTags: (existing.suggested_tags as string[]) ?? [],
       duplicate: true,
+    };
+  }
+
+  // A post a map already holds is marked saved instead of added again. Its tags
+  // follow in the background.
+  const externalId = externalIdOf(sourceType, url);
+  const held = externalId ? await promote(userId, sourceType, externalId, input.note) : null;
+  if (held) {
+    return {
+      ok: true,
+      clip: held,
+      tags: (held.tags as string[]) ?? [],
+      suggestedTags: (held.suggested_tags as string[]) ?? [],
     };
   }
 

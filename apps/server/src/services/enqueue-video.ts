@@ -7,6 +7,8 @@ import {
 import { jobs } from "../lib/jobs.js";
 import { supabase } from "../lib/supabase.js";
 import { MAX_LENGTHS } from "../lib/validation.js";
+import type { ClipRow } from "./read-in-full.js";
+import { afterSave } from "./save-clip.js";
 
 export interface EnqueueVideoInput {
   userId: string;
@@ -63,7 +65,8 @@ export async function enqueueVideo(input: EnqueueVideoInput): Promise<EnqueueVid
     };
   }
 
-  // One trip to the database (migration 049, `enqueue_video`): the windowed
+  // One trip to the database (migrations 049 and 061, `enqueue_video`): a clip
+  // only a map holds is marked saved; else the windowed
   // duplicate check (same user + video + active within the window, which
   // collapses the share sheet firing 2-3× without blocking a later
   // re-summarize), the monthly limit (plan + recurring bonus, then the one-off
@@ -86,6 +89,7 @@ export async function enqueueVideo(input: EnqueueVideoInput): Promise<EnqueueVid
   const saved = data as
     | { outcome: "duplicate" }
     | { outcome: "limited"; limit: number; plan: string }
+    | { outcome: "promoted"; row: ClipRow; position: number }
     | { outcome: "ok"; row: Record<string, unknown>; position: number }
     | null;
 
@@ -106,6 +110,11 @@ export async function enqueueVideo(input: EnqueueVideoInput): Promise<EnqueueVid
         plan: saved.plan,
       },
     };
+  }
+  // A map already held this video: it is saved now, uncounted, and may have its
+  // summary already.
+  if (saved.outcome === "promoted") {
+    return { ok: true, row: await afterSave(saved.row), position: saved.position };
   }
   const { row } = saved;
 

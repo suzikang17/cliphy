@@ -11,7 +11,9 @@ import { signImageUrl } from "../lib/storage.js";
 import { findRelatedClips } from "../services/related.js";
 import { createImageClip } from "../services/imageClip.js";
 import { enqueueVideo } from "../services/enqueue-video.js";
+import { externalIdOf } from "../lib/externalId.js";
 import { quickSave } from "../services/quick-save.js";
+import { promote } from "../services/save-clip.js";
 import { checkRateLimit } from "../lib/rateLimit.js";
 import {
   downloadPublicImage,
@@ -192,6 +194,13 @@ clipsRoutes.post("/", async (c) => {
     .is("deleted_at", null)
     .maybeSingle();
   if (existing) return c.json({ error: "DUPLICATE", message: "Clip already saved" }, 409);
+
+  // A post a map already holds is marked saved instead of added again.
+  const externalId = externalIdOf(sourceType, body.url);
+  if (externalId) {
+    const held = await promote(userId, sourceType, externalId, userNote || undefined);
+    if (held) return c.json({ clip: toClip(held) }, 201);
+  }
 
   // Bookmark tier: head-only metadata, no Readability, no Claude. Still
   // embedded below, or the bookmark would be invisible to semantic search.

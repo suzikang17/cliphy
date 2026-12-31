@@ -70,6 +70,8 @@ export function saveKind(method: string, path: string): string | null {
   // A link (article, post) or a picture: the same route takes both.
   if (route === "/clips") return "clip";
   if (route === "/clips/quick") return "quick";
+  // A clip a map found.
+  if (/^\/summaries\/[^/]+\/save$/.test(route)) return "map";
   if (route === "/notes") return "note";
   if (route === "/notes/voice") return "voice";
   return null;

@@ -30,7 +30,9 @@ const ALLOWED: Record<string, string> = {
   "services/imageClip.ts": "inserts a clip",
   "services/pin-page.ts": "inserts a clip",
   "services/quick-save.ts": "inserts a clip",
+  "services/read-in-full.ts": "one clip by id",
   "services/related.ts": "one clip by id",
+  "services/save-clip.ts": "one clip by id",
   "services/subscriptions.ts": "inserts a clip",
 };
 
