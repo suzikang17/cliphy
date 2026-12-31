@@ -7,7 +7,7 @@ import { supabase } from "../lib/supabase.js";
 import { jobs } from "../lib/jobs.js";
 import { extractVideoId, PLAN_LIMITS, PRO_FEATURES } from "@cliphy/shared";
 import { toSummary } from "../lib/mappers.js";
-import type { Summary } from "@cliphy/shared";
+import type { LibraryCounts, SourceType, Summary } from "@cliphy/shared";
 import { enqueueVideo } from "../services/enqueue-video.js";
 import { nowReading, readInFull, type ClipRow } from "../services/read-in-full.js";
 import { giveBackToMap } from "../services/remove-clip.js";
@@ -16,7 +16,7 @@ import { resolveClipImages } from "../lib/storage.js";
 
 // Columns to select on list/search queries — omits heavy vector + raw transcript columns.
 const CLIP_LIST_COLS =
-  "id, user_id, youtube_video_id, source_type, source_url, content, author, published_at, source_metadata, hero_image_url, excerpt, category, suggested_tags, video_title, video_url, video_channel, video_duration_seconds, status, summary_json, summary_language, translations, error_message, tags, user_notes, deleted_at, created_at, updated_at, saved_at";
+  "id, user_id, youtube_video_id, source_type, source_url, content, author, published_at, source_metadata, hero_image_url, excerpt, category, suggested_tags, video_title, video_url, video_channel, video_duration_seconds, status, summary_json, summary_language, translations, error_message, tags, user_notes, deleted_at, created_at, updated_at, saved_at, read_at";
 
 // ─── Routes ────────────────────────────────────────────────
 
@@ -48,11 +48,23 @@ function lean(item: Summary): Summary {
 /** Most clips one page may ask for. */
 const MAX_PAGE = 100;
 
+const SOURCES: ReadonlySet<string> = new Set<SourceType>([
+  "youtube",
+  "tweet",
+  "podcast",
+  "web",
+  "image",
+  "note",
+  "voice",
+]);
+
 // GET / — List user's queue items, newest first.
 //   ?lean=1      the light list (the phone's Library)
 //   ?limit=N     one page of N (with ?offset=); the answer adds nextOffset,
 //                null on the last page. Without limit: every clip, as before.
 //   ?category=X  only clips of that category
+//   ?source=X    only clips from there (a SourceType; anything else is ignored)
+//   ?unread=1    only clips not opened yet
 queueRoutes.get("/", async (c) => {
   const userId = c.get("userId");
   const leanList = c.req.query("lean") === "1";
@@ -63,6 +75,9 @@ queueRoutes.get("/", async (c) => {
 
   let query = libraryClips(CLIP_LIST_COLS).eq("user_id", userId).is("deleted_at", null);
   if (category) query = query.eq("category", category);
+  const source = c.req.query("source");
+  if (source && SOURCES.has(source)) query = query.eq("source_type", source);
+  if (c.req.query("unread") === "1") query = query.is("read_at", null).is("archived_at", null);
   query = query.order("saved_at", { ascending: false }).order("id", { ascending: false });
   // One more than the page, to know whether another follows.
   if (limit) query = query.range(offset, offset + limit);
@@ -80,6 +95,21 @@ queueRoutes.get("/", async (c) => {
   const items = await resolveClipImages(leanList ? all.map(lean) : all);
   if (limit == null) return c.json({ items });
   return c.json({ items, nextOffset: more ? offset + limit : null });
+});
+
+// GET /counts — how many clips the Library has, and how many are unread.
+queueRoutes.get("/counts", async (c) => {
+  const count = () =>
+    libraryClips("id", { count: "exact", head: true })
+      .eq("user_id", c.get("userId"))
+      .is("deleted_at", null);
+  const [clips, unread] = await Promise.all([
+    count(),
+    count().is("read_at", null).is("archived_at", null),
+  ]);
+  if (clips.error || unread.error) return c.json({ error: "Failed to count clips" }, 500);
+  const body: LibraryCounts = { clips: clips.count ?? 0, unread: unread.count ?? 0 };
+  return c.json(body);
 });
 
 // GET /:id — Get specific queue item

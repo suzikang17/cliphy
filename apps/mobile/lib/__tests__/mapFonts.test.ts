@@ -12,7 +12,15 @@ const SCREENS = [
   "app/maps/[id]/[idea].tsx",
   "app/maps/[id]/chat.tsx",
   "app/topics/[key].tsx",
-  "app/(tabs)/inbox.tsx",
+  "app/inbox.tsx",
+  "app/home.tsx",
+  "app/clips.tsx",
+  "app/search.tsx",
+  "app/creators.tsx",
+  "app/topics/index.tsx",
+  "components/BottomBar.tsx",
+  "components/ClipRow.tsx",
+  "components/ClipboardBanner.tsx",
 ];
 const read = (f: string) => readFileSync(path.join(__dirname, "../..", f), "utf8");
 
@@ -25,6 +33,6 @@ describe("map, topic and inbox text", () => {
     const sizes = new Set(
       SCREENS.flatMap((f) => [...read(f).matchAll(/fontSize: (\d+)/g)].map((m) => Number(m[1]))),
     );
-    expect([...sizes].filter((s) => ![12, 13, 14, 16, 18, 22].includes(s))).toEqual([]);
+    expect([...sizes].filter((s) => ![12, 13, 14, 15, 16, 18, 20, 22].includes(s))).toEqual([]);
   });
 });

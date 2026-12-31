@@ -25,8 +25,10 @@ import type {
   LibraryTopic,
   LibraryTopics,
   InboxResponse,
+  LibraryCounts,
 } from "@cliphy/shared";
 import { API_ROUTES } from "@cliphy/shared";
+import type { ClipQuery } from "./home";
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "";
 
@@ -152,15 +154,20 @@ export const getQueuePage = ({
   offset,
   limit,
   category,
+  source,
+  unread,
 }: {
   offset: number;
   limit: number;
-  category?: string | null;
-}) =>
+} & ClipQuery) =>
   apiFetch<{ items: Summary[]; nextOffset: number | null }>(
     `/api/queue?lean=1&limit=${limit}&offset=${offset}` +
-      (category ? `&category=${encodeURIComponent(category)}` : ""),
+      (category ? `&category=${encodeURIComponent(category)}` : "") +
+      (source ? `&source=${source}` : "") +
+      (unread ? "&unread=1" : ""),
   );
+
+export const getLibraryCounts = () => apiFetch<LibraryCounts>("/api/queue/counts");
 
 export const addToQueue = (body: { videoUrl: string; videoTitle?: string }) =>
   apiFetch<{ summary: Summary; position: number }>("/api/queue", {

@@ -27,8 +27,9 @@ import {
   createApiKey,
   getSettings,
   updateSettings,
-} from "../../lib/api";
-import { brutalShadowSm, getTheme } from "../../lib/theme";
+} from "../lib/api";
+import { brutalShadowSm, getTheme } from "../lib/theme";
+import { TopBar } from "../components/mapsUi";
 import { neon, SHORTCUT_INSTALL_URL } from "@cliphy/shared";
 
 const YOUTUBE_NON_CHANNEL_PATHS =
@@ -247,6 +248,7 @@ export default function SubscriptionsScreen() {
   if (loading) {
     return (
       <SafeAreaView edges={["top"]} className="flex-1 bg-white dark:bg-[#1e1e1e]">
+        <TopBar title="Following" />
         <View className="flex-1 items-center justify-center">
           <ActivityIndicator color={neon[600]} />
         </View>
@@ -259,6 +261,7 @@ export default function SubscriptionsScreen() {
 
   return (
     <SafeAreaView edges={["top"]} className="flex-1 bg-white dark:bg-[#1e1e1e]">
+      <TopBar title="Following" />
       <ScrollView
         className="flex-1"
         contentContainerStyle={{ padding: 24, paddingBottom: 48 }}
@@ -273,12 +276,6 @@ export default function SubscriptionsScreen() {
           />
         }
       >
-        <Text
-          className="text-2xl font-bold text-[#111827] dark:text-white mb-1"
-          style={{ fontFamily: "DMSans" }}
-        >
-          Auto-Subscriptions
-        </Text>
         <Text
           className="text-sm text-[#6b7280] dark:text-[#9ca3af] mb-6"
           style={{ fontFamily: "DMSans" }}

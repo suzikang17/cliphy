@@ -102,7 +102,7 @@ export default function MapIdeaScreen() {
       ) : (
         <ScrollView
           ref={scroller}
-          contentContainerStyle={{ padding: 16, paddingBottom: 24, gap: 18 }}
+          contentContainerStyle={{ padding: 16, paddingBottom: 128, gap: 18 }}
         >
           <View>
             <Text

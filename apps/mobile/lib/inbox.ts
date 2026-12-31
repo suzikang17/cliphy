@@ -1,17 +1,6 @@
 import type { InboxResponse, InboxSuggestion, Summary } from "@cliphy/shared";
 import { formatDuration, shortDate } from "./maps";
 
-/** What waits in the Inbox: unread clips plus suggestions. */
-export function inboxCount(data: Pick<InboxResponse, "unread" | "suggestions"> | null): number {
-  return data ? data.unread.length + data.suggestions.length : 0;
-}
-
-/** The bottom bar's badge: nothing at 0, "99+" past 99. */
-export function badgeText(count: number): string {
-  if (count <= 0) return "";
-  return count > 99 ? "99+" : String(count);
-}
-
 /** No digest, no podcasts, no YouTube subscriptions: nothing can suggest. */
 export function hasNoSources(sources: InboxResponse["sources"]): boolean {
   return !sources.digest && sources.podcasts === 0 && sources.youtube === 0;
@@ -77,26 +66,4 @@ export function suggestionMeta(s: InboxSuggestion, now: Date = new Date()): stri
   ]
     .filter(Boolean)
     .join(" · ");
-}
-
-// The bottom bar's count, from the Inbox screen's last load.
-type CountListener = (count: number) => void;
-let lastCount = 0;
-const countListeners = new Set<CountListener>();
-
-export function setInboxCount(count: number): void {
-  if (count === lastCount) return;
-  lastCount = count;
-  for (const l of countListeners) l(count);
-}
-
-export function getInboxCount(): number {
-  return lastCount;
-}
-
-export function onInboxCount(listener: CountListener): () => void {
-  countListeners.add(listener);
-  return () => {
-    countListeners.delete(listener);
-  };
 }

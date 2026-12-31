@@ -3,16 +3,11 @@ import { layer, epic, feature } from "allure-js-commons";
 import type { InboxSuggestion, Summary } from "@cliphy/shared";
 import {
   ago,
-  badgeText,
   clipMeta,
   clipSource,
-  getInboxCount,
   hasNoSources,
-  inboxCount,
   isWorking,
-  onInboxCount,
   putBack,
-  setInboxCount,
   suggestionMeta,
   withoutId,
 } from "../inbox";
@@ -48,18 +43,6 @@ describe("inbox", () => {
     await layer("unit");
     await epic("Inbox");
     await feature("Inbox list");
-  });
-
-  it("counts unread clips plus suggestions", () => {
-    expect(inboxCount(null)).toBe(0);
-    expect(inboxCount({ unread: [clip(), clip({ id: "c2" })], suggestions: [episode] })).toBe(3);
-  });
-
-  it("shows nothing at zero and caps the badge at 99+", () => {
-    expect(badgeText(0)).toBe("");
-    expect(badgeText(7)).toBe("7");
-    expect(badgeText(99)).toBe("99");
-    expect(badgeText(100)).toBe("99+");
   });
 
   it("knows when no source can suggest anything", () => {
@@ -122,17 +105,5 @@ describe("inbox", () => {
         NOW,
       ),
     ).toBe("");
-  });
-
-  it("tells the bottom bar the count when it changes", () => {
-    const seen: number[] = [];
-    const off = onInboxCount((n) => seen.push(n));
-    setInboxCount(4);
-    setInboxCount(4);
-    setInboxCount(2);
-    off();
-    setInboxCount(9);
-    expect(seen).toEqual([4, 2]);
-    expect(getInboxCount()).toBe(9);
   });
 });

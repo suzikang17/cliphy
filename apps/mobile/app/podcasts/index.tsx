@@ -21,6 +21,7 @@ import {
 } from "../../lib/api";
 import { PodcastFeedCard } from "../../components/PodcastFeedCard";
 import { FeedSettingsModal } from "../../components/FeedSettingsModal";
+import { TopBar } from "../../components/mapsUi";
 
 export default function PodcastsScreen() {
   const router = useRouter();
@@ -119,6 +120,7 @@ export default function PodcastsScreen() {
   if (loading) {
     return (
       <SafeAreaView edges={["top"]} className="flex-1 bg-white dark:bg-[#1e1e1e]">
+        <TopBar title="Podcasts" />
         <View className="flex-1 items-center justify-center">
           <ActivityIndicator color={neon[600]} />
         </View>
@@ -128,6 +130,7 @@ export default function PodcastsScreen() {
 
   return (
     <SafeAreaView edges={["top"]} className="flex-1 bg-white dark:bg-[#1e1e1e]">
+      <TopBar title="Podcasts" />
       <FlatList
         data={feeds}
         keyExtractor={(item) => item.id}
@@ -144,13 +147,7 @@ export default function PodcastsScreen() {
         }
         ListHeaderComponent={
           <View className="mb-4">
-            <View className="flex-row items-center justify-between mb-1">
-              <Text
-                className="text-2xl font-bold text-[#111827] dark:text-white"
-                style={{ fontFamily: "DMSans" }}
-              >
-                Podcasts
-              </Text>
+            <View className="flex-row items-center justify-end mb-3">
               <Text
                 onPress={promptAddFeed}
                 className="text-sm font-bold text-[#111827] dark:text-white border-2 border-black dark:border-[#505050] px-3 py-1.5"

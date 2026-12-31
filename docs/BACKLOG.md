@@ -55,6 +55,7 @@ the Atlas backlog page, or ask the agent) when it gets an owner, a link, or a pl
 - [ ] Merge groups: optional "also re-tag saved clips" (library-wide tag merge with confirmation).
 - [ ] Upgrade `@anthropic-ai/sdk` from 0.39 to 1.x (strict tools, structured outputs, effort, refusal fallbacks); summaries and lessons validate model output by hand because the installed SDK predates them.
 - [ ] Invented failure copy (Library, summaries, subscriptions, the Vite web app, the extension) still needs the same treatment: system message or "Error".
+- [ ] The clip list (`GET /queue`) ignores `archived_at`, so an archived clip comes back after a refresh. Decide where archived clips are seen before hiding them.
 - [ ] Share sheet: after the next App Store build reaches every phone, drop the older-build bridge in `apps/mobile/modules/cliphy-share-store/index.ts` (the extra `configure` argument and `setCoachOn`).
 - [ ] Digest: show the pictures to the model (it only gets a count); run long ranges as a background job; keep the last digest so reopening does not read again.
 - [ ] Voice notes: set `DEEPGRAM_API_KEY` in Vercel (owner); nothing is transcribed until then. Then try a real note on the phone after the new build.

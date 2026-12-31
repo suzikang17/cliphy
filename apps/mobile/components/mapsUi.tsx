@@ -20,6 +20,7 @@ import { getColorMode } from "../lib/theme";
 import { askName } from "../lib/mapChat";
 import { itemTarget, keepNote } from "../lib/mapClip";
 import { avatarColor, initials } from "../lib/maps";
+import { Glass } from "./Glass";
 
 /**
  * The lighter look of maps and topics: white cards with a 1px grey line,
@@ -69,19 +70,14 @@ export function useOpenItem() {
  * The three cuts of the font, each picked by name: the iPhone ignores
  * a weight set on "DMSans" and shows regular text.
  *
- * Sizes: 22 a page's name (bold) · 18 the thesis (medium) · 16 a card's title
- * (bold) and chat · 14 body · 13 details, grey · 12 section labels (bold, capitals).
+ * Sizes: 22 the name on top of a page (bold) · 20 a creator's sections (bold) ·
+ * 18 the name in the header (bold) · 16 a section or a card's title (bold), and
+ * what is read at length · 15 a row's title (medium) · 14 body and buttons ·
+ * 13 details, grey · 12 section labels (bold, capitals).
  */
 export const FONT = "DMSans";
 export const MEDIUM = "DMSans-Medium";
 export const BOLD = "DMSans-Bold";
-const ICON_BUTTON: ViewStyle = {
-  width: 44,
-  height: 44,
-  justifyContent: "center",
-  alignItems: "center",
-};
-
 /**
  * A Pressable that dims while pressed. Its style is a plain one on purpose:
  * on the phone, NativeWind drops a style given as a function
@@ -110,13 +106,13 @@ export function Tap({
   );
 }
 
-/** Back on the left; a quiet line of context; share and more on the right. */
+/** Back on the left, the page's name in the middle, share or more on the right. */
 export function TopBar({
   title,
   onShare,
   onMore,
 }: {
-  title?: string | null;
+  title?: ReactNode;
   onShare?: () => void;
   onMore?: () => void;
 }) {
@@ -124,45 +120,60 @@ export function TopBar({
   const p = usePalette();
   return (
     <View
-      className="flex-row items-center px-1"
-      style={{ minHeight: 48, borderBottomWidth: 1, borderBottomColor: p.cardLine }}
+      className="flex-row items-center"
+      style={{ minHeight: 56, paddingHorizontal: 12, gap: 8, zIndex: 1 }}
     >
-      <Pressable
-        onPress={() => router.back()}
-        style={ICON_BUTTON}
-        accessibilityRole="button"
-        accessibilityLabel="Go back"
-      >
-        <Ionicons name="chevron-back" size={24} color={neon[600]} />
-      </Pressable>
-      <Text
-        className="flex-1"
-        numberOfLines={1}
-        style={{ fontFamily: FONT, fontSize: 13, color: p.muted }}
-      >
-        {title ?? ""}
-      </Text>
-      {onShare ? (
-        <Pressable
-          onPress={onShare}
-          style={ICON_BUTTON}
-          accessibilityRole="button"
-          accessibilityLabel="Share"
-        >
-          <Ionicons name="share-outline" size={22} color={p.soft} />
-        </Pressable>
-      ) : null}
+      <HeaderButton
+        icon="chevron-back"
+        label="Go back"
+        onPress={() => (router.canGoBack() ? router.back() : router.replace("/home"))}
+      />
+      <View style={{ flex: 1, minWidth: 0, alignItems: "center" }}>
+        {typeof title === "string" ? (
+          <Text
+            numberOfLines={1}
+            style={{ fontFamily: BOLD, fontSize: 18, lineHeight: 24, color: p.text }}
+            accessibilityRole="header"
+          >
+            {title}
+          </Text>
+        ) : (
+          title
+        )}
+      </View>
       {onMore ? (
-        <Pressable
-          onPress={onMore}
-          style={ICON_BUTTON}
-          accessibilityRole="button"
-          accessibilityLabel="More"
-        >
-          <Ionicons name="ellipsis-horizontal" size={22} color={p.soft} />
-        </Pressable>
-      ) : null}
+        <HeaderButton icon="ellipsis-horizontal" label="More" onPress={onMore} />
+      ) : onShare ? (
+        <HeaderButton icon="share-outline" label="Share" onPress={onShare} />
+      ) : (
+        // As wide as Back, so the name stays in the middle.
+        <View style={{ width: 44 }} />
+      )}
     </View>
+  );
+}
+
+function HeaderButton({
+  icon,
+  label,
+  onPress,
+}: {
+  icon: ComponentProps<typeof Ionicons>["name"];
+  label: string;
+  onPress: () => void;
+}) {
+  const p = usePalette();
+  return (
+    <Glass style={{ width: 44, height: 44, borderRadius: 22 }}>
+      <Tap
+        onPress={onPress}
+        style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+      >
+        <Ionicons name={icon} size={22} color={p.text} />
+      </Tap>
+    </Glass>
   );
 }
 
@@ -333,51 +344,65 @@ export function QuietButton({ label, onPress }: { label: string; onPress: () => 
 }
 
 /**
- * The way to ask a map's account: the chat's own message box, pinned to the
- * bottom of the map and of each of its ideas. It opens the chat, ready to type.
+ * The way to ask a creator: a glass box floating at the bottom of their page
+ * and of each of their ideas, with search beside it. It opens the chat, ready
+ * to type.
  */
 export function AskBar({ id, name, handle }: { id: string; name: string | null; handle: string }) {
   const p = usePalette();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
+  const bottom = Math.max(useSafeAreaInsets().bottom, 16);
   const label = `Ask ${askName(name, handle)}…`;
   return (
     <View
+      pointerEvents="box-none"
       style={{
-        paddingHorizontal: 16,
-        paddingTop: 8,
-        paddingBottom: Math.max(insets.bottom, 8),
-        borderTopWidth: 1,
-        borderTopColor: p.cardLine,
-        backgroundColor: p.bg,
+        position: "absolute",
+        left: 16,
+        right: 16,
+        bottom,
+        flexDirection: "row",
+        justifyContent: "center",
+        gap: 10,
       }}
     >
-      <Tap
-        onPress={() =>
-          router.push({
-            pathname: "/maps/[id]/chat",
-            params: { id, name: name ?? "", handle, focus: "1" },
-          } as never)
-        }
-        style={{
-          minHeight: 44,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 8,
-          paddingHorizontal: 14,
-          borderWidth: 1,
-          borderColor: p.control,
-          borderRadius: 22,
-          backgroundColor: p.card,
-        }}
-        accessibilityRole="button"
-        accessibilityLabel={label}
-      >
-        <Ionicons name="chatbubble-ellipses-outline" size={18} color={neon[600]} />
-        <Text numberOfLines={1} style={{ flex: 1, fontFamily: FONT, fontSize: 16, color: p.muted }}>
-          {label}
-        </Text>
-      </Tap>
+      <Glass style={{ flex: 1, maxWidth: 560, height: 52, borderRadius: 26 }}>
+        <Tap
+          onPress={() =>
+            router.push({
+              pathname: "/maps/[id]/chat",
+              params: { id, name: name ?? "", handle, focus: "1" },
+            } as never)
+          }
+          style={{
+            flex: 1,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 10,
+            paddingHorizontal: 16,
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={label}
+        >
+          <Ionicons name="chatbubble-ellipses-outline" size={20} color={p.accentText} />
+          <Text
+            numberOfLines={1}
+            style={{ flex: 1, fontFamily: MEDIUM, fontSize: 16, color: p.text }}
+          >
+            {label}
+          </Text>
+        </Tap>
+      </Glass>
+      <Glass style={{ width: 52, height: 52, borderRadius: 26 }}>
+        <Tap
+          onPress={() => router.push("/search")}
+          style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
+          accessibilityRole="button"
+          accessibilityLabel="Search everything"
+        >
+          <Ionicons name="search" size={22} color={p.text} />
+        </Tap>
+      </Glass>
     </View>
   );
 }

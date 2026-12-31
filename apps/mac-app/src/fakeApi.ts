@@ -85,8 +85,12 @@ const library = [
     videoTitle: "Me at the zoo",
     videoChannel: "jawed",
     tags: ["history"],
+    createdAt: day(-3),
+    readAt: day(-2),
   }),
   clip("clip-note", {
+    createdAt: day(-20),
+    readAt: day(-19),
     sourceType: "note",
     videoTitle: "Idea: a gallery page for the porch shoot",
     content: "Idea: a gallery page for the porch shoot, with captions under each picture.",
@@ -114,7 +118,7 @@ const mapIdea = (key: string, title: string, point: string, itemCount: number, a
   itemCount,
   aside,
   startWith: [],
-  tryIt: null,
+  tryIt: "Write your offer in one line and read it to someone.",
 });
 const accountMap = (id: string, name: string, handle: string, over: object = {}) => ({
   id,
@@ -150,9 +154,48 @@ const maps = [
   }),
 ];
 
+const topic = (key: string, title: string, clipCount: number) => ({
+  key,
+  title,
+  summary: `What your clips say about ${title.toLowerCase()}, together.`,
+  clipCount,
+  newCount: 0,
+  clipIds: [],
+});
+const topics = {
+  status: "ready",
+  topics: [
+    topic("pricing", "Pricing", 9),
+    topic("planning", "Weekly planning", 12),
+    topic("studios", "Small studios", 5),
+    topic("light", "Kitchens and light", 7),
+  ],
+  refreshedAt: day(-1),
+  error: null,
+};
+const inbox = {
+  unread: library.slice(0, 3),
+  suggestions: [
+    {
+      kind: "episode",
+      id: "ep-1",
+      title: "The slow studio",
+      channel: "Slow Desk",
+      url: "https://example.com/ep.mp3",
+      publishedAt: day(-1),
+      durationSeconds: 2400,
+    },
+  ],
+  sources: { digest: true, podcasts: 1, youtube: 0 },
+};
+
 const ROUTES: [RegExp, unknown][] = [
+  [/^\/api\/queue\/counts$/, { clips: library.length, unread: 3 }],
+  [/^\/api\/topics$/, topics],
+  [/^\/api\/inbox$/, inbox],
+  [/^\/api\/summaries\/search$/, { summaries: library.slice(0, 4) }],
   [/^\/api\/auth\/me$/, { user: { id: "user-1", email: "maren@example.com", plan: "pro" } }],
-  [/^\/api\/queue$/, { items: library }],
+  [/^\/api\/queue$/, { items: library, nextOffset: null }],
   [/^\/api\/usage$/, { usage: { used: 3, limit: 100, plan: "pro" } }],
   [/^\/api\/maps$/, { maps }],
   [/^\/api\/maps\/[^/]+\/chat$/, { messages: [], items: [] }],

@@ -61,7 +61,7 @@ export default function ResetScreen() {
     try {
       await updatePassword(password);
       // Recovery session is now a full session — go into the app.
-      router.replace("/inbox");
+      router.replace("/home");
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Couldn't update password.");
     } finally {

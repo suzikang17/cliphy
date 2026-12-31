@@ -156,6 +156,12 @@ export interface Summary {
 export type Clip = Summary;
 export type ClipStatus = SummaryStatus;
 
+/** How many clips the Library has, and how many were not opened yet. */
+export interface LibraryCounts {
+  clips: number;
+  unread: number;
+}
+
 export interface UsageInfo {
   used: number;
   /** Effective monthly cap: plan limit + recurring admin bonus. */

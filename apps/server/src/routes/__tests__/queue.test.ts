@@ -592,6 +592,47 @@ describe("Queue", () => {
       expect(json).not.toHaveProperty("nextOffset");
     });
 
+    it("?source and ?unread filter on the server; an unknown source is ignored", async () => {
+      const chain = mockChain({ data: pageRows(3) });
+      supabaseMock = {
+        from: vi.fn().mockReturnValue(chain),
+        rpc: vi.fn(),
+      } as unknown as ReturnType<typeof mockChain>;
+      const app = await createApp();
+      await app.request("/queue?limit=30&source=tweet&unread=1");
+      expect(chain.eq).toHaveBeenCalledWith("source_type", "tweet");
+      expect(chain.is).toHaveBeenCalledWith("read_at", null);
+      vi.mocked(chain.eq as ReturnType<typeof vi.fn>).mockClear();
+      await app.request("/queue?limit=30&source=nonsense");
+      expect(chain.eq).not.toHaveBeenCalledWith("source_type", expect.anything());
+    });
+
+    it("GET /queue/counts says how many clips there are, and how many wait unread", async () => {
+      const chain = mockChain({ count: 12 });
+      supabaseMock = {
+        from: vi.fn().mockReturnValue(chain),
+        rpc: vi.fn(),
+      } as unknown as ReturnType<typeof mockChain>;
+      const app = await createApp();
+      const res = await app.request("/queue/counts");
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ clips: 12, unread: 12 });
+      expect(chain.select).toHaveBeenCalledWith("id", { count: "exact", head: true });
+      expect(chain.eq).toHaveBeenCalledWith("user_id", "test-user-id");
+      expect(chain.is).toHaveBeenCalledWith("read_at", null);
+    });
+
+    it("each clip says whether it was opened", async () => {
+      const chain = mockChain({ data: pageRows(1) });
+      supabaseMock = {
+        from: vi.fn().mockReturnValue(chain),
+        rpc: vi.fn(),
+      } as unknown as ReturnType<typeof mockChain>;
+      const app = await createApp();
+      await app.request("/queue?lean=1&limit=30");
+      expect(chain.select).toHaveBeenCalledWith(expect.stringContaining("read_at"), undefined);
+    });
+
     it("?lean=1 sends a card's worth: text cut, no translations, short summary", async () => {
       withStorage();
       const app = await createApp();

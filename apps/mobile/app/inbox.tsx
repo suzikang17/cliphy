@@ -22,31 +22,30 @@ import {
   markRead,
   queuePodcastEpisode,
   skipPodcastEpisode,
-} from "../../lib/api";
-import { errorText } from "../../lib/errorText";
-import { clipRead, onClipGone, onClipRead } from "../../lib/clipEvents";
+} from "../lib/api";
+import { errorText } from "../lib/errorText";
+import { markAllRead } from "../lib/markRead";
+import { clipRead, onClipGone, onClipRead } from "../lib/clipEvents";
 import {
   clipMeta,
   hasNoSources,
-  inboxCount,
   isWorking,
   putBack,
-  setInboxCount,
   suggestionMeta,
   withoutId,
-} from "../../lib/inbox";
-import { clipThumb, clipTitle } from "../../lib/topics";
-import { ClipLoader } from "../../components/ClipLoader";
-import { Logo } from "../../components/Logo";
+} from "../lib/inbox";
+import { clipThumb, clipTitle } from "../lib/topics";
+import { ClipLoader } from "../components/ClipLoader";
 import {
   Card,
   FONT,
   QuietButton,
   SectionLabel,
+  TopBar,
   usePalette,
   Tap,
   BOLD,
-} from "../../components/mapsUi";
+} from "../components/mapsUi";
 
 function failed(err: unknown) {
   Alert.alert(errorText(err));
@@ -85,11 +84,6 @@ export default function InboxScreen() {
       void load();
     }, [load]),
   );
-
-  // The bottom bar's badge follows what is shown here.
-  useEffect(() => {
-    if (data) setInboxCount(inboxCount(data));
-  }, [data]);
 
   const dropClip = useCallback((id: string) => {
     removed.current.add(id);
@@ -138,16 +132,7 @@ export default function InboxScreen() {
         onPress: () => {
           setMarkingAll(true);
           void (async () => {
-            let firstError: unknown = null;
-            for (let i = 0; i < clips.length; i += 8) {
-              const batch = clips.slice(i, i + 8);
-              const results = await Promise.allSettled(batch.map((c) => markRead(c.id)));
-              results.forEach((r, j) => {
-                if (r.status === "fulfilled") {
-                  clipRead(batch[j].id, r.value.readAt ?? new Date().toISOString());
-                } else firstError ??= r.reason;
-              });
-            }
+            const firstError = await markAllRead(clips);
             setMarkingAll(false);
             if (firstError) failed(firstError);
           })();
@@ -282,14 +267,9 @@ export default function InboxScreen() {
 
   return (
     <SafeAreaView edges={["top"]} className="flex-1 bg-white dark:bg-[#1e1e1e]">
-      <View className="flex-row items-center px-4 py-3 border-b border-[#e5e7eb] dark:border-[#2a2a2a]">
-        <Logo size={28} />
-        <Text className="text-lg ml-2 text-[#111827] dark:text-white" style={{ fontFamily: BOLD }}>
-          Inbox
-        </Text>
-      </View>
+      <TopBar title="Inbox" />
       <ScrollView
-        contentContainerStyle={{ padding: 16, paddingBottom: 120 }}
+        contentContainerStyle={{ padding: 16, paddingBottom: 48 }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

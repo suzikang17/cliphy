@@ -81,7 +81,7 @@ export default function LoginScreen() {
       } else {
         await signInWithEmail(normalizedEmail(), password);
       }
-      // Successful auth flips the session; _layout.tsx routes into (tabs).
+      // Successful auth flips the session; _layout.tsx routes to Home.
     } catch (err: unknown) {
       setError(err instanceof Error ? humanizeAuthError(err.message) : "Something went wrong.");
     } finally {

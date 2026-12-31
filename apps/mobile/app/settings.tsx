@@ -1,17 +1,19 @@
-import { View, Text, Pressable, Alert } from "react-native";
+import { View, Text, Pressable, ScrollView, Alert } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useEffect, useState } from "react";
 import * as WebBrowser from "expo-web-browser";
 import { useRouter } from "expo-router";
-import { DESKTOP, MAC_WINDOW } from "../../lib/desktop";
-import { signOut } from "../../lib/auth";
-import { forgetShareSheet } from "../../lib/shareSheet";
-import { clearLibraryCache } from "../../lib/libraryCache";
-import { supabase } from "../../lib/supabase";
-import { getUsage, createPortal } from "../../lib/api";
-import { brutalShadowSm } from "../../lib/theme";
-import { UpgradePrompt } from "../../components/UpgradePrompt";
-import { UsageBar } from "../../components/UsageBar";
+import { DESKTOP, MAC_WINDOW } from "../lib/desktop";
+import { signOut } from "../lib/auth";
+import { forgetShareSheet } from "../lib/shareSheet";
+import { clearLibraryCache } from "../lib/libraryCache";
+import { clearRecent } from "../lib/recentSearches";
+import { supabase } from "../lib/supabase";
+import { getUsage, createPortal } from "../lib/api";
+import { brutalShadowSm } from "../lib/theme";
+import { BOLD, TopBar } from "../components/mapsUi";
+import { UpgradePrompt } from "../components/UpgradePrompt";
+import { UsageBar } from "../components/UsageBar";
 import type { UsageInfo } from "@cliphy/shared";
 
 export default function SettingsScreen() {
@@ -35,6 +37,7 @@ export default function SettingsScreen() {
       // account's Library copy leaves the phone.
       const { data } = await supabase.auth.getSession();
       await forgetShareSheet().catch(() => {});
+      await clearRecent();
       if (data.session?.user.id) await clearLibraryCache(data.session.user.id);
       await signOut();
     } catch (err: unknown) {
@@ -44,14 +47,10 @@ export default function SettingsScreen() {
 
   return (
     <SafeAreaView edges={["top"]} className="flex-1 bg-white dark:bg-[#1e1e1e]">
-      <View className="flex-1 px-6 pt-6">
-        <Text
-          className="text-2xl font-bold text-[#111827] dark:text-white mb-6"
-          style={{ fontFamily: "DMSans" }}
-        >
-          Settings
-        </Text>
-
+      <TopBar title="Settings" />
+      <ScrollView
+        contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 12, paddingBottom: 48 }}
+      >
         {/* The Mac window has no sign-in of its own: the Mac app's menu connects and disconnects. */}
         {MAC_WINDOW ? null : (
           <View
@@ -109,6 +108,18 @@ export default function SettingsScreen() {
           </Pressable>
         )}
 
+        <Pressable
+          onPress={() => router.push("/subscriptions")}
+          className="px-4 py-3.5 border-2 border-black dark:border-[#505050] rounded-lg bg-[#f9fafb] dark:bg-[#282828] items-center mb-6"
+          style={brutalShadowSm()}
+          accessibilityRole="button"
+          accessibilityLabel="Following"
+        >
+          <Text className="text-base text-[#111827] dark:text-white" style={{ fontFamily: BOLD }}>
+            Following
+          </Text>
+        </Pressable>
+
         {/* In the Mac window this is the Mac itself: nothing to connect. */}
         {DESKTOP ? null : (
           <Pressable
@@ -143,7 +154,7 @@ export default function SettingsScreen() {
             </Text>
           </Pressable>
         )}
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }

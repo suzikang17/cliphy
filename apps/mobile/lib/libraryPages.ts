@@ -20,8 +20,9 @@ export function appendPage(shown: Summary[], page: Summary[]): Summary[] {
 export function replaceFirstPage(shown: Summary[], first: Summary[], more: boolean): Summary[] {
   if (!more || first.length === 0) return first;
   const ids = new Set(first.map((c) => c.id));
-  const oldest = first[first.length - 1].createdAt;
-  return [...first, ...shown.filter((c) => !ids.has(c.id) && c.createdAt < oldest)];
+  const at = (c: Summary) => c.savedAt ?? c.createdAt;
+  const oldest = at(first[first.length - 1]);
+  return [...first, ...shown.filter((c) => !ids.has(c.id) && at(c) < oldest)];
 }
 
 /** Whether a scroll position is near enough the end to load the next page. */

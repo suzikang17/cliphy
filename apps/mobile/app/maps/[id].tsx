@@ -12,12 +12,13 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
 import type { AccountMap, MapIdea } from "@cliphy/shared";
 import { neon } from "@cliphy/shared";
 import { deleteMap, getMap } from "../../lib/api";
 import { errorText } from "../../lib/errorText";
 import {
-  ideaShare,
+  itemNoun,
   mapAgainSource,
   mapMetaLine,
   mapSettled,
@@ -26,23 +27,22 @@ import {
 } from "../../lib/maps";
 import { usePoll } from "../../lib/usePoll";
 import { QueueCardSkeleton } from "../../components/Skeleton";
+import { Glass } from "../../components/Glass";
 import {
   AskBar,
   Avatar,
-  Card,
+  BOLD,
+  Bullet,
   FONT,
-  LilacCard,
   PlatformIcon,
   QuietButton,
-  SectionLabel,
+  Tap,
   TopBar,
   WorkingLine,
   usePalette,
-  BOLD,
-  MEDIUM,
 } from "../../components/mapsUi";
 
-/** One account's map: its thesis, and its ideas by how much it says about each. */
+/** One creator: what they say in a line, then their ideas, most talked about first. */
 export default function MapScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
@@ -51,6 +51,8 @@ export default function MapScreen() {
   const [problem, setProblem] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  /** The idea opened in place. */
+  const [open, setOpen] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -72,7 +74,7 @@ export default function MapScreen() {
   usePoll(() => void load(), !!map && !mapSettled(map));
 
   function confirmDelete() {
-    Alert.alert("Delete this map?", undefined, [
+    Alert.alert("Delete this creator's map?", undefined, [
       { text: "Cancel", style: "cancel" },
       {
         text: "Delete",
@@ -90,6 +92,7 @@ export default function MapScreen() {
   function showMenu() {
     if (!map) return;
     const actions = [
+      ...(map.status === "ready" ? [{ label: "Share", run: share }] : []),
       { label: openLabel, run: () => void Linking.openURL(map.url) },
       {
         label: "Map again",
@@ -129,60 +132,20 @@ export default function MapScreen() {
 
   const { main, aside } = splitIdeas(map?.ideas ?? []);
   const status = map ? progressLine(map) : null;
-
-  function ideaCard(idea: MapIdea) {
-    if (!map) return null;
-    const part = ideaShare(idea, map);
-    return (
-      <Card
+  const ideaRow = (idea: MapIdea) =>
+    map ? (
+      <IdeaRow
         key={idea.key}
-        dashed={idea.aside}
-        onPress={() =>
-          router.push({
-            pathname: "/maps/[id]/[idea]",
-            params: {
-              id: map.id,
-              idea: idea.key,
-              name: map.name ?? map.handle,
-              handle: map.handle,
-            },
-          } as never)
-        }
-        accessibilityLabel={`${idea.title}, ${idea.itemCount}`}
-        style={{ paddingHorizontal: 12, paddingVertical: 10 }}
-      >
-        <View className="flex-row items-baseline" style={{ gap: 8 }}>
-          <Text style={{ flex: 1, fontFamily: BOLD, fontSize: 16, color: p.text }}>
-            {idea.title}
-          </Text>
-          <Text style={{ fontFamily: FONT, fontSize: 13, color: p.muted }}>{idea.itemCount}</Text>
-        </View>
-        <View
-          style={{ height: 4, borderRadius: 2, backgroundColor: p.track, marginVertical: 6 }}
-          aria-hidden
-        >
-          <View
-            style={{
-              width: `${Math.round(part * 100)}%`,
-              height: 4,
-              borderRadius: 2,
-              backgroundColor: idea.aside ? p.muted : neon[600],
-            }}
-          />
-        </View>
-        <Text style={{ fontFamily: FONT, fontSize: 14, lineHeight: 20, color: p.soft }}>
-          {idea.point}
-        </Text>
-      </Card>
-    );
-  }
+        idea={idea}
+        map={map}
+        open={open === idea.key}
+        onToggle={() => setOpen((k) => (k === idea.key ? null : idea.key))}
+      />
+    ) : null;
 
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: p.bg }}>
-      <TopBar
-        onShare={map?.status === "ready" ? share : undefined}
-        onMore={map ? showMenu : undefined}
-      />
+      <TopBar title={map ? <Who map={map} /> : undefined} onMore={map ? showMenu : undefined} />
       {loading ? (
         <View className="px-4 py-4 gap-3">
           <QueueCardSkeleton />
@@ -198,10 +161,13 @@ export default function MapScreen() {
       ) : (
         <ScrollView
           contentContainerStyle={{
+            width: "100%",
+            maxWidth: 720,
+            alignSelf: "center",
             paddingHorizontal: 16,
-            paddingTop: 16,
-            paddingBottom: 24,
-            gap: 18,
+            paddingTop: 12,
+            paddingBottom: 128,
+            gap: 28,
           }}
           refreshControl={
             <RefreshControl
@@ -214,79 +180,168 @@ export default function MapScreen() {
             />
           }
         >
-          <View className="flex-row items-center" style={{ gap: 12 }}>
-            <Avatar name={map.name} handle={map.handle} url={map.avatarUrl} size={52} />
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <View className="flex-row items-center" style={{ gap: 6 }}>
-                <Text
-                  style={{
-                    flexShrink: 1,
-                    fontFamily: BOLD,
-                    fontSize: 22,
-                    lineHeight: 28,
-                    color: p.text,
-                  }}
-                  accessibilityRole="header"
-                >
-                  {map.name ?? map.handle}
-                </Text>
-                <PlatformIcon platform={map.platform} />
-              </View>
-              <Text style={{ fontFamily: FONT, fontSize: 13, color: p.muted, marginTop: 2 }}>
-                {mapMetaLine(map)}
-              </Text>
-            </View>
-          </View>
-
           {map.status === "failed" ? (
             <View style={{ gap: 12 }}>
               <Text style={{ fontFamily: FONT, fontSize: 14, color: p.soft }}>{status}</Text>
-              <QuietButton label="Delete map" onPress={confirmDelete} />
+              <QuietButton label="Delete" onPress={confirmDelete} />
             </View>
           ) : status ? (
             <WorkingLine text={status} />
           ) : null}
 
-          {map.thesis ? (
-            <LilacCard style={{ paddingHorizontal: 16, paddingVertical: 14 }}>
-              <SectionLabel lilac>Thesis</SectionLabel>
-              <Text
-                style={{
-                  fontFamily: MEDIUM,
-                  fontSize: 18,
-                  lineHeight: 26,
-                  color: p.text,
-                }}
-              >
-                {map.thesis}
-              </Text>
-            </LilacCard>
-          ) : null}
-
-          {main.length ? (
+          {map.thesis || main.length ? (
             <View>
-              <SectionLabel>
-                {main.length} {main.length === 1 ? "idea" : "ideas"}
-              </SectionLabel>
-              <View style={{ gap: 8 }}>{main.map(ideaCard)}</View>
-              {map.duplicateCount > 0 ? (
-                <Text style={{ fontFamily: FONT, fontSize: 12, color: p.muted, marginTop: 8 }}>
-                  {map.duplicateCount} {map.duplicateCount === 1 ? "repeat" : "repeats"} counted
-                  once
+              <SectionTitle>Main ideas</SectionTitle>
+              {map.thesis ? (
+                <Text
+                  style={{
+                    fontFamily: FONT,
+                    fontSize: 16,
+                    lineHeight: 24,
+                    color: p.body,
+                    marginTop: 6,
+                  }}
+                >
+                  {map.thesis}
                 </Text>
               ) : null}
+              <Text style={{ fontFamily: FONT, fontSize: 13, color: p.muted, marginTop: 6 }}>
+                {[
+                  mapMetaLine(map),
+                  map.duplicateCount > 0
+                    ? `${map.duplicateCount} ${map.duplicateCount === 1 ? "repeat" : "repeats"} counted once`
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </Text>
+              <View style={{ marginTop: 8 }}>{main.map(ideaRow)}</View>
             </View>
           ) : null}
 
           {aside.length ? (
             <View>
-              <SectionLabel>Off-topic</SectionLabel>
-              <View style={{ gap: 8 }}>{aside.map(ideaCard)}</View>
+              <SectionTitle>Off-topic</SectionTitle>
+              <View style={{ marginTop: 4 }}>{aside.map(ideaRow)}</View>
             </View>
           ) : null}
         </ScrollView>
       )}
       {map?.status === "ready" ? <AskBar id={map.id} name={map.name} handle={map.handle} /> : null}
     </SafeAreaView>
+  );
+}
+
+/** Whose page this is, in the middle of the header. */
+function Who({ map }: { map: AccountMap }) {
+  const p = usePalette();
+  return (
+    <Glass style={{ height: 44, borderRadius: 22, maxWidth: "100%" }}>
+      <View
+        style={{
+          flex: 1,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 8,
+          paddingLeft: 6,
+          paddingRight: 16,
+        }}
+      >
+        <Avatar name={map.name} handle={map.handle} url={map.avatarUrl} size={32} />
+        <Text
+          numberOfLines={1}
+          style={{ flexShrink: 1, fontFamily: BOLD, fontSize: 16, color: p.text }}
+          accessibilityRole="header"
+        >
+          {map.name ?? map.handle}
+        </Text>
+        <PlatformIcon platform={map.platform} />
+      </View>
+    </Glass>
+  );
+}
+
+function SectionTitle({ children }: { children: string }) {
+  const p = usePalette();
+  return (
+    <Text
+      style={{ fontFamily: BOLD, fontSize: 20, lineHeight: 26, color: p.text }}
+      accessibilityRole="header"
+    >
+      {children}
+    </Text>
+  );
+}
+
+/** One idea: its title and point; a tap opens what they say about it, in place. */
+function IdeaRow({
+  idea,
+  map,
+  open,
+  onToggle,
+}: {
+  idea: MapIdea;
+  map: AccountMap;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const p = usePalette();
+  const router = useRouter();
+  return (
+    <View style={{ borderBottomWidth: 1, borderBottomColor: p.cardLine }}>
+      <Tap
+        onPress={onToggle}
+        className="flex-row items-center"
+        style={{ minHeight: 64, gap: 12, paddingVertical: 12 }}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+      >
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ fontFamily: BOLD, fontSize: 16, lineHeight: 22, color: p.text }}>
+            {idea.title}
+          </Text>
+          <Text style={{ fontFamily: FONT, fontSize: 14, lineHeight: 20, color: p.muted }}>
+            {idea.point}
+          </Text>
+        </View>
+        <Ionicons name={open ? "chevron-up" : "chevron-down"} size={20} color={p.muted} />
+      </Tap>
+      {open ? (
+        <View style={{ gap: 8, paddingBottom: 4 }}>
+          {idea.mainPoints.map((point, i) => (
+            <Bullet key={i}>{point}</Bullet>
+          ))}
+          {idea.tryIt ? (
+            <Text
+              selectable
+              style={{ fontFamily: FONT, fontSize: 14, lineHeight: 20, color: p.body }}
+            >
+              <Text style={{ fontFamily: BOLD }}>Try it: </Text>
+              {idea.tryIt}
+            </Text>
+          ) : null}
+          <Tap
+            onPress={() =>
+              router.push({
+                pathname: "/maps/[id]/[idea]",
+                params: {
+                  id: map.id,
+                  idea: idea.key,
+                  name: map.name ?? map.handle,
+                  handle: map.handle,
+                },
+              } as never)
+            }
+            style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}
+            accessibilityRole="link"
+          >
+            <Text style={{ fontFamily: BOLD, fontSize: 14, color: p.accentText }}>
+              See {idea.itemCount === 1 ? "the" : `all ${idea.itemCount}`}{" "}
+              {itemNoun(map.platform, idea.itemCount)}
+            </Text>
+          </Tap>
+        </View>
+      ) : null}
+    </View>
   );
 }

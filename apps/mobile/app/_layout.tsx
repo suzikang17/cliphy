@@ -79,14 +79,14 @@ export default function RootLayout() {
     const atRoot = (segments as string[]).length === 0;
     // While on the password-reset screen, a recovery session exists but the user
     // hasn't set their new password yet — don't bounce them into the app.
-    // reset.tsx navigates to (tabs) itself once the password is updated.
+    // reset.tsx navigates to Home itself once the password is updated.
     const onReset = (segments as string[])[1] === "reset";
 
     if (!signedIn && !inAuth) {
       router.replace("/(auth)/login");
     } else if (signedIn && (inAuth || atRoot) && !onReset) {
-      // The app opens on the Inbox.
-      router.replace("/inbox");
+      // The app opens on Home.
+      router.replace("/home");
     }
   }, [signedIn, initialized, fontsLoaded, segments, router]);
 
@@ -208,7 +208,7 @@ export default function RootLayout() {
         {/* Root Stack (not Slot) so pushed screens like summary/[id] get the
             native iOS edge-swipe-back gesture. headerShown stays off — each
             group/screen owns its chrome. The auth gate uses router.replace, so
-            (tabs) sits at the stack root with nothing to swipe back to. */}
+            Home sits at the stack root with nothing to swipe back to. */}
         <Stack
           screenOptions={{
             headerShown: false,
@@ -219,6 +219,9 @@ export default function RootLayout() {
           {/* Sheets are declared here: set from inside the screen, the
               presentation changes after it has opened, which iOS mishandles. */}
           <Stack.Screen name="maps/new" options={{ presentation: "modal" }} />
+          {/* The bar it opens from stays where it is. Not a fade: Apple's glass
+              doesn't draw inside something see-through. */}
+          <Stack.Screen name="search" options={{ animation: "none" }} />
         </Stack>
         {savedNotice ? (
           <View

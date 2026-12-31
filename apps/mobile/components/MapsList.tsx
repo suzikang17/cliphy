@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { RefreshControl, ScrollView, Text, View } from "react-native";
+import { RefreshControl, ScrollView, Text, View, type ScrollViewProps } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import type { AccountMap } from "@cliphy/shared";
@@ -8,6 +8,7 @@ import { getMaps } from "../lib/api";
 import { errorText } from "../lib/errorText";
 import { mapCountLabel, mapSettled, needsPro, progressLine } from "../lib/maps";
 import { usePoll } from "../lib/usePoll";
+import { BAR_SPACE } from "./BottomBar";
 import { ClipLoader } from "./ClipLoader";
 import { UpgradePrompt } from "./UpgradePrompt";
 import {
@@ -21,8 +22,8 @@ import {
   usePalette,
 } from "./mapsUi";
 
-/** The Library › Maps tab: accounts and channels you mapped. */
-export function MapsList() {
+/** The creators you mapped: X accounts and YouTube channels. */
+export function MapsList({ onScroll }: Pick<ScrollViewProps, "onScroll">) {
   const router = useRouter();
   const p = usePalette();
   const [maps, setMaps] = useState<AccountMap[] | null>(null);
@@ -53,7 +54,16 @@ export function MapsList() {
 
   return (
     <ScrollView
-      contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 12 }}
+      onScroll={onScroll}
+      scrollEventThrottle={16}
+      contentContainerStyle={{
+        width: "100%",
+        maxWidth: 720,
+        alignSelf: "center",
+        padding: 16,
+        paddingBottom: BAR_SPACE,
+        gap: 12,
+      }}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
@@ -68,9 +78,9 @@ export function MapsList() {
       {maps?.length ? (
         <View className="flex-row items-center justify-between" style={{ gap: 12 }}>
           <Text style={{ fontFamily: FONT, fontSize: 13, color: p.muted }}>
-            {maps.length} {maps.length === 1 ? "map" : "maps"}
+            {maps.length} {maps.length === 1 ? "creator" : "creators"}
           </Text>
-          <MainButton label="New map" icon="add" onPress={newMap} />
+          <MainButton label="Add" icon="add" onPress={newMap} />
         </View>
       ) : null}
       {problem?.pro ? <UpgradePrompt /> : null}
@@ -87,7 +97,7 @@ export function MapsList() {
             Paste an X account or a YouTube channel to see its ideas, grouped, with what to read or
             watch first.
           </Text>
-          <MainButton label="Map an account" icon="add" onPress={newMap} />
+          <MainButton label="Add a creator" icon="add" onPress={newMap} />
         </View>
       ) : null}
       {maps?.map((map) => {

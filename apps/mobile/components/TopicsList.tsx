@@ -1,5 +1,13 @@
 import { useCallback, useState } from "react";
-import { Image, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import {
+  Image,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  Text,
+  View,
+  type ScrollViewProps,
+} from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import type { LibraryTopics, Summary } from "@cliphy/shared";
 import { neon } from "@cliphy/shared";
@@ -8,11 +16,15 @@ import { errorText } from "../lib/errorText";
 import { shortDate } from "../lib/maps";
 import { topicCountLine, topicThumbs } from "../lib/topics";
 import { usePoll } from "../lib/usePoll";
+import { BAR_SPACE } from "./BottomBar";
 import { ClipLoader } from "./ClipLoader";
 import { Card, FONT, BOLD, MainButton, QuietButton, WorkingLine, usePalette } from "./mapsUi";
 
-/** The Library › Topics tab: your clips grouped by idea. `clips` are those already loaded, for pictures. */
-export function TopicsList({ clips }: { clips: Summary[] }) {
+/** Your clips grouped by idea. `clips` are those already loaded, for pictures. */
+export function TopicsList({
+  clips,
+  onScroll,
+}: { clips: Summary[] } & Pick<ScrollViewProps, "onScroll">) {
   const router = useRouter();
   const p = usePalette();
   const [data, setData] = useState<LibraryTopics | null>(null);
@@ -71,7 +83,6 @@ export function TopicsList({ clips }: { clips: Summary[] }) {
     if (data.status === "none") {
       return (
         <View style={{ gap: 14, paddingTop: 24 }}>
-          <Text style={{ fontFamily: BOLD, fontSize: 18, color: p.text }}>Topics</Text>
           <Text style={{ fontFamily: FONT, fontSize: 14, lineHeight: 20, color: p.soft }}>
             Your saved clips, grouped by idea, with what they say together.
           </Text>
@@ -200,7 +211,15 @@ export function TopicsList({ clips }: { clips: Summary[] }) {
 
   return (
     <ScrollView
-      contentContainerStyle={{ padding: 16, paddingBottom: 120 }}
+      onScroll={onScroll}
+      scrollEventThrottle={16}
+      contentContainerStyle={{
+        width: "100%",
+        maxWidth: 720,
+        alignSelf: "center",
+        padding: 16,
+        paddingBottom: BAR_SPACE,
+      }}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}

@@ -103,3 +103,11 @@ describe("grouped", () => {
     expect(fn).toHaveBeenCalledTimes(1);
   });
 });
+
+it("replaceFirstPage goes by when clips were saved: one a map made long ago can be on top", () => {
+  const c = (id: string, createdAt: string, savedAt: string) =>
+    ({ id, createdAt, savedAt }) as Summary;
+  const first = [c("new", "2026-01-01", "2026-12-31")];
+  const below = c("old", "2026-12-01", "2026-12-01");
+  expect(replaceFirstPage([below], first, true).map((x) => x.id)).toEqual(["new", "old"]);
+});
