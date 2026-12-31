@@ -19,6 +19,8 @@ vi.mock("../../lib/jobs.js", () => ({
 }));
 const enqueueMock = vi.fn();
 vi.mock("../enqueue-video.js", () => ({ enqueueVideo: (...a: unknown[]) => enqueueMock(...a) }));
+const promoteMock = vi.fn<(...a: unknown[]) => Promise<unknown>>(async () => null);
+vi.mock("../save-clip.js", () => ({ promote: (...a: unknown[]) => promoteMock(...a) }));
 const enrichMock = vi.fn();
 vi.mock("../enrich.js", () => ({ enrichClip: (...a: unknown[]) => enrichMock(...a) }));
 const tagClipMock = vi.fn();
@@ -92,6 +94,18 @@ describe("quickSave", () => {
     );
     expect(r).toMatchObject({ ok: true, tags: [] });
     expect(enrichMock).not.toHaveBeenCalled();
+  });
+
+  it("marks a Reddit post a map holds as saved, instead of adding it again", async () => {
+    tables = { clips: [chain({ data: null })] };
+    promoteMock.mockResolvedValueOnce({ id: "held", tags: [] });
+    const r = await quickSave({
+      ...page,
+      url: "https://www.reddit.com/r/Pottery/comments/abc123/x/",
+    });
+    expect(promoteMock).toHaveBeenCalledWith("u1", "web", "t3_abc123", undefined);
+    expect(r).toMatchObject({ ok: true, clip: { id: "held" } });
+    expect(jobs.send).not.toHaveBeenCalled();
   });
 
   it("returns the existing clip for a page already saved", async () => {

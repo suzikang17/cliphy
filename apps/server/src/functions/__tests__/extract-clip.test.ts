@@ -109,6 +109,13 @@ describe("a Reddit thread", () => {
       source_metadata: { kind: "reddit", siteName: "r/Pottery" },
     });
   });
+  it("a comment is all there already: nothing is read, and its text stays", async () => {
+    clip = { ...clip, source_url: "https://www.reddit.com/r/Pottery/comments/abc123/x/k9x/" };
+    db = makeDb((op: Op) => (op.single ? { data: clip } : { data: null, count: 99 }));
+    expect(await run({ keep: true })).toEqual({ clipId: "c1", status: "completed" });
+    expect(fetchThread).not.toHaveBeenCalled();
+    expect(updates()).toEqual([]);
+  });
   it("stops at thirty a day for one person: each costs money", async () => {
     db = makeDb((op: Op) => (op.single ? { data: clip } : { data: null, count: 31 }));
     await expect(run()).rejects.toMatchObject({ name: "NonRetriableError" });

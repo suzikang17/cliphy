@@ -23,7 +23,31 @@ export function cleanRedditUrl(url: string): string {
   return `https://www.reddit.com${thread ?? pathname}`;
 }
 
-/** A clip that is a Reddit thread, read or still waiting to be. */
+/**
+ * Reddit's own id for what a link names: "t1_…" a comment, "t3_…" a post. Null
+ * for a share link, which names neither. The same rule as `clip_external_id`
+ * in migration 067.
+ */
+export function redditId(url: string): string | null {
+  const short = /^https?:\/\/(?:www\.)?redd\.it\/([a-z0-9]+)\/?(?:[?#]|$)/i.exec(url);
+  if (short) return `t3_${short[1].toLowerCase()}`;
+  const m =
+    /^https?:\/\/(?:[a-z0-9-]+\.)?reddit\.com\/(?:(?:r|u|user)\/[^/?#]+\/)?comments\/([a-z0-9]+)(?:\/[^/?#]*\/([a-z0-9]+))?/i.exec(
+      url,
+    );
+  if (!m) return null;
+  return (m[2] ? `t1_${m[2]}` : `t3_${m[1]}`).toLowerCase();
+}
+
+/** One comment, found by a map of who wrote it, and not the thread it is in. */
+export function isRedditComment(clip: Pick<Summary, "sourceType" | "sourceUrl">): boolean {
+  return clip.sourceType === "web" && !!redditId(clip.sourceUrl ?? "")?.startsWith("t1_");
+}
+
+/** What a comment is called wherever a clip has a title. */
+export const commentTitle = (postTitle: string) => `Comment on “${postTitle}”`;
+
+/** A clip that is a Reddit thread or comment, read or still waiting to be. */
 export function isReddit(clip: Pick<Summary, "sourceType" | "sourceUrl">): boolean {
   return clip.sourceType === "web" && !!clip.sourceUrl && isRedditThread(clip.sourceUrl);
 }

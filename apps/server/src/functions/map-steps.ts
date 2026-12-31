@@ -1,5 +1,5 @@
-import type { MapScope } from "@cliphy/shared";
-import type { Step } from "../lib/jobs.js";
+import type { MapPlatform, MapScope } from "@cliphy/shared";
+import { NonRetriableError, type Step } from "../lib/jobs.js";
 import { supabase } from "../lib/supabase.js";
 import {
   ACTORS,
@@ -21,6 +21,7 @@ import {
   type HeldTranscript,
 } from "../services/map-clips.js";
 import { retryableMisses, type ItemRow, type ScrapedTranscript } from "../services/map-sources.js";
+import { REDDIT_ITEM_USD, type RedditItem } from "../services/map-reddit.js";
 import { applyThreads, readThread, type Thread } from "../services/map-threads.js";
 
 /**
@@ -31,7 +32,7 @@ import { applyThreads, readThread, type Thread } from "../services/map-threads.j
 
 export interface MapRow {
   id: string;
-  platform: "x" | "youtube";
+  platform: MapPlatform;
   handle: string;
   name: string | null;
   url: string;
@@ -269,4 +270,35 @@ export async function readVideos(
     done += batch.length;
   }
   return usd;
+}
+
+/** What a Reddit user wrote, newest first. Reddit says "unavailable" now and then: asked once more. */
+export async function readRedditUser(
+  step: Step,
+  handle: string,
+  contentType: "overview" | "posts" | "comments",
+  limit: number,
+): Promise<{ datasetId: string; found: number; usd: number } | null> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const tag = `${contentType}-${limit}${attempt ? "-again" : ""}`;
+    const started = await step.run(`start-${tag}`, () =>
+      startRun(ACTORS.redditUser, {
+        username: handle,
+        contentType,
+        sort: "new",
+        maxItemsPerUser: limit,
+      }),
+    );
+    const run = await waitForRun(step, tag, started);
+    const answer = await step.run(`answer-${tag}`, async () => {
+      const items = await datasetItems<RedditItem>(run.datasetId, limit + 10);
+      return { status: items[0]?._status, found: items.filter((i) => i.name).length };
+    });
+    if (answer.status === "not_found") throw new NonRetriableError("Reddit has no such user");
+    if (answer.status !== "unavailable") {
+      const usd = Math.max(run.usd, answer.found * REDDIT_ITEM_USD);
+      return { datasetId: run.datasetId, found: answer.found, usd };
+    }
+  }
+  return null;
 }

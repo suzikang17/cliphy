@@ -19,7 +19,7 @@ import { neon } from "@cliphy/shared";
 import { getColorMode } from "../lib/theme";
 import { askName } from "../lib/mapChat";
 import { itemTarget, keepNote } from "../lib/mapClip";
-import { avatarColor, initials } from "../lib/maps";
+import { avatarColor, initials, itemLabel } from "../lib/maps";
 import { Glass } from "./Glass";
 
 /**
@@ -456,11 +456,33 @@ export function Avatar({
 
 export function PlatformIcon({ platform, size = 16 }: { platform: MapPlatform; size?: number }) {
   const p = usePalette();
+  if (platform === "reddit")
+    return <Ionicons name="logo-reddit" size={size} color="#ff4500" accessibilityLabel="Reddit" />;
   return platform === "youtube" ? (
     <Ionicons name="logo-youtube" size={size} color="#ff0000" accessibilityLabel="YouTube" />
   ) : (
     <Ionicons name="logo-x" size={size - 2} color={p.text} accessibilityLabel="X" />
   );
+}
+
+/** Over a Reddit item: whether it is a post or a comment, and where. */
+export function ItemLabel({ item }: { item: MapItem }) {
+  const p = usePalette();
+  const label = itemLabel(item);
+  return label ? (
+    <Text
+      numberOfLines={1}
+      style={{
+        fontFamily: BOLD,
+        fontSize: 12,
+        lineHeight: 16,
+        color: p.accentText,
+        marginBottom: 2,
+      }}
+    >
+      {label}
+    </Text>
+  ) : null;
 }
 
 /** A purple bullet line. */

@@ -102,8 +102,10 @@ export interface RedditClipMetadata {
   kind: "reddit";
   /** "r/Pottery" */
   siteName: string;
-  /** Comments on Reddit, which can be more than were read. */
-  commentCount: number;
+  /** One comment, not a thread. */
+  comment?: true;
+  /** Comments on Reddit, which can be more than were read. Missing until the thread is read. */
+  commentCount?: number;
   score: number;
 }
 

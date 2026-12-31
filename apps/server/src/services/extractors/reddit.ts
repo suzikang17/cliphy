@@ -2,6 +2,7 @@ import { threadText, type RedditClipMetadata, type RedditComment } from "@cliphy
 import { cut } from "../../lib/cut.js";
 import { NonRetriableError } from "../../lib/job-errors.js";
 import { ACTORS, apifyConfigured, datasetItems, runFinished, startRun, waitRun } from "../apify.js";
+import { plain } from "../map-reddit.js";
 
 /**
  * A Reddit thread, read through Apify (ADR 0082): Reddit answers a server's
@@ -45,15 +46,6 @@ interface Item {
   isDeleted?: boolean;
   isRemoved?: boolean;
 }
-
-/** Reddit sends a few characters escaped, and blank lines as a zero-width space. */
-const plain = (text: string) =>
-  text
-    .replace(/&#x200B;|\u200b/gi, "")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&amp;/g, "&")
-    .trim();
 
 const unreadable = (c: Item) =>
   !c.body?.trim() ||

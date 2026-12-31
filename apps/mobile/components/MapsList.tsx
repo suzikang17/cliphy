@@ -23,7 +23,7 @@ import {
   usePalette,
 } from "./mapsUi";
 
-/** The creators you mapped: X accounts and YouTube channels. */
+/** The creators you mapped: X accounts, YouTube channels and Reddit users. */
 export function MapsList({ onScroll }: Pick<ScrollViewProps, "onScroll">) {
   const router = useRouter();
   const p = usePalette();
@@ -95,8 +95,8 @@ export function MapsList({ onScroll }: Pick<ScrollViewProps, "onScroll">) {
       {maps && maps.length === 0 ? (
         <View style={{ gap: 14 }}>
           <Text style={{ fontFamily: FONT, fontSize: 14, lineHeight: 20, color: p.soft }}>
-            Paste an X account or a YouTube channel to see its ideas, grouped, with what to read or
-            watch first.
+            Paste an X account, a YouTube channel or a Reddit user to see their ideas, grouped, with
+            what to read or watch first.
           </Text>
           <MainButton label="Add a creator" icon="add" onPress={newMap} />
         </View>

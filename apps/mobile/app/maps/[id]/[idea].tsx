@@ -9,13 +9,14 @@ import { getMapIdea } from "../../../lib/api";
 import { onClipGone, onClipSaved } from "../../../lib/clipEvents";
 import { errorText } from "../../../lib/errorText";
 import { markSaved } from "../../../lib/mapClip";
-import { itemMeta, startWithItems } from "../../../lib/maps";
+import { itemLabel, itemMeta, itemNoun, startWithItems } from "../../../lib/maps";
 import { QueueCardSkeleton } from "../../../components/Skeleton";
 import {
   AskBar,
   Bullet,
   Card,
   FONT,
+  ItemLabel,
   QuietButton,
   SectionLabel,
   TopBar,
@@ -72,8 +73,10 @@ export default function MapIdeaScreen() {
     [id, key],
   );
 
-  const video = items.some((i) => i.kind === "video") || items.length === 0;
-  const noun = (n: number) => (video ? (n === 1 ? "video" : "videos") : n === 1 ? "post" : "posts");
+  const kind = items[0]?.kind ?? "video";
+  const platform =
+    kind === "video" ? "youtube" : kind === "post" || kind === "comment" ? "reddit" : "x";
+  const noun = (n: number) => itemNoun(platform, n);
   const picks = idea ? startWithItems(idea, items) : [];
 
   function share() {
@@ -197,6 +200,33 @@ function ItemRow({ item, why }: { item: MapItem; why?: string }) {
         ) : null}
       </View>
     ) : null;
+
+  if (item.kind === "post" || item.kind === "comment") {
+    const words = item.text.trim();
+    return (
+      <Card
+        onPress={open}
+        accessibilityLabel={`${itemLabel(item)}: ${item.kind === "post" ? item.title : words}${saved}`}
+        style={{ paddingHorizontal: 12, paddingVertical: 10 }}
+      >
+        <ItemLabel item={item} />
+        {item.kind === "post" ? (
+          <Text style={{ fontFamily: BOLD, fontSize: 15, lineHeight: 20, color: p.text }}>
+            {item.title}
+          </Text>
+        ) : null}
+        {words ? (
+          <Text
+            numberOfLines={item.kind === "post" ? 4 : 12}
+            style={{ fontFamily: FONT, fontSize: 14, lineHeight: 20, color: p.body, marginTop: 2 }}
+          >
+            {words}
+          </Text>
+        ) : null}
+        {under(4)}
+      </Card>
+    );
+  }
 
   if (item.kind === "tweet") {
     return (

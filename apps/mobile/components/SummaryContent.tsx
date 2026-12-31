@@ -1,6 +1,6 @@
 import { View, Text, Pressable, Linking } from "react-native";
 import type { Summary } from "@cliphy/shared";
-import { isReddit, neon } from "@cliphy/shared";
+import { isReddit, isRedditComment, neon } from "@cliphy/shared";
 import { updateClipTags, dismissSuggestedTag, TagLimitError } from "../lib/api";
 import { showQueueError } from "../lib/queueError";
 import { cutTweetLink } from "../lib/tweet";
@@ -127,7 +127,11 @@ export function SummaryContent({
 
       {/* Key Points */}
       {json?.keyPoints && json.keyPoints.length > 0 && (
-        <Section title={isReddit(summary) ? "What people agree on" : "Highlights"}>
+        <Section
+          title={
+            isReddit(summary) && !isRedditComment(summary) ? "What people agree on" : "Highlights"
+          }
+        >
           <View className="gap-2.5">
             {json.keyPoints.map((point, i) => (
               <View key={i} className="flex-row gap-2">

@@ -153,7 +153,8 @@ export function oneEach(maps: AccountMap[]): AccountMap[] {
 /** What was typed, when it is a link to save or an account to map; null for words. */
 export function pastedLink(text: string): { url: string | null; creator: string | null } | null {
   const s = text.trim();
-  if (/^@[A-Za-z0-9_.-]{1,30}$/.test(s)) return { url: null, creator: s };
+  if (/^(?:@[A-Za-z0-9_.-]{1,30}|u\/[A-Za-z0-9_-]{3,20})$/.test(s))
+    return { url: null, creator: s };
   if (!/^https?:\/\/\S+\.\S+$/i.test(s)) return null;
   return { url: s, creator: looksLikeSource(s) ? s : null };
 }

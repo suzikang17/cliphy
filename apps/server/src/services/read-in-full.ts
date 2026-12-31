@@ -1,3 +1,4 @@
+import { isReddit } from "@cliphy/shared";
 import { jobs } from "../lib/jobs.js";
 import { supabase } from "../lib/supabase.js";
 
@@ -21,7 +22,9 @@ export async function readInFull(
 ): Promise<"started" | "running" | "done"> {
   if ((row.summary_json && !again) || row.enrichment_tier === "metadata") return "done";
   const videoId = row.source_type === "youtube" ? (row.youtube_video_id as string | null) : null;
-  if (!videoId && row.source_type !== "tweet" && !(again && row.source_type === "web"))
+  // A map's Reddit post has yet to have its comments read, and a comment its summary.
+  const reddit = isReddit({ sourceType: "web", sourceUrl: row.source_url as string | undefined });
+  if (!videoId && row.source_type !== "tweet" && !(row.source_type === "web" && (again || reddit)))
     return "done";
   if (row.status === "pending" || row.status === "processing") return "running";
 

@@ -4,7 +4,7 @@
  * ADR 0078.
  */
 
-export type MapPlatform = "x" | "youtube";
+export type MapPlatform = "x" | "youtube" | "reddit";
 
 /** queued → fetching (posts or videos) → reading (transcripts, videos only) → grouping → ready. */
 export type MapStatus = "queued" | "fetching" | "reading" | "grouping" | "ready" | "failed";
@@ -66,11 +66,12 @@ export const CREATOR_CHECKS = ["daily", "weekly", "off"] as const;
 export type CreatorChecks = (typeof CREATOR_CHECKS)[number];
 
 export interface MapItem {
-  /** Tweet id or YouTube video id. */
+  /** Tweet id, YouTube video id, or Reddit's own (t3_… a post, t1_… a comment). */
   id: string;
-  kind: "tweet" | "video";
+  /** "post" and "comment" are Reddit's. */
+  kind: "tweet" | "video" | "post" | "comment";
   url: string;
-  /** Video title; null for tweets. */
+  /** A video's or Reddit post's title, or "Comment on “…”"; null for tweets. */
   title: string | null;
   /** Tweet text, or the video's short summary. */
   text: string;
@@ -101,7 +102,7 @@ export interface MapPreview {
 }
 
 export interface StartMapRequest {
-  /** An X profile or YouTube channel: URL, @handle, or handle. */
+  /** An X profile, YouTube channel or Reddit user: URL, @handle, u/name, or handle. */
   source: string;
   scope: MapScope;
   /** X only: leave out replies and retweets. Default true. */

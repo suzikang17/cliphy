@@ -20,7 +20,7 @@ vi.mock("../../lib/jobs.js", () => ({
 const startRun = vi.fn();
 const datasetItems = vi.fn();
 vi.mock("../../services/apify.js", () => ({
-  ACTORS: { tweets: "tweets", transcripts: "transcripts" },
+  ACTORS: { tweets: "tweets", transcripts: "transcripts", redditUser: "reddit" },
   apifyConfigured: () => true,
   startRun: (...a: unknown[]) => startRun(...a),
   getRun: vi.fn(),
@@ -167,5 +167,31 @@ describe("one check", () => {
     await check();
     expect(startRun).not.toHaveBeenCalled();
     expect(mapWrites()).toEqual([]);
+  });
+});
+
+describe("a Reddit user", () => {
+  const comment = (n: number, at = "2026-12-31T09:00:00Z") => ({
+    _status: "found",
+    name: `t1_${n}`,
+    body: `Answer ${n}`,
+    link_title: "First kiln?",
+    permalink: `/r/Pottery/comments/z/first_kiln/${n}/`,
+    createdAt: at,
+  });
+  const asked = () => startRun.mock.calls.map((c) => (c[1] as Row).maxItemsPerUser);
+  beforeEach(() => Object.assign(map, { platform: "reddit", handle: "maren" }));
+
+  it("reads only the latest few, and keeps those since the last look", async () => {
+    datasetItems.mockResolvedValue([comment(1), comment(2, "2026-12-01T09:00:00Z")]);
+    await check();
+    expect(asked()).toEqual([10]);
+    const added = (db.written("account_map_items", "upsert") as Row[][])[0];
+    expect(added.map((r) => [r.item_id, r.kind, r.unseen])).toEqual([["t1_1", "comment", true]]);
+  });
+  it("reads further back when all of those are new", async () => {
+    datasetItems.mockResolvedValue(Array.from({ length: 10 }, (_, i) => comment(i)));
+    await check();
+    expect(asked()).toEqual([10, 50]);
   });
 });

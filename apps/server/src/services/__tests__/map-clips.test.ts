@@ -21,7 +21,14 @@ vi.mock("../../lib/jobs.js", () => ({
 const startRun = vi.fn();
 const datasets: Record<string, unknown[]> = {};
 vi.mock("../apify.js", () => ({
-  ACTORS: { tweets: "tweets", channelVideos: "videos", transcripts: "transcripts" },
+  ACTORS: {
+    tweets: "tweets",
+    channelVideos: "videos",
+    transcripts: "transcripts",
+    redditUser: "reddit",
+    redditProfile: "profile",
+  },
+  waitRun: vi.fn(async (id: string) => ({ id, status: "SUCCEEDED", usd: 0, datasetId: id })),
   startRun: (...a: unknown[]) => startRun(...a),
   getRun: vi.fn(),
   runFinished: () => true,
@@ -386,5 +393,94 @@ describe("building an X map", () => {
     ];
     await build();
     expect(tables.clips.map((c) => c.id)).toEqual(["saved", "shared", "new-1"]);
+  });
+});
+
+describe("building a Reddit map", () => {
+  const at = "2026-12-30T10:00:00Z";
+  const post = {
+    _status: "found",
+    name: "t3_abc",
+    title: "Which kiln?",
+    selftext: "Small garage.",
+    permalink: "/r/Pottery/comments/abc/which_kiln/",
+    score: 12,
+    createdAt: at,
+  };
+  const comment = {
+    _status: "found",
+    name: "t1_k9x",
+    body: "Buy used.",
+    link_title: "First kiln?",
+    permalink: "/r/Pottery/comments/zzz/first_kiln/k9x/",
+    score: 40,
+    createdAt: at,
+  };
+  const build = () => {
+    tables.account_maps = [
+      {
+        id: "m1",
+        user_id: "u1",
+        platform: "reddit",
+        handle: "maren",
+        name: null,
+        url: "https://www.reddit.com/user/maren/",
+        scope: { mode: "latest", count: 100 },
+      },
+    ];
+    startRun.mockImplementation(async (actor: string, input: Row) => {
+      const id = actor === "reddit" ? String(input.contentType) : actor;
+      return { id, status: "SUCCEEDED", usd: 0, datasetId: id };
+    });
+    return (buildMap as unknown as Handler)({
+      event: { data: { mapId: "m1", userId: "u1" } },
+      step: { run: async (_n: string, fn: () => unknown) => fn(), sleep: async () => {} },
+    });
+  };
+
+  it("makes posts and comments unsaved clips, and links a thread she already saved", async () => {
+    datasets.posts = [post];
+    datasets.comments = [comment];
+    datasets.profile = [{ icon_img: "https://styles.redditmedia.com/a.png?w=1&amp;s=2" }];
+    tables.clips = [
+      clip("saved", "t3_abc", { source_type: "web", youtube_video_id: null, video_title: "Mine" }),
+    ];
+    await build();
+    expect(tables.account_map_items.map((i) => [i.item_id, i.kind, i.clip_id])).toEqual([
+      ["t3_abc", "post", "saved"],
+      ["t1_k9x", "comment", "new-1"],
+    ]);
+    expect(tables.clips).toHaveLength(2);
+    expect(tables.clips[1]).toMatchObject({
+      source_type: "web",
+      saved_at: null,
+      external_id: "t1_k9x",
+      video_title: "Comment on “First kiln?”",
+      author: "maren",
+      content: "Buy used.",
+      source_metadata: { kind: "reddit", comment: true, siteName: "r/Pottery", score: 40 },
+    });
+    expect(tables.account_maps[0]).toMatchObject({
+      status: "ready",
+      avatar_url: "https://styles.redditmedia.com/a.png?w=1&s=2",
+    });
+    // Half posts at most; comments fill what the posts leave.
+    const asked = startRun.mock.calls.filter((c) => c[0] === "reddit").map((c) => c[1] as Row);
+    expect(asked.map((i) => [i.contentType, i.maxItemsPerUser])).toEqual([
+      ["posts", 50],
+      ["comments", 99],
+    ]);
+  });
+
+  it("asks once more when Reddit was unavailable, and says so when there is no such user", async () => {
+    datasets.posts = [{ _status: "unavailable" }];
+    datasets.comments = [comment];
+    await build();
+    expect(startRun.mock.calls.filter((c) => (c[1] as Row).contentType === "posts")).toHaveLength(
+      2,
+    );
+    expect(tables.account_map_items).toHaveLength(1);
+    datasets.posts = [{ _status: "not_found" }];
+    await expect(build()).rejects.toThrow("Reddit has no such user");
   });
 });

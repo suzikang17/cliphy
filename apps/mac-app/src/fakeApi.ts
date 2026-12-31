@@ -192,6 +192,61 @@ const maps = [
     ideas: [],
     thesis: null,
   }),
+  accountMap("map-3", "kiln_and_co", "kiln_and_co", {
+    platform: "reddit",
+    url: "https://www.reddit.com/user/kiln_and_co/",
+    followed: true,
+    checkedAt: day(0),
+    newCount: 1,
+    thesis: "Buy the kiln you'll fill, not the one you dream of, and learn it before you upgrade.",
+    ideas: [
+      mapIdea(
+        "i1",
+        "Buy used first",
+        "A ten-year-old kiln with new elements fires like a new one.",
+        34,
+      ),
+      mapIdea("i2", "Vent the room", "A fan and an open door are not ventilation.", 21),
+    ],
+  }),
+];
+const redditItem = (
+  id: string,
+  kind: string,
+  title: string,
+  text: string,
+  score: number,
+  isNew = false,
+) => ({
+  id,
+  kind,
+  url: "https://www.reddit.com/r/Pottery/comments/a1b2/first_kiln/",
+  title,
+  text,
+  publishedAt: day(-1),
+  likes: score,
+  views: null,
+  durationSeconds: null,
+  thumbnailUrl: null,
+  ideaKey: "i1",
+  ...(isNew && { isNew: true }),
+});
+const redditItems = [
+  redditItem(
+    "t1_a",
+    "comment",
+    "Comment on “Which kiln should I buy first for a small garage?”",
+    "Buy used. Budget for new elements and a meter, and check the lid for cracks before you pay.",
+    142,
+    true,
+  ),
+  redditItem(
+    "t3_b",
+    "post",
+    "What two years of a second-hand kiln taught me",
+    "I paid $400 for a 1998 Skutt and expected trouble. Here is what broke, what it cost, and what I'd check first.",
+    1240,
+  ),
 ];
 
 const latestPost = (
@@ -336,6 +391,14 @@ const ROUTES: [RegExp, unknown][] = [
   [/^\/api\/usage$/, { usage: { used: 3, limit: 100, plan: "pro" } }],
   [/^\/api\/maps$/, { maps }],
   [/^\/api\/maps\/[^/]+\/chat$/, { messages: [], items: [] }],
+  [
+    /^\/api\/maps\/map-3\/ideas\/[^/]+$/,
+    { idea: { ...maps[2].ideas[0], startWith: [] }, items: redditItems },
+  ],
+  [
+    /^\/api\/maps\/map-3$/,
+    { map: maps[2], items: [], latest: redditItems, checks: "daily", checking: false },
+  ],
   [
     /^\/api\/maps\/[^/]+\/ideas\/[^/]+$/,
     {

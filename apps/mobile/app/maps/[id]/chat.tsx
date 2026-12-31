@@ -19,7 +19,7 @@ import type { AccountMap, MapChatMessage, MapItem } from "@cliphy/shared";
 import { neon } from "@cliphy/shared";
 import { askMap, clearMapChat, getMap, getMapChat } from "../../../lib/api";
 import { errorText } from "../../../lib/errorText";
-import { itemMeta } from "../../../lib/maps";
+import { itemMeta, itemNoun } from "../../../lib/maps";
 import { askName, chatSuggestions, indexItems, messageSources } from "../../../lib/mapChat";
 import { parseChatText, type ChatSegment } from "../../../lib/chatText";
 import { QueueCardSkeleton } from "../../../components/Skeleton";
@@ -34,6 +34,7 @@ import {
   usePalette,
   Tap,
   BOLD,
+  ItemLabel,
 } from "../../../components/mapsUi";
 
 /** A turn on screen: a stored message, or a question sent here that may have failed. */
@@ -193,7 +194,7 @@ export default function MapChatScreen() {
               <View style={{ gap: 12 }}>
                 <Text style={{ fontFamily: FONT, fontSize: 16, lineHeight: 22, color: p.soft }}>
                   Ask anything about what {who ? `${who} says` : "they say"}. Answers cite their{" "}
-                  {map?.platform === "youtube" ? "videos" : "posts"}.
+                  {itemNoun(map?.platform ?? "x", 2)}.
                 </Text>
                 <View style={{ gap: 8, alignItems: "flex-start" }}>
                   {suggestions.map((s) => (
@@ -428,7 +429,8 @@ function SourceRow({ n, item }: { n: number; item: MapItem }) {
   const p = usePalette();
   const openItem = useOpenItem();
   const meta = itemMeta(item);
-  const words = item.kind === "video" ? (item.title ?? item.text) : item.text;
+  const titled = item.kind === "video" || item.kind === "post";
+  const words = titled ? (item.title ?? item.text) : item.text;
   return (
     <Card
       onPress={() => openItem(item)}
@@ -457,14 +459,15 @@ function SourceRow({ n, item }: { n: number; item: MapItem }) {
           />
         ) : null}
         <View style={{ flex: 1, minWidth: 0 }}>
+          <ItemLabel item={item} />
           <Text
             numberOfLines={2}
             style={{
-              fontFamily: item.kind === "video" ? BOLD : FONT,
+              fontFamily: titled ? BOLD : FONT,
               fontSize: 13,
               lineHeight: 18,
 
-              color: item.kind === "video" ? p.text : p.body,
+              color: titled ? p.text : p.body,
             }}
           >
             {words}

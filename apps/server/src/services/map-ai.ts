@@ -159,7 +159,7 @@ function itemCap(lengths: number[], most: number): number {
   );
 }
 
-export function mapRequest(name: string, kind: "posts" | "videos", items: GroupInput[]): string {
+export function mapRequest(name: string, kind: string, items: GroupInput[]): string {
   const cap = itemCap(
     items.map((i) => i.text.length),
     6000,
@@ -228,7 +228,7 @@ export function parseMapGrouping(raw: string, refCount: number): MapGrouping | n
 
 export async function groupAccount(
   name: string,
-  kind: "posts" | "videos",
+  kind: string,
   items: GroupInput[],
 ): Promise<MapGrouping> {
   const raw = await ask(
@@ -255,7 +255,7 @@ For every new item, give the key of the one idea it belongs to: the idea it argu
 /** Which idea each new item belongs to, by its ref. Items that fit none are left out. */
 export async function placeItems(
   name: string,
-  kind: "posts" | "videos",
+  kind: string,
   ideas: Pick<MapIdea, "key" | "title" | "point">[],
   items: GroupInput[],
 ): Promise<Map<number, string>> {

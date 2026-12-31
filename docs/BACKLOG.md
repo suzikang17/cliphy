@@ -63,4 +63,3 @@ the Atlas backlog page, or ask the agent) when it gets an owner, a link, or a pl
 - [ ] `POST /summaries/:id/enrich` sets a bookmark to `pending` and nothing sets it back to `completed`.
 - [ ] Retry on a failed web or image clip sends it to the video summarizer with no video id.
 - [ ] The weekly digest may suggest a video again after its saved clip was deleted back to a map (ADR 0080).
-- [ ] Map a Reddit poster as a creator: their posts and comments grouped into ideas (asked 2026-12-31).

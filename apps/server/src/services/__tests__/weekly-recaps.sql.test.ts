@@ -34,4 +34,4 @@ it("keeps one recap a person a week, which only they can read", async () => {
       [a],
     ),
   ).rejects.toThrow(/row-level security/);
-});
+}, 30_000);

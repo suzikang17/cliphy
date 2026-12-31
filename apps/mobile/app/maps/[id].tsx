@@ -36,6 +36,7 @@ import {
   BOLD,
   Bullet,
   FONT,
+  ItemLabel,
   MEDIUM,
   PlatformIcon,
   QuietButton,
@@ -125,7 +126,7 @@ export default function MapScreen() {
     ]);
   }
 
-  const openLabel = map?.platform === "youtube" ? "Open on YouTube" : "Open on X";
+  const openLabel = `Open on ${{ youtube: "YouTube", reddit: "Reddit", x: "X" }[map?.platform ?? "x"]}`;
 
   function showMenu() {
     if (!map) return;
@@ -320,7 +321,7 @@ function Latest({ items, map }: { items: MapItem[]; map: AccountMap }) {
   const shown = all ? items : items.slice(0, LATEST_SHOWN);
   return (
     <View>
-      <SectionTitle>{map.platform === "youtube" ? "New videos" : "New posts"}</SectionTitle>
+      <SectionTitle>{`New ${itemNoun(map.platform, 2)}`}</SectionTitle>
       <View style={{ marginTop: 4 }}>
         {shown.map((item) => {
           const about = [shortDate(item.publishedAt), titleOf.get(item.ideaKey ?? "")]
@@ -341,11 +342,15 @@ function Latest({ items, map }: { items: MapItem[]; map: AccountMap }) {
               accessibilityLabel={`${item.title ?? item.text}, ${about}${item.isNew ? ", new" : ""}`}
             >
               <View style={{ flex: 1, minWidth: 0 }}>
+                <ItemLabel item={item} />
                 <Text
                   numberOfLines={2}
                   style={{ fontFamily: MEDIUM, fontSize: 15, lineHeight: 21, color: p.text }}
                 >
-                  {(item.title ?? item.text).replace(/\s+/g, " ")}
+                  {(item.kind === "comment" ? item.text : (item.title ?? item.text)).replace(
+                    /\s+/g,
+                    " ",
+                  )}
                 </Text>
                 <Text
                   numberOfLines={1}

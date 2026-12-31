@@ -11,6 +11,8 @@ export const ACTORS = {
   channelVideos: "streamers~youtube-channel-scraper",
   transcripts: "johnvc~YoutubeTranscripts",
   redditThread: "clearpath~reddit-post-comments-bulk-scraper",
+  redditUser: "clearpath~reddit-user-content-scraper",
+  redditProfile: "clearpath~reddit-profile-scraper",
 } as const;
 
 export type RunStatus =

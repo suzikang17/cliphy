@@ -5,7 +5,9 @@ import type {
   MapPlatform,
   MapPreview,
   MapScope,
+  Summary,
 } from "@cliphy/shared";
+import { isReddit } from "@cliphy/shared";
 
 /** X paths that are pages of the site, not accounts. */
 const X_RESERVED = new Set([
@@ -28,7 +30,7 @@ const X_RESERVED = new Set([
 const YT_TABS = new Set(["videos", "shorts", "streams", "featured", "about", "playlists"]);
 
 /**
- * Whether what was typed looks like an X account or a YouTube channel: a URL
+ * Whether what was typed looks like an X account, a Reddit user or a YouTube channel: a URL
  * of the profile or channel, an @handle, a bare handle, or a link to one
  * YouTube video (the server maps its channel). A link to one tweet is not.
  */
@@ -37,6 +39,7 @@ export function looksLikeSource(input: string): boolean {
   if (!s || /\s/.test(s)) return false;
   if (/^@[A-Za-z0-9_.-]{1,30}$/.test(s)) return true;
   if (/^[A-Za-z0-9_]{3,30}$/.test(s)) return true;
+  if (/^\/?u\/[A-Za-z0-9_-]{3,20}\/?$/i.test(s)) return true;
 
   const m = s.match(/^(?:https?:\/\/)?([^/?#]+)(\/[^?#]*)?(?:[?#].*)?$/i);
   if (!m) return false;
@@ -47,6 +50,12 @@ export function looksLikeSource(input: string): boolean {
     if (parts.length !== 1) return false;
     const handle = parts[0];
     return /^[A-Za-z0-9_]{1,15}$/.test(handle) && !X_RESERVED.has(handle.toLowerCase());
+  }
+
+  if (host === "reddit.com" || host.endsWith(".reddit.com")) {
+    const [kind, name, tab, id] = parts;
+    if (!/^(u|user)$/i.test(kind ?? "") || !/^[A-Za-z0-9_-]{3,20}$/.test(name ?? "")) return false;
+    return !(tab === "comments" && id);
   }
 
   if (host === "youtu.be") return /^[A-Za-z0-9_-]{11}$/.test(parts[0] ?? "");
@@ -74,6 +83,7 @@ export function looksLikeSource(input: string): boolean {
 
 /** "video"/"post", or the plural. */
 export function itemNoun(platform: MapPlatform, n: number): string {
+  if (platform === "reddit") return n === 1 ? "post or comment" : "posts and comments";
   const word = platform === "youtube" ? "video" : "post";
   return n === 1 ? word : `${word}s`;
 }
@@ -111,7 +121,7 @@ export function progressLine(
     case "queued":
       return "Waiting to start";
     case "fetching":
-      return map.platform === "youtube" ? "Getting the videos" : "Getting the posts";
+      return `Getting the ${itemNoun(map.platform, 2)}`;
     case "reading":
       return "Reading transcripts";
     case "grouping":
@@ -172,6 +182,7 @@ export function shortDate(iso: string | null, now: Date = new Date()): string {
 export function mapMetaLine(map: AccountMap, now: Date = new Date()): string {
   const parts = [mapCountLabel(map)];
   if (map.platform === "x") parts.unshift(`@${map.handle.replace(/^@/, "")}`);
+  if (map.platform === "reddit") parts.unshift(`u/${map.handle}`);
   const when = shortDate(map.readyAt ?? map.createdAt, now);
   if (map.status === "ready" && when) parts.push(`mapped ${when}`);
   return parts.join(" · ");
@@ -206,6 +217,10 @@ export function itemMeta(item: MapItem): string {
       .filter(Boolean)
       .join(" · ");
   }
+  if (item.kind === "post" || item.kind === "comment") {
+    const points = item.likes == null ? null : `${compactCount(item.likes)} points`;
+    return [points, shortDate(item.publishedAt)].filter(Boolean).join(" · ");
+  }
   const year = item.publishedAt ? new Date(item.publishedAt).getFullYear() : NaN;
   return [
     item.likes != null ? `${compactCount(item.likes)} likes` : null,
@@ -213,6 +228,14 @@ export function itemMeta(item: MapItem): string {
   ]
     .filter(Boolean)
     .join(" · ");
+}
+
+/** Which of the two a Reddit item is: "Post in r/Pottery", "Comment on “…”". Null for the rest. */
+export function itemLabel(item: Pick<MapItem, "kind" | "title" | "url">): string | null {
+  if (item.kind === "comment") return item.title;
+  if (item.kind !== "post") return null;
+  const place = /reddit\.com\/(r\/[^/]+)/i.exec(item.url)?.[1];
+  return place ? `Post in ${place}` : "Post";
 }
 
 /** The ideas on the thesis, in the map's order, then the off-topic ones. */
@@ -265,6 +288,8 @@ export function mapSourceOf(clip: {
   sourceMetadata?: Record<string, unknown>;
   videoId?: string;
   videoChannel?: string;
+  sourceUrl?: string;
+  author?: string;
 }): { source: string; label: string } | null {
   if (clip.sourceType === "tweet") {
     const handle = clip.sourceMetadata?.handle;
@@ -272,6 +297,9 @@ export function mapSourceOf(clip: {
     const clean = handle.replace(/^@/, "").trim();
     if (!/^[A-Za-z0-9_]{1,15}$/.test(clean)) return null;
     return { source: `@${clean}`, label: `Map @${clean}` };
+  }
+  if (isReddit(clip as Summary) && /^[A-Za-z0-9_-]{3,20}$/.test(clip.author ?? "")) {
+    return { source: `u/${clip.author}`, label: `Map u/${clip.author}` };
   }
   if (clip.sourceType === "youtube" && clip.videoId && /^[A-Za-z0-9_-]{11}$/.test(clip.videoId)) {
     return {
@@ -284,5 +312,6 @@ export function mapSourceOf(clip: {
 
 /** What the start-a-map sheet is filled in with to map the same account again. */
 export function mapAgainSource(map: Pick<AccountMap, "platform" | "handle" | "url">): string {
+  if (map.platform === "reddit") return `u/${map.handle}`;
   return map.platform === "x" ? `@${map.handle}` : map.url;
 }

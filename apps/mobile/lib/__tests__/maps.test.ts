@@ -10,6 +10,7 @@ import {
   ideaShare,
   initials,
   isIsoDate,
+  itemLabel,
   itemMeta,
   looksLikeSource,
   mapAgainSource,
@@ -291,5 +292,45 @@ describe("mapAgainSource", () => {
       expect(source).toBe(url);
       expect(looksLikeSource(source)).toBe(true);
     }
+  });
+});
+
+describe("a Reddit user", () => {
+  it("is known by name or profile, and a thread is not one", () => {
+    for (const s of ["u/maren_h", "https://www.reddit.com/user/maren_h/", "reddit.com/u/maren_h"])
+      expect([s, looksLikeSource(s)]).toEqual([s, true]);
+    expect(looksLikeSource("https://www.reddit.com/r/Pottery/")).toBe(false);
+    expect(looksLikeSource("https://www.reddit.com/r/Pottery/comments/a1/x/")).toBe(false);
+  });
+  it("counts posts and comments together", () => {
+    const m = map({ platform: "reddit", handle: "maren_h", itemCount: 100 });
+    expect(mapCountLabel(m)).toBe("100 posts and comments");
+    expect(mapMetaLine(m)).toMatch(/^u\/maren_h · 100 posts and comments/);
+    expect(mapAgainSource(m)).toBe("u/maren_h");
+  });
+  const item = (over: object) =>
+    ({
+      id: "t3_a",
+      kind: "post",
+      url: "https://www.reddit.com/r/Pottery/comments/a/x/",
+      title: "Which kiln?",
+      text: "",
+      likes: 1200,
+      publishedAt: null,
+      ...over,
+    }) as MapItem;
+  it("says which each one is", () => {
+    expect(itemLabel(item({}))).toBe("Post in r/Pottery");
+    expect(itemLabel(item({ kind: "comment", title: "Comment on “Which kiln?”" }))).toBe(
+      "Comment on “Which kiln?”",
+    );
+    expect(itemLabel(item({ kind: "tweet", title: null }))).toBeNull();
+    expect(itemMeta(item({}))).toBe("1.2K points");
+  });
+  it("a saved thread offers to map who wrote it", () => {
+    const clip = { sourceType: "web", sourceUrl: item({}).url, author: "maren_h" };
+    expect(mapSourceOf(clip)).toEqual({ source: "u/maren_h", label: "Map u/maren_h" });
+    expect(mapSourceOf({ ...clip, author: "[deleted]" })).toBeNull();
+    expect(mapSourceOf({ ...clip, sourceUrl: "https://example.com" })).toBeNull();
   });
 });

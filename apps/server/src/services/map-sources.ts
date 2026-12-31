@@ -3,18 +3,20 @@
  * pasted link names, what starting a map would cost, and turning what the
  * scrapers return into map items.
  */
-import type { MapPlatform, MapPreview, MapScope } from "@cliphy/shared";
+import type { MapItem, MapPlatform, MapPreview, MapScope } from "@cliphy/shared";
 import { MAP_MAX_ITEMS } from "@cliphy/shared";
 
 export interface MapSource {
   platform: MapPlatform;
-  /** X: the handle without @. YouTube: "@handle", or a channel id (UC…). */
+  /** X: the handle without @. YouTube: "@handle", or a channel id (UC…). Reddit: the name without u/. */
   handle: string;
   url: string;
 }
 
 const X_HOSTS = /^(?:www\.|mobile\.)?(?:x|twitter)\.com$/i;
 const YT_HOSTS = /^(?:www\.|m\.)?youtube\.com$/i;
+const REDDIT_HOSTS = /^(?:[a-z0-9-]+\.)?reddit\.com$/i;
+const REDDIT_NAME = /^[A-Za-z0-9_-]{3,20}$/;
 const X_HANDLE = /^[A-Za-z0-9_]{1,15}$/;
 const YT_HANDLE = /^[A-Za-z0-9._-]{3,30}$/;
 const X_RESERVED = new Set([
@@ -78,6 +80,9 @@ export function parseSource(input: string): MapSource | null {
   const raw = input.trim();
   if (!raw) return null;
 
+  const user = /^\/?u\/([^/]+)\/?$/i.exec(raw)?.[1];
+  if (user) return REDDIT_NAME.test(user) ? redditSource(user) : null;
+
   const bare = raw.replace(/^@/, "");
   if (!/[/.]/.test(raw) || /^@/.test(raw)) {
     // A bare handle: X by default; YouTube handles that X can't have (dots, dashes, too long).
@@ -93,6 +98,13 @@ export function parseSource(input: string): MapSource | null {
     return null;
   }
   const parts = url.pathname.split("/").filter(Boolean);
+
+  if (REDDIT_HOSTS.test(url.hostname)) {
+    const [kind, name, tab, id] = parts;
+    if (!/^(?:u|user)$/i.test(kind ?? "") || !REDDIT_NAME.test(name ?? "")) return null;
+    // One post on their own page is a thread; their list of comments is them.
+    return tab === "comments" && id ? null : redditSource(name);
+  }
 
   if (X_HOSTS.test(url.hostname)) {
     if (parts.length !== 1) return null; // /status/…, /lists/…
@@ -128,6 +140,11 @@ export function parseSource(input: string): MapSource | null {
 }
 
 const xSource = (h: string): MapSource => ({ platform: "x", handle: h, url: `https://x.com/${h}` });
+const redditSource = (h: string): MapSource => ({
+  platform: "reddit",
+  handle: h,
+  url: `https://www.reddit.com/user/${h}/`,
+});
 const ytHandle = (h: string): MapSource => ({
   platform: "youtube",
   handle: `@${h}`,
@@ -157,11 +174,15 @@ export function validScope(value: unknown): MapScope | null {
 }
 
 /** Apify prices (ADR 0078) plus Claude, rounded up. A post may be a whole thread. */
-const PER_ITEM_USD = { x: 0.0004 + 0.0005, youtube: 0.0013 + 0.0025 + 0.0006 };
+const PER_ITEM_USD = {
+  x: 0.0004 + 0.0005,
+  youtube: 0.0013 + 0.0025 + 0.0006,
+  reddit: 0.002 + 0.0005,
+};
 
 export function estimate(platform: MapPlatform, items: number): MapPreview["estimate"] {
   const usd = items * PER_ITEM_USD[platform] + 0.05;
-  const minutes = platform === "x" ? 2 + items / 150 : 3 + items / 40;
+  const minutes = platform === "youtube" ? 3 + items / 40 : 2 + items / 150;
   return { items, usd: Math.ceil(usd * 100) / 100, minutes: Math.ceil(minutes) };
 }
 
@@ -194,7 +215,7 @@ export interface ScrapedTweet {
 
 export interface ItemRow {
   item_id: string;
-  kind: "tweet" | "video";
+  kind: MapItem["kind"];
   url: string;
   title: string | null;
   text: string;
@@ -421,5 +442,18 @@ export async function youtubeProfile(url: string): Promise<Profile> {
 }
 
 export function profileFor(source: MapSource): Promise<Profile> {
-  return source.platform === "x" ? xProfile(source.handle) : youtubeProfile(source.url);
+  if (source.platform === "x") return xProfile(source.handle);
+  if (source.platform === "youtube") return youtubeProfile(source.url);
+  // Reddit refuses servers. A user's name is their handle; the picture comes with the map.
+  return Promise.resolve({ ...NO_PROFILE, name: source.handle });
+}
+
+/** What an account's items are called, in progress lines and to Claude. */
+export function itemWords(platform: MapPlatform): string {
+  return { x: "posts", youtube: "videos", reddit: "posts and comments" }[platform];
+}
+
+/** An account by its name, or its handle as its site writes it. */
+export function accountName(map: { platform: MapPlatform; handle: string; name: string | null }) {
+  return map.name ?? `${{ x: "@", youtube: "", reddit: "u/" }[map.platform]}${map.handle}`;
 }

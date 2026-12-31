@@ -10,6 +10,7 @@ import { apifyConfigured } from "../services/apify.js";
 import { checksOf, isDue } from "../services/creator-checks.js";
 import { askAccount, chatContext, renumberSources, restoreRefs } from "../services/map-ai.js";
 import {
+  accountName,
   estimate,
   resolveSource,
   profileFor,
@@ -90,7 +91,7 @@ mapRoutes.post("/preview", async (c) => {
     .catch(() => ({}) as { source?: string; scope?: unknown });
   const source = await resolveSource(body.source ?? "");
   if (!source)
-    return c.json({ error: "Paste an X account, a YouTube channel, or one of its videos" }, 400);
+    return c.json({ error: "Paste an X account, a YouTube channel or a Reddit user" }, 400);
   const scope = body.scope === undefined ? DEFAULT_SCOPE : validScope(body.scope);
   if (!scope) return c.json({ error: "Invalid scope" }, 400);
   const profile = await profileFor(source);
@@ -116,7 +117,7 @@ mapRoutes.post("/", requirePro(PRO_FEATURES.ACCOUNT_MAPS), async (c) => {
     .catch(() => ({}) as { source?: string; scope?: unknown; skipReplies?: boolean });
   const source = await resolveSource(body.source ?? "");
   if (!source)
-    return c.json({ error: "Paste an X account, a YouTube channel, or one of its videos" }, 400);
+    return c.json({ error: "Paste an X account, a YouTube channel or a Reddit user" }, 400);
   const scope = validScope(body.scope);
   if (!scope) return c.json({ error: "Invalid scope" }, 400);
   if (!apifyConfigured()) return c.json({ error: "Maps are not set up on this server" }, 503);
@@ -386,7 +387,7 @@ mapRoutes.post("/:id/chat", async (c) => {
   const refOf = new Map(rows.map((r, i) => [r.item_id, i + 1]));
 
   const context = chatContext(
-    state.map.name ?? (state.map.platform === "x" ? `@${state.map.handle}` : state.map.handle),
+    accountName(state.map),
     state.map.thesis,
     state.map.ideas,
     rows.map((r, i) => ({ ref: i + 1, title: r.title, text: r.text, publishedAt: r.published_at })),

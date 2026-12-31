@@ -1,7 +1,10 @@
 import { jobs, NonRetriableError } from "../lib/jobs.js";
 import { supabase } from "../lib/supabase.js";
-import { ACTORS, datasetItems, startRun } from "../services/apify.js";
+import { ACTORS, datasetItems, startRun, waitRun } from "../services/apify.js";
+import { plain, redditRows, type RedditItem } from "../services/map-reddit.js";
 import {
+  accountName,
+  itemWords,
   scopeLimit,
   tweetRows,
   tweetSearch,
@@ -14,6 +17,7 @@ import { threadCandidates } from "../services/map-threads.js";
 import { groupAccount, type GroupInput } from "../services/map-ai.js";
 import {
   linkItems,
+  readRedditUser,
   readThreads,
   readVideos,
   saveRows,
@@ -63,7 +67,7 @@ export const buildMap = jobs.define(
     await step.run("fetching", () =>
       setMap(mapId, {
         status: "fetching",
-        progress: map.platform === "x" ? "Finding posts" : "Finding videos",
+        progress: `Finding ${itemWords(map.platform)}`,
       }),
     );
 
@@ -105,6 +109,33 @@ export const buildMap = jobs.define(
       );
       // After the threads are whole: their parts are not items, so not clips.
       await step.run("link-posts", () => linkItems(map));
+    } else if (map.platform === "reddit") {
+      // Half posts at most, so that someone who mostly answers still has theirs in.
+      const half = Math.ceil(limit / 2);
+      const [posts, avatarUrl] = await Promise.all([
+        readRedditUser(step, map.handle, "posts", half),
+        step.run("picture", () => redditPicture(map.handle)),
+      ]);
+      const room = limit - (posts?.found ?? 0);
+      const comments = room > 0 ? await readRedditUser(step, map.handle, "comments", room) : null;
+      usd += (posts?.usd ?? 0) + (comments?.usd ?? 0);
+      await step.run("save-reddit", async () => {
+        const items: RedditItem[] = [];
+        for (const read of [posts, comments]) {
+          if (read) items.push(...(await datasetItems<RedditItem>(read.datasetId, limit + 10)));
+        }
+        const since = map.scope.mode === "since" ? map.scope.since : "";
+        const rows = redditRows(items).filter((r) => (r.published_at ?? "") >= since);
+        if (rows.length === 0)
+          throw new NonRetriableError("No posts or comments to see for this user");
+        await saveRows(mapId, rows);
+        await setMap(mapId, {
+          item_count: rows.length,
+          cost_usd: usd,
+          ...(avatarUrl && { avatar_url: avatarUrl }),
+        });
+      });
+      await step.run("link-reddit", () => linkItems(map));
     } else {
       const started = await step.run("start-videos", () =>
         startRun(ACTORS.channelVideos, {
@@ -172,9 +203,8 @@ export const buildMap = jobs.define(
         .select("name")
         .eq("id", mapId)
         .single();
-      const name =
-        (m?.name as string | null) ?? (map.platform === "x" ? `@${map.handle}` : map.handle);
-      const grouping = await groupAccount(name, map.platform === "x" ? "posts" : "videos", inputs);
+      const name = accountName({ ...map, name: (m?.name as string | null) ?? null });
+      const grouping = await groupAccount(name, itemWords(map.platform), inputs);
 
       const idOf = (ref: number) => rows[ref - 1].item_id;
       for (const idea of grouping.ideas) {
@@ -208,6 +238,23 @@ export const buildMap = jobs.define(
     return { mapId };
   },
 );
+
+/** A Reddit user's picture. Best effort: a map works without one. */
+async function redditPicture(handle: string): Promise<string | null> {
+  try {
+    const run = await startRun(ACTORS.redditProfile, { usernames: [handle] }, 60);
+    const done = await waitRun(run.id, 45);
+    if (done.status !== "SUCCEEDED") return null;
+    const [user] = await datasetItems<{ snoovatar_img?: string; icon_img?: string }>(
+      done.datasetId,
+      1,
+    );
+    const url = plain(user?.snoovatar_img || user?.icon_img || "");
+    return /^https:\/\//.test(url) ? url : null;
+  } catch {
+    return null;
+  }
+}
 
 /** If an older map of the same account is followed, follow this one instead. */
 async function keepFollowing(mapId: string): Promise<void> {

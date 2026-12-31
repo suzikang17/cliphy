@@ -1,3 +1,4 @@
+import type { MapPlatform, RedditClipMetadata } from "@cliphy/shared";
 import { cut } from "../lib/cut.js";
 import { externalIdOf } from "../lib/externalId.js";
 import { supabase } from "../lib/supabase.js";
@@ -13,7 +14,7 @@ import { assembleTranscript, MAX_TRANSCRIPT_LENGTH, sanitizeTranscript } from ".
 export interface MapOwner {
   id: string;
   user_id: string;
-  platform: "x" | "youtube";
+  platform: MapPlatform;
   handle: string;
 }
 
@@ -76,6 +77,26 @@ function clipOf(
       source_metadata: account.avatarUrl ? { channelAvatarUrl: account.avatarUrl } : null,
     };
   }
+  if (map.platform === "reddit") {
+    const [, area, place] = /reddit\.com\/(r|user|u)\/([^/]+)/i.exec(row.url) ?? [];
+    const meta: RedditClipMetadata = {
+      kind: "reddit",
+      ...(row.kind === "comment" && { comment: true }),
+      siteName: place ? `${area === "r" ? "r" : "u"}/${place}` : "Reddit",
+      score: row.likes ?? 0,
+    };
+    return {
+      ...base,
+      source_type: "web",
+      source_url: row.url,
+      video_title: row.title,
+      author: map.handle,
+      content: row.text || null,
+      excerpt: cut(row.text, 200) || null,
+      hero_image_url: row.thumbnail_url,
+      source_metadata: meta,
+    };
+  }
   return {
     ...base,
     source_type: "tweet",
@@ -102,7 +123,7 @@ export async function linkClips(
   rows: ItemRow[],
   account: { name: string | null; avatarUrl: string | null },
 ): Promise<Map<string, string>> {
-  const sourceType = map.platform === "youtube" ? "youtube" : "tweet";
+  const sourceType = { youtube: "youtube", x: "tweet", reddit: "web" }[map.platform];
   const { data: settings } = await supabase
     .from("user_settings")
     .select("summary_language")

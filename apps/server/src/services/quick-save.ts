@@ -73,6 +73,19 @@ export async function quickSave(input: QuickSaveInput): Promise<QuickSaveResult>
     };
   }
 
+  // A post a map already holds is marked saved instead of added again. Its tags
+  // follow in the background.
+  const externalId = externalIdOf(sourceType, url);
+  const held = externalId ? await promote(userId, sourceType, externalId, input.note) : null;
+  if (held) {
+    return {
+      ok: true,
+      clip: held,
+      tags: (held.tags as string[]) ?? [],
+      suggestedTags: (held.suggested_tags as string[]) ?? [],
+    };
+  }
+
   // A Reddit thread is read whole, with its comments, in the background: the
   // page shows only some of them. Its tags follow.
   if (isRedditThread(url)) {
@@ -96,19 +109,6 @@ export async function quickSave(input: QuickSaveInput): Promise<QuickSaveResult>
       data: { clipId: row.id },
     });
     return { ok: true, clip: row, tags: [], suggestedTags: [] };
-  }
-
-  // A post a map already holds is marked saved instead of added again. Its tags
-  // follow in the background.
-  const externalId = externalIdOf(sourceType, url);
-  const held = externalId ? await promote(userId, sourceType, externalId, input.note) : null;
-  if (held) {
-    return {
-      ok: true,
-      clip: held,
-      tags: (held.tags as string[]) ?? [],
-      suggestedTags: (held.suggested_tags as string[]) ?? [],
-    };
   }
 
   const [{ data: rows }, { data: hintRows }] = await Promise.all([

@@ -80,6 +80,25 @@ describe("POST /summaries/:id/full", () => {
     });
   });
 
+  it("reads a Reddit post's comments and a comment's summary, but not a plain article", async () => {
+    const web = { source_type: "web", youtube_video_id: null, content: "words" };
+    for (const at of ["", "k9x/"]) {
+      Object.assign(clip, web, {
+        status: "completed",
+        source_url: `https://www.reddit.com/r/a/comments/abc/x/${at}`,
+      });
+      await full();
+    }
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenCalledWith({
+      name: "clip/extract.requested",
+      data: { clipId: "c1", keep: true },
+    });
+    Object.assign(clip, web, { status: "completed", source_url: "https://example.com/a" });
+    await full();
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
   it("starts nothing when it has its summary", async () => {
     clip.summary_json = { summary: "s", keyPoints: [], timestamps: [] };
     expect((await full()).body.summary.summaryJson.summary).toBe("s");

@@ -149,7 +149,7 @@ export default function NewMapScreen() {
               marginBottom: 6,
             }}
           >
-            X account or YouTube channel
+            X account, YouTube channel or Reddit user
           </Text>
           <TextInput
             value={source}
@@ -162,9 +162,9 @@ export default function NewMapScreen() {
             keyboardType="default"
             textContentType="none"
             returnKeyType="done"
-            placeholder="@handle or a link"
+            placeholder="@handle, u/name or a link"
             placeholderTextColor="#9ca3af"
-            accessibilityLabel="X account or YouTube channel"
+            accessibilityLabel="X account, YouTube channel or Reddit user"
             style={{
               ...control,
               minHeight: 48,
@@ -188,9 +188,13 @@ export default function NewMapScreen() {
                 <Text style={{ fontFamily: BOLD, color: p.text }}>
                   {preview.name ?? preview.handle}
                 </Text>
-                {preview.platform === "youtube"
-                  ? " · YouTube channel"
-                  : ` · @${preview.handle} on X`}
+                {
+                  {
+                    youtube: " · YouTube channel",
+                    reddit: " · Reddit user",
+                    x: ` · @${preview.handle} on X`,
+                  }[preview.platform]
+                }
               </Text>
             </View>
           ) : previewing ? (

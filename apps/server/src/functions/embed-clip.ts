@@ -118,7 +118,7 @@ export const embedClip = jobs.define(
         });
         // A Reddit thread gets what people agree on and where they don't.
         let thread: SummaryJson | null = null;
-        if (clip.source_metadata?.kind === "reddit") {
+        if (clip.source_metadata?.kind === "reddit" && !clip.source_metadata.comment) {
           try {
             thread = await summarizeThread(clip.video_title ?? "", clip.content ?? "");
           } catch (err) {

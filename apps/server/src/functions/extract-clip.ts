@@ -1,4 +1,4 @@
-import { isRedditThread } from "@cliphy/shared";
+import { isRedditThread, redditId } from "@cliphy/shared";
 import { cut } from "../lib/cut.js";
 import { NonRetriableError } from "../lib/job-errors.js";
 import { jobs } from "../lib/jobs.js";
@@ -67,13 +67,17 @@ export async function extractedFields(
 export const REDDIT_A_DAY = 30;
 
 async function checkRedditLimit(userId: string): Promise<void> {
+  const dayAgo = new Date(Date.now() - 24 * 60 * 60_000).toISOString();
   const { count } = await supabase
     .from("clips")
     .select("id", { count: "exact", head: true })
     .eq("user_id", userId)
     .eq("source_type", "web")
     .like("source_url", "https://%redd%it%")
-    .gte("created_at", new Date(Date.now() - 24 * 60 * 60_000).toISOString());
+    // Saved, or opened from a map: what a map only found cost nothing to read here.
+    .or(
+      `saved_at.gte.${dayAgo},and(saved_at.is.null,summary_json.not.is.null,updated_at.gte.${dayAgo})`,
+    );
   if ((count ?? 0) > REDDIT_A_DAY)
     throw new NonRetriableError(`${REDDIT_A_DAY} Reddit threads a day is the most. Try tomorrow.`);
 }
@@ -104,6 +108,8 @@ export async function extractAndStore(
   };
   if (clip.status !== "processing" || !clip.source_url) return "skipped";
 
+  // One comment, from a map: its words are all there is, and only want a summary.
+  if (keep && redditId(clip.source_url)?.startsWith("t1_")) return "completed";
   if (isRedditThread(clip.source_url)) await checkRedditLimit(clip.user_id);
   const fields = await extractedFields(clip.source_type, clip.source_url);
   const found = Object.fromEntries(

@@ -129,6 +129,7 @@ describe("pastedLink", () => {
   it("offers an account, by its page or its @name", () => {
     expect(pastedLink("https://x.com/marenholt")?.creator).toBe("https://x.com/marenholt");
     expect(pastedLink("@marenholt")).toEqual({ url: null, creator: "@marenholt" });
+    expect(pastedLink("u/marenholt")).toEqual({ url: null, creator: "u/marenholt" });
   });
 });
 

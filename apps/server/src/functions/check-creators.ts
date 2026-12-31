@@ -5,7 +5,10 @@ import { supabase } from "../lib/supabase.js";
 import { ACTORS, apifyConfigured, datasetItems, startRun } from "../services/apify.js";
 import { asChecks, checkSince, isDue, newVideos } from "../services/creator-checks.js";
 import { placeItems } from "../services/map-ai.js";
+import { CHECK_FIRST, redditRows, type RedditItem } from "../services/map-reddit.js";
 import {
+  accountName,
+  itemWords,
   tweetRows,
   tweetSearch,
   type ItemRow,
@@ -15,6 +18,7 @@ import { threadCandidates } from "../services/map-threads.js";
 import { fetchChannelVideos, fetchVideoChannels } from "../services/youtube.js";
 import {
   linkItems,
+  readRedditUser,
   readThreads,
   readVideos,
   saveRows,
@@ -111,10 +115,8 @@ export const checkCreator = jobs.define(
     if (!map?.followed || map.status !== "ready") return { mapId, found: 0 };
     const startedAt = await step.run("now", async () => new Date().toISOString());
 
-    const { ids, usd } =
-      map.platform === "x"
-        ? await newPosts(step, map, startedAt)
-        : await newUploads(step, map, startedAt);
+    const read = { x: newPosts, youtube: newUploads, reddit: newOnReddit }[map.platform];
+    const { ids, usd } = await read(step, map, startedAt);
 
     if (ids.length === 0) {
       await step.run("looked", () => setMap(mapId, { checked_at: startedAt }));
@@ -197,6 +199,28 @@ async function newPosts(step: Step, map: CheckedMap, startedAt: string): Promise
   return { ids, usd: run.usd };
 }
 
+async function newOnReddit(step: Step, map: CheckedMap, startedAt: string): Promise<Found> {
+  if (!apifyConfigured()) throw new Error("Apify is not set up");
+  const since = checkSince(map);
+  const recent = async (limit: number) => {
+    const read = await readRedditUser(step, map.handle, "overview", limit);
+    if (!read) throw new Error("Reddit wouldn't show this user's posts");
+    const items = await datasetItems<RedditItem>(read.datasetId, limit + 10);
+    const rows = redditRows(items).filter((r) => (r.published_at ?? "") >= since);
+    return { rows, usd: read.usd, all: rows.length > 0 && rows.length === read.found };
+  };
+  // Every item read is paid for, so a few, and more only when none of them is old.
+  let latest = await recent(CHECK_FIRST);
+  let usd = latest.usd;
+  if (latest.all && latest.rows.length >= CHECK_FIRST) {
+    latest = await recent(MAX_POSTS);
+    usd += latest.usd;
+  }
+  const ids = await step.run("save-reddit", () => addNew(map, latest.rows, startedAt));
+  if (ids.length > 0) await step.run("link-reddit", () => linkItems(map, ids));
+  return { ids, usd };
+}
+
 async function newUploads(step: Step, map: CheckedMap, startedAt: string): Promise<Found> {
   const ids = await step.run("save-videos", async () => {
     const { data, error } = await supabase
@@ -237,8 +261,8 @@ async function placeInIdeas(map: CheckedMap, ids: string[]): Promise<void> {
   const rows = (data ?? []) as Pick<ItemRow, "item_id" | "title" | "text" | "likes" | "views">[];
   if (rows.length === 0) return;
   const placed = await placeItems(
-    map.name ?? map.handle,
-    map.platform === "x" ? "posts" : "videos",
+    accountName(map),
+    itemWords(map.platform),
     ideas,
     rows.map((r, i) => ({
       ref: i + 1,
