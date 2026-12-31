@@ -40,9 +40,9 @@
 - `match_clips(…)`, same signature, plus `saved_at is not null`.
 - `delete_account_map(p_user_id uuid, p_map_id uuid) returns boolean`: deletes the map, then its unsaved clips no other map links, in one transaction.
 
-- [ ] Write the SQL test (a transaction that rolls back, `raise exception` on a wrong result): backfilled `saved_at = created_at`; an insert without `saved_at` is saved; a second unsaved clip for the same video raises 23505; `enqueue_video` on an unsaved clip answers `promoted` with the count unchanged, also at the limit; `match_clips` leaves out an unsaved clip with an embedding; `delete_account_map` keeps saved clips and clips another map links.
-- [ ] Apply migrations 001–060 to a throwaway database in its own container, run the test, see it fail; write 061; see it pass.
-- [ ] Commit.
+- [x] Write the SQL test (a transaction that rolls back, `raise exception` on a wrong result): backfilled `saved_at = created_at`; an insert without `saved_at` is saved; a second unsaved clip for the same video raises 23505; `enqueue_video` on an unsaved clip answers `promoted` with the count unchanged, also at the limit; `match_clips` leaves out an unsaved clip with an embedding; `delete_account_map` keeps saved clips and clips another map links.
+- [x] Apply migrations 001–060 to a throwaway database in its own container, run the test, see it fail; write 061; see it pass.
+- [x] Commit.
 
 ### Task 2: One way to read the Library
 
@@ -50,9 +50,9 @@
 
 **Produces:** `libraryClips(columns?: string, options?: { count?: "exact"; head?: boolean })`: `supabase.from("clips").select(columns, options).not("saved_at", "is", null)`. `toClip` answers `createdAt: saved_at ?? created_at` `savedAt?: string`, and `unsaved: true` when `saved_at` is null.
 
-- [ ] Write the guard test: every non-test file under `src` containing `from("clips")` is in `ALLOWED: Record<string, string>` (path → reason). It fails, listing the files.
-- [ ] Move lists, counts, searches and tag reads to `libraryClips`; order by, page by and apply the free plan's seven days to `saved_at`. By-id reads and writes stay, on the allowlist.
-- [ ] Update the route tests' query mocks. Run `npx vitest run apps/server`. Commit.
+- [x] Write the guard test: every non-test file under `src` containing `from("clips")` is in `ALLOWED: Record<string, string>` (path → reason). It fails, listing the files.
+- [x] Move lists, counts, searches and tag reads to `libraryClips`; order by, page by and apply the free plan's seven days to `saved_at`. By-id reads and writes stay, on the allowlist.
+- [x] Update the route tests' query mocks. Run `npx vitest run apps/server`. Commit.
 
 ### Task 3: Every way of saving promotes
 
@@ -65,8 +65,8 @@
 - `afterSave(row: ClipRow): Promise<void>`: no `summary_json` → `readInFull(row)` (Task 4); has one → `clip/embed.requested`.
 - `POST /summaries/:id/save` → `{ summary }`. Already saved: the same answer, no job.
 
-- [ ] Tests: each of share, queue, batch, quick save, digest keep and subscriptions on an unsaved clip inserts nothing, takes no count and answers as a normal save; `twitter.com/a/status/1?s=20` promotes a clip held as `x.com/a/status/1`; Save twice sends one job.
-- [ ] Implement, run, commit.
+- [x] Tests: each of share, queue, batch, quick save, digest keep and subscriptions on an unsaved clip inserts nothing, takes no count and answers as a normal save; `twitter.com/a/status/1?s=20` promotes a clip held as `x.com/a/status/1`; Save twice sends one job.
+- [x] Implement, run, commit.
 
 ### Task 4: Reading a clip in full
 
@@ -74,10 +74,10 @@
 
 **Produces:** `readInFull(row: ClipRow): Promise<"started" | "running" | "done">`, and `POST /summaries/:id/full` → `{ summary }`. A video goes to `pending` and sends `video/summarize.requested` with `counted: false`; a post sends `clip/extract.requested` with `keep: true`.
 
-- [ ] Tests for `summarize-video`: the lookup filters on `youtube_video_id` (assert the column name) and the same `transcript_language`; the clip's own transcript is used first; a reused transcript fills only empty title, channel and length; `counted: false` never calls `decrement_monthly_count`, and an event without it still does; an unsaved clip is summarized with no tags and no embedding event.
-- [ ] Tests for posts: with `keep: true` a failed read leaves the content and `completed`; an unsaved post gets a summary, no tags, no embedding.
-- [ ] Tests for `/full`: with a summary it starts nothing; two calls at once start one job (update guarded on `status = 'completed'` and no summary).
-- [ ] Implement, run, commit.
+- [x] Tests for `summarize-video`: the lookup filters on `youtube_video_id` (assert the column name) and the same `transcript_language`; the clip's own transcript is used first; a reused transcript fills only empty title, channel and length; `counted: false` never calls `decrement_monthly_count`, and an event without it still does; an unsaved clip is summarized with no tags and no embedding event.
+- [x] Tests for posts: with `keep: true` a failed read leaves the content and `completed`; an unsaved post gets a summary, no tags, no embedding.
+- [x] Tests for `/full`: with a summary it starts nothing; two calls at once start one job (update guarded on `status = 'completed'` and no summary).
+- [x] Implement, run, commit.
 
 ### Task 5: Building a map writes clips
 
@@ -90,16 +90,16 @@
 - `keepTranscripts(clipIds: Map<string, string>, texts: Map<string, string>): Promise<void>`: only where `transcript is null`.
 - `timedTranscript(t: ScrapedTranscript): string | null`: `assembleTranscript` over `timestamped` (`{ text, start, duration }`, seconds), else `non_timestamped`; cut at `MAX_TRANSCRIPT_LENGTH`.
 
-- [ ] Tests: `timedTranscript` gives `[0:00] Hello` for a line starting at 0.08; a saved clip is linked and none of its fields change; a held transcript is not sent to Apify; transcripts are saved before the first `videoNote` call; a folded thread part's unsaved clip is removed and a saved one is kept.
-- [ ] Implement: link after `save-videos` and after threads are folded. Run, commit.
+- [x] Tests: `timedTranscript` gives `[0:00] Hello` for a line starting at 0.08; a saved clip is linked and none of its fields change; a held transcript is not sent to Apify; transcripts are saved before the first `videoNote` call; a folded thread part's unsaved clip is removed and a saved one is kept.
+- [x] Implement: link after `save-videos` and after threads are folded. Run, commit.
 
 ### Task 6: Map routes and deleting
 
 **Files:** modify `packages/shared/src/maps.ts` (`MapItem.clipId?: string`, `MapItem.saved?: boolean`), `routes/maps.ts`, `routes/summaries.ts`, `routes/queue.ts` (delete).
 
-- [ ] Tests: items carry `clipId` and `saved`; an item with no clip has neither; `DELETE /maps/:id` calls `delete_account_map`; deleting a saved clip a map links clears `saved_at`, `tags`, `suggested_tags`, `user_notes`, `archived_at` and `embedding`, and answers `{ deleted: true }`; one no map links is soft-deleted as today.
-- [ ] A test that seeds five unsaved clips and checks every Library-type route's query carries the `saved_at` filter.
-- [ ] Implement, run, commit.
+- [x] Tests: items carry `clipId` and `saved`; an item with no clip has neither; `DELETE /maps/:id` calls `delete_account_map`; deleting a saved clip a map links clears `saved_at`, `tags`, `suggested_tags`, `user_notes`, `archived_at` and `embedding`, and answers `{ deleted: true }`; one no map links is soft-deleted as today.
+- [x] A test that seeds five unsaved clips and checks every Library-type route's query carries the `saved_at` filter.
+- [x] Implement, run, commit.
 
 ### Task 7: Phone
 
@@ -107,13 +107,13 @@
 
 **Produces:** `itemTarget(item: MapItem): { clip: string } | { url: string }`; `libraryChange(payload): "remove" | "refetch" | "ignore"`; `saveClip(id)`, `readClip(id)`.
 
-- [ ] Tests: `itemTarget` prefers the clip; `libraryChange` ignores an insert or update whose `saved_at` is null unless the clip is on screen.
-- [ ] Items open `/summary/<clipId>?note=<map id>`, the note read from the map's item. An unsaved clip asks `/full` on opening when it has no summary, polls while it runs, shows Save, and hides archive, unread, delete and tags. The Library groups refetches within 1 second.
-- [ ] Typecheck and run the phone's tests. Commit.
+- [x] Tests: `itemTarget` prefers the clip; `libraryChange` ignores an insert or update whose `saved_at` is null unless the clip is on screen.
+- [x] Items open `/summary/<clipId>?note=<map id>`, the note read from the map's item. An unsaved clip asks `/full` on opening when it has no summary, polls while it runs, shows Save, and hides archive, unread, delete and tags. The Library groups refetches within 1 second.
+- [x] Typecheck and run the phone's tests. Commit.
 
 ### Task 8: Release
 
-- [ ] Full checks: server typecheck, mobile typecheck, lint, `pnpm test:unit`; the SQL test again. ADR 0080, `docs/providers.md` if costs changed, devlog.
-- [ ] Rebase on main, merge, push. Wait for Deploy to pass. Check a Library list's count is unchanged in production.
-- [ ] Migration `064_link_existing_maps.sql`: insert unsaved clips for items with no `clip_id` (skipping any she has), then link. Test it as in Task 1, push, and check again that the Library's count is unchanged and every item has a clip.
-- [ ] Open a video from an existing map on the phone: note, then summary and transcript; Save; it is first in the Library. Screenshots.
+- [x] Full checks: server typecheck, mobile typecheck, lint, `pnpm test:unit`; the SQL test again. ADR 0080, `docs/providers.md` if costs changed, devlog.
+- [x] Rebase on main, merge, push. Wait for Deploy to pass. Check a Library list's count is unchanged in production.
+- [x] Migration `064_link_existing_maps.sql`: insert unsaved clips for items with no `clip_id` (skipping any she has), then link. Test it as in Task 1, push, and check again that the Library's count is unchanged and every item has a clip.
+- [x] Open a video from an existing map on the phone: note, then summary and transcript; Save; it is first in the Library. Screenshots.
