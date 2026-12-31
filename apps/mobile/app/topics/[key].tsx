@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Image, ScrollView, Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import type { LibraryTopic, Summary } from "@cliphy/shared";
@@ -19,6 +19,7 @@ import {
   BOLD,
   MEDIUM,
 } from "../../components/mapsUi";
+import { Thumb } from "../../components/Thumb";
 
 /** One topic in your Library: what its clips say together, and a plan from them. */
 export default function TopicScreen() {
@@ -212,16 +213,7 @@ export default function TopicScreen() {
                       accessibilityLabel={title}
                     >
                       {thumb ? (
-                        <Image
-                          source={{ uri: thumb }}
-                          style={{
-                            width: 64,
-                            height: 36,
-                            borderRadius: 4,
-                            backgroundColor: p.track,
-                          }}
-                          accessibilityIgnoresInvertColors
-                        />
+                        <Thumb uri={thumb} frame={{ width: 64, height: 36, borderRadius: 4 }} />
                       ) : (
                         <View
                           style={{

@@ -4,6 +4,7 @@ import {
   addRecent,
   clipGroups,
   clipQuery,
+  fillsFrame,
   findIdeas,
   findTopics,
   nextCompact,
@@ -161,4 +162,13 @@ describe("rowPicture", () => {
     expect(rowPicture(tweet({ avatarUrl: "https://e.com/me.jpg" }))).toBe("https://e.com/me.jpg");
     expect(rowPicture(tweet({ avatarUrl: 3 }))).toBeNull();
   });
+});
+
+it("a picture close to the frame's shape fills it; any other is shown whole", () => {
+  const frame = { width: 88, height: 50 };
+  expect(fillsFrame({ width: 320, height: 180 }, frame)).toBe(true); // a video
+  expect(fillsFrame({ width: 1200, height: 630 }, frame)).toBe(true); // an article's
+  expect(fillsFrame({ width: 800, height: 600 }, frame)).toBe(false);
+  expect(fillsFrame({ width: 600, height: 900 }, frame)).toBe(false);
+  expect(fillsFrame({ width: 0, height: 0 }, frame)).toBe(false);
 });

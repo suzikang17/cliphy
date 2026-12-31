@@ -1,6 +1,5 @@
 import { useCallback, useState } from "react";
 import {
-  Image,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -19,6 +18,7 @@ import { usePoll } from "../lib/usePoll";
 import { BAR_SPACE } from "./BottomBar";
 import { ClipLoader } from "./ClipLoader";
 import { Card, FONT, BOLD, MainButton, QuietButton, WorkingLine, usePalette } from "./mapsUi";
+import { Thumb } from "./Thumb";
 
 /** Your clips grouped by idea. `clips` are those already loaded, for pictures. */
 export function TopicsList({
@@ -180,11 +180,7 @@ export function TopicsList({
               {thumbs.length ? (
                 <View className="flex-row" style={{ gap: 6, marginTop: 10 }} aria-hidden>
                   {thumbs.map((uri) => (
-                    <Image
-                      key={uri}
-                      source={{ uri }}
-                      style={{ width: 64, height: 36, borderRadius: 4, backgroundColor: p.track }}
-                    />
+                    <Thumb key={uri} uri={uri} frame={{ width: 64, height: 36, borderRadius: 4 }} />
                   ))}
                   {more > 0 ? (
                     <View

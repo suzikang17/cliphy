@@ -106,6 +106,18 @@ export function rowPicture(clip: Summary): string | null {
   return clipThumb(clip) ?? web(photo) ?? web(meta?.avatarUrl);
 }
 
+interface Size {
+  width: number;
+  height: number;
+}
+
+/** Whether filling the frame would cut off no more than a sliver (an eighth) of a picture. */
+export function fillsFrame(picture: Size, frame: Size): boolean {
+  if (!picture.width || !picture.height) return false;
+  const off = picture.width / picture.height / (frame.width / frame.height);
+  return Math.min(off, 1 / off) >= 7 / 8;
+}
+
 function words(query: string): string[] {
   return query.toLowerCase().replace(/@/g, "").split(/\s+/).filter(Boolean);
 }

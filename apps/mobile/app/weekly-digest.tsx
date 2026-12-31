@@ -21,7 +21,6 @@ import { ClipLoader } from "../components/ClipLoader";
 import { Chip, ClipRow, Heading } from "../components/ClipRow";
 import { CreatorRow, EpisodeRow, VideoRow } from "../components/WeekRows";
 import {
-  BOLD,
   FONT,
   MEDIUM,
   MainButton,
@@ -150,17 +149,18 @@ export default function YourWeekScreen() {
             <View className="flex-row flex-wrap" style={{ gap: 8 }}>
               {recap.topics.map((t) => (
                 <Chip
+                  small
                   key={t.key}
                   label={`${t.title}, ${t.count} added`}
                   onPress={() => router.push(`/topics/${encodeURIComponent(t.key)}` as never)}
                 >
                   <Text
                     numberOfLines={1}
-                    style={{ flexShrink: 1, fontFamily: BOLD, fontSize: 14, color: p.lilacLabel }}
+                    style={{ flexShrink: 1, fontFamily: MEDIUM, fontSize: 13, color: p.lilacLabel }}
                   >
                     {t.title}
                   </Text>
-                  <Text style={{ fontFamily: FONT, fontSize: 14, color: p.lilacLabel }}>
+                  <Text style={{ fontFamily: FONT, fontSize: 13, color: p.lilacLabel }}>
                     +{t.count}
                   </Text>
                 </Chip>

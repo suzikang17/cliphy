@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
-import { Image, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import type { LibraryTopic, SourceType, Summary } from "@cliphy/shared";
@@ -8,6 +8,7 @@ import { rowPicture } from "../lib/home";
 import { clipSource, isWorking } from "../lib/inbox";
 import { clipTitle } from "../lib/topics";
 import { BOLD, FONT, MEDIUM, Tap, usePalette } from "./mapsUi";
+import { THUMB, Thumb } from "./Thumb";
 
 const ICON: Record<SourceType, { name: ComponentProps<typeof Ionicons>["name"]; label: string }> = {
   youtube: { name: "logo-youtube", label: "YouTube" },
@@ -93,25 +94,23 @@ export function ClipRow({
         .join(", ")}
     >
       {picture ? (
-        <Image
-          source={{ uri: picture }}
-          style={{ width: 76, height: 52, borderRadius: 10, backgroundColor: p.track }}
-          accessibilityIgnoresInvertColors
-          aria-hidden
-        />
+        <Thumb uri={picture} />
       ) : (
         <View
           style={{
-            width: 76,
-            height: 52,
-            borderRadius: 10,
-            backgroundColor: p.lilac,
+            ...THUMB,
+            backgroundColor: reddit ? "#ff45001f" : p.lilac,
             alignItems: "center",
             justifyContent: "center",
           }}
           aria-hidden
         >
-          <SourceIcon source={clip.sourceType} reddit={reddit} size={22} color={p.lilacLabel} />
+          <SourceIcon
+            source={clip.sourceType}
+            reddit={reddit}
+            size={reddit ? 28 : 22}
+            color={reddit ? undefined : p.lilacLabel}
+          />
         </View>
       )}
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -191,24 +190,28 @@ export function Chip({
   children,
   label,
   selected,
+  small,
   onPress,
 }: {
   children: ReactNode;
   label: string;
   selected?: boolean;
+  /** A topic: smaller to look at, as easy to tap. */
+  small?: boolean;
   onPress: () => void;
 }) {
   const p = usePalette();
   return (
     <Tap
       onPress={onPress}
+      hitSlop={small ? 6 : undefined}
       style={{
-        height: 44,
-        paddingHorizontal: 16,
+        height: small ? 32 : 44,
+        paddingHorizontal: small ? 12 : 16,
         borderRadius: 22,
         flexDirection: "row",
         alignItems: "center",
-        gap: 8,
+        gap: small ? 6 : 8,
         backgroundColor: selected ? neon[600] : p.lilac,
       }}
       accessibilityRole="button"
@@ -227,17 +230,18 @@ export function TopicChips({ topics }: { topics: LibraryTopic[] }) {
     <View className="flex-row flex-wrap" style={{ gap: 8 }}>
       {topics.map((t) => (
         <Chip
+          small
           key={t.key}
           label={`${t.title}, ${t.clipCount} ${t.clipCount === 1 ? "clip" : "clips"}`}
           onPress={() => router.push(`/topics/${encodeURIComponent(t.key)}` as never)}
         >
           <Text
             numberOfLines={1}
-            style={{ flexShrink: 1, fontFamily: BOLD, fontSize: 14, color: p.lilacLabel }}
+            style={{ flexShrink: 1, fontFamily: MEDIUM, fontSize: 13, color: p.lilacLabel }}
           >
             {t.title}
           </Text>
-          <Text style={{ fontFamily: FONT, fontSize: 14, color: p.lilacLabel }}>{t.clipCount}</Text>
+          <Text style={{ fontFamily: FONT, fontSize: 13, color: p.lilacLabel }}>{t.clipCount}</Text>
         </Chip>
       ))}
     </View>

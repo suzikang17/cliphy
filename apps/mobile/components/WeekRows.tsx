@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { Alert, Image, Linking, Text, View } from "react-native";
+import { Alert, Linking, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import type { InboxSuggestion, VideoDigestItem, WeekRecap } from "@cliphy/shared";
 import { errorText } from "../lib/errorText";
 import { suggestionMeta } from "../lib/inbox";
 import { SourceIcon } from "./ClipRow";
+import { THUMB, Thumb } from "./Thumb";
 import {
   Avatar,
   Bullet,
@@ -145,17 +146,7 @@ function NewHead({
       accessibilityLabel={`${title}, ${from}`}
     >
       {picture ? (
-        <Image
-          source={{ uri: picture }}
-          style={{
-            width: square ? 52 : 76,
-            height: 52,
-            borderRadius: 10,
-            backgroundColor: p.track,
-          }}
-          accessibilityIgnoresInvertColors
-          aria-hidden
-        />
+        <Thumb uri={picture} frame={square ? { width: 52, height: 52, borderRadius: 10 } : THUMB} />
       ) : null}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text

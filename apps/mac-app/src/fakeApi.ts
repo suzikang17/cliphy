@@ -112,6 +112,12 @@ const library = [
     sourceMetadata: { kind: "article", siteName: "Dwell", readingTimeMin: 6 },
   }),
   redditThread,
+  clip("clip-reddit-photo", {
+    ...redditThread,
+    id: "clip-reddit-photo",
+    videoTitle: "First firing out of the garage kiln",
+    heroImageUrl: photo("mugs", 600, 900),
+  }),
   clip("clip-youtube", {
     sourceType: "youtube",
     videoId: "jNQXAC9IVRw",
