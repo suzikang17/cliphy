@@ -22,6 +22,7 @@ import {
   TryItCard,
   useOpenItem,
   usePalette,
+  BOLD,
 } from "../../../components/mapsUi";
 
 /** One idea from a map: its points, what to start with, a prompt, and all its items. */
@@ -106,10 +107,9 @@ export default function MapIdeaScreen() {
           <View>
             <Text
               style={{
-                fontFamily: FONT,
+                fontFamily: BOLD,
                 fontSize: 22,
                 lineHeight: 28,
-                fontWeight: "700",
                 color: p.text,
               }}
               accessibilityRole="header"
@@ -126,9 +126,7 @@ export default function MapIdeaScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={`See all ${idea.itemCount}`}
               >
-                <Text
-                  style={{ fontFamily: FONT, fontSize: 13, fontWeight: "700", color: p.accentText }}
-                >
+                <Text style={{ fontFamily: BOLD, fontSize: 13, color: p.accentText }}>
                   See all ›
                 </Text>
               </Pressable>
@@ -250,10 +248,9 @@ function ItemRow({ item, why }: { item: MapItem; why?: string }) {
           <Text
             numberOfLines={3}
             style={{
-              fontFamily: FONT,
+              fontFamily: BOLD,
               fontSize: 14,
               lineHeight: 18,
-              fontWeight: "700",
               color: p.text,
             }}
           >

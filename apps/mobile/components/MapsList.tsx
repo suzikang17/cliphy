@@ -10,7 +10,16 @@ import { mapCountLabel, mapSettled, needsPro, progressLine } from "../lib/maps";
 import { usePoll } from "../lib/usePoll";
 import { ClipLoader } from "./ClipLoader";
 import { UpgradePrompt } from "./UpgradePrompt";
-import { Avatar, Card, FONT, MainButton, PlatformIcon, QuietButton, usePalette } from "./mapsUi";
+import {
+  Avatar,
+  Card,
+  FONT,
+  BOLD,
+  MainButton,
+  PlatformIcon,
+  QuietButton,
+  usePalette,
+} from "./mapsUi";
 
 /** The Library › Maps tab: accounts and channels you mapped. */
 export function MapsList() {
@@ -99,9 +108,8 @@ export function MapsList() {
                     numberOfLines={1}
                     style={{
                       flexShrink: 1,
-                      fontFamily: FONT,
+                      fontFamily: BOLD,
                       fontSize: 16,
-                      fontWeight: "700",
                       color: p.text,
                     }}
                   >

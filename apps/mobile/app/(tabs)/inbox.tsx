@@ -38,7 +38,15 @@ import {
 import { clipThumb, clipTitle } from "../../lib/topics";
 import { ClipLoader } from "../../components/ClipLoader";
 import { Logo } from "../../components/Logo";
-import { Card, FONT, QuietButton, SectionLabel, usePalette, Tap } from "../../components/mapsUi";
+import {
+  Card,
+  FONT,
+  QuietButton,
+  SectionLabel,
+  usePalette,
+  Tap,
+  BOLD,
+} from "../../components/mapsUi";
 
 function failed(err: unknown) {
   Alert.alert(errorText(err));
@@ -207,9 +215,8 @@ export default function InboxScreen() {
                 ) : (
                   <Text
                     style={{
-                      fontFamily: FONT,
+                      fontFamily: BOLD,
                       fontSize: 13,
-                      fontWeight: "700",
                       color: p.accentText,
                     }}
                   >
@@ -277,10 +284,7 @@ export default function InboxScreen() {
     <SafeAreaView edges={["top"]} className="flex-1 bg-white dark:bg-[#1e1e1e]">
       <View className="flex-row items-center px-4 py-3 border-b border-[#e5e7eb] dark:border-[#2a2a2a]">
         <Logo size={28} />
-        <Text
-          className="text-lg font-bold ml-2 text-[#111827] dark:text-white"
-          style={{ fontFamily: FONT }}
-        >
+        <Text className="text-lg ml-2 text-[#111827] dark:text-white" style={{ fontFamily: BOLD }}>
           Inbox
         </Text>
       </View>
@@ -337,10 +341,7 @@ function ClipRow({
           />
         ) : null}
         <View style={{ flex: 1 }}>
-          <Text
-            numberOfLines={2}
-            style={{ fontFamily: FONT, fontSize: 15, fontWeight: "700", color: p.text }}
-          >
+          <Text numberOfLines={2} style={{ fontFamily: BOLD, fontSize: 16, color: p.text }}>
             {title}
           </Text>
           <Text
@@ -384,10 +385,7 @@ function SuggestionRow({
         accessibilityRole="link"
         accessibilityLabel={s.title}
       >
-        <Text
-          numberOfLines={2}
-          style={{ fontFamily: FONT, fontSize: 15, fontWeight: "700", color: p.text }}
-        >
+        <Text numberOfLines={2} style={{ fontFamily: BOLD, fontSize: 16, color: p.text }}>
           {s.title}
         </Text>
         {meta ? (
@@ -448,9 +446,8 @@ function SmallButton({
     >
       <Text
         style={{
-          fontFamily: FONT,
+          fontFamily: BOLD,
           fontSize: 14,
-          fontWeight: "700",
           color: primary ? "#ffffff" : p.text,
         }}
       >
@@ -470,9 +467,7 @@ function SourceLink({ label, onPress }: { label: string; onPress: () => void }) 
       accessibilityRole="link"
       accessibilityLabel={label}
     >
-      <Text style={{ fontFamily: FONT, fontSize: 14, fontWeight: "700", color: p.accentText }}>
-        {label}
-      </Text>
+      <Text style={{ fontFamily: BOLD, fontSize: 14, color: p.accentText }}>{label}</Text>
       <Ionicons name="chevron-forward" size={14} color={p.accentText} />
     </Pressable>
   );

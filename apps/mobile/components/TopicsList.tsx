@@ -9,7 +9,7 @@ import { shortDate } from "../lib/maps";
 import { topicCountLine, topicThumbs } from "../lib/topics";
 import { usePoll } from "../lib/usePoll";
 import { ClipLoader } from "./ClipLoader";
-import { Card, FONT, MainButton, QuietButton, WorkingLine, usePalette } from "./mapsUi";
+import { Card, FONT, BOLD, MainButton, QuietButton, WorkingLine, usePalette } from "./mapsUi";
 
 /** The Library › Topics tab: your clips grouped by idea. `clips` are those already loaded, for pictures. */
 export function TopicsList({ clips }: { clips: Summary[] }) {
@@ -71,9 +71,7 @@ export function TopicsList({ clips }: { clips: Summary[] }) {
     if (data.status === "none") {
       return (
         <View style={{ gap: 14, paddingTop: 24 }}>
-          <Text style={{ fontFamily: FONT, fontSize: 18, fontWeight: "700", color: p.text }}>
-            Topics
-          </Text>
+          <Text style={{ fontFamily: BOLD, fontSize: 18, color: p.text }}>Topics</Text>
           <Text style={{ fontFamily: FONT, fontSize: 14, lineHeight: 20, color: p.soft }}>
             Your saved clips, grouped by idea, with what they say together.
           </Text>
@@ -111,9 +109,7 @@ export function TopicsList({ clips }: { clips: Summary[] }) {
               accessibilityRole="button"
               accessibilityLabel="Refresh topics"
             >
-              <Text
-                style={{ fontFamily: FONT, fontSize: 13, fontWeight: "700", color: p.accentText }}
-              >
+              <Text style={{ fontFamily: BOLD, fontSize: 13, color: p.accentText }}>
                 Refresh{data.refreshedAt ? ` · ${shortDate(data.refreshedAt)}` : ""}
               </Text>
             </Pressable>
@@ -145,9 +141,8 @@ export function TopicsList({ clips }: { clips: Summary[] }) {
                 <Text
                   style={{
                     flex: 1,
-                    fontFamily: FONT,
+                    fontFamily: BOLD,
                     fontSize: 16,
-                    fontWeight: "700",
                     color: p.text,
                   }}
                 >
@@ -191,11 +186,7 @@ export function TopicsList({ clips }: { clips: Summary[] }) {
                         justifyContent: "center",
                       }}
                     >
-                      <Text
-                        style={{ fontFamily: FONT, fontSize: 11, fontWeight: "700", color: p.soft }}
-                      >
-                        +{more}
-                      </Text>
+                      <Text style={{ fontFamily: BOLD, fontSize: 12, color: p.soft }}>+{more}</Text>
                     </View>
                   ) : null}
                 </View>

@@ -38,6 +38,8 @@ import {
   TopBar,
   WorkingLine,
   usePalette,
+  BOLD,
+  MEDIUM,
 } from "../../components/mapsUi";
 
 /** One account's map: its thesis, and its ideas by how much it says about each. */
@@ -150,14 +152,10 @@ export default function MapScreen() {
         style={{ paddingHorizontal: 12, paddingVertical: 10 }}
       >
         <View className="flex-row items-baseline" style={{ gap: 8 }}>
-          <Text
-            style={{ flex: 1, fontFamily: FONT, fontSize: 15, fontWeight: "700", color: p.text }}
-          >
+          <Text style={{ flex: 1, fontFamily: BOLD, fontSize: 16, color: p.text }}>
             {idea.title}
           </Text>
-          <Text style={{ fontFamily: FONT, fontSize: 13, fontWeight: "500", color: p.muted }}>
-            {idea.itemCount}
-          </Text>
+          <Text style={{ fontFamily: FONT, fontSize: 13, color: p.muted }}>{idea.itemCount}</Text>
         </View>
         <View
           style={{ height: 4, borderRadius: 2, backgroundColor: p.track, marginVertical: 6 }}
@@ -172,7 +170,7 @@ export default function MapScreen() {
             }}
           />
         </View>
-        <Text style={{ fontFamily: FONT, fontSize: 13, lineHeight: 18, color: p.soft }}>
+        <Text style={{ fontFamily: FONT, fontSize: 14, lineHeight: 20, color: p.soft }}>
           {idea.point}
         </Text>
       </Card>
@@ -223,10 +221,9 @@ export default function MapScreen() {
                 <Text
                   style={{
                     flexShrink: 1,
-                    fontFamily: FONT,
+                    fontFamily: BOLD,
                     fontSize: 22,
                     lineHeight: 28,
-                    fontWeight: "700",
                     color: p.text,
                   }}
                   accessibilityRole="header"
@@ -255,10 +252,9 @@ export default function MapScreen() {
               <SectionLabel lilac>Thesis</SectionLabel>
               <Text
                 style={{
-                  fontFamily: FONT,
-                  fontSize: 17,
-                  lineHeight: 24,
-                  fontWeight: "500",
+                  fontFamily: MEDIUM,
+                  fontSize: 18,
+                  lineHeight: 26,
                   color: p.text,
                 }}
               >

@@ -65,7 +65,16 @@ export function useOpenItem() {
   };
 }
 
+/**
+ * The three cuts of the font, each picked by name: the iPhone ignores
+ * a weight set on "DMSans" and shows regular text.
+ *
+ * Sizes: 22 a page's name (bold) · 18 the thesis (medium) · 16 a card's title
+ * (bold) and chat · 14 body · 13 details, grey · 12 section labels (bold, capitals).
+ */
 export const FONT = "DMSans";
+export const MEDIUM = "DMSans-Medium";
+export const BOLD = "DMSans-Bold";
 const ICON_BUTTON: ViewStyle = {
   width: 44,
   height: 44,
@@ -227,9 +236,8 @@ export function SectionLabel({ children, lilac }: { children: ReactNode; lilac?:
   return (
     <Text
       style={{
-        fontFamily: FONT,
+        fontFamily: BOLD,
         fontSize: 12,
-        fontWeight: "700",
         letterSpacing: 0.7,
         textTransform: "uppercase",
         color: lilac ? p.lilacLabel : p.muted,
@@ -297,9 +305,7 @@ export function MainButton({
       ) : icon ? (
         <Ionicons name={icon} size={18} color="#ffffff" />
       ) : null}
-      <Text style={{ fontFamily: FONT, fontSize: 14, fontWeight: "700", color: "#ffffff" }}>
-        {label}
-      </Text>
+      <Text style={{ fontFamily: BOLD, fontSize: 14, color: "#ffffff" }}>{label}</Text>
     </Tap>
   );
 }
@@ -321,9 +327,7 @@ export function QuietButton({ label, onPress }: { label: string; onPress: () => 
       accessibilityRole="button"
       accessibilityLabel={label}
     >
-      <Text style={{ fontFamily: FONT, fontSize: 14, fontWeight: "700", color: p.text }}>
-        {label}
-      </Text>
+      <Text style={{ fontFamily: BOLD, fontSize: 14, color: p.text }}>{label}</Text>
     </Tap>
   );
 }
@@ -370,7 +374,7 @@ export function AskBar({ id, name, handle }: { id: string; name: string | null; 
         accessibilityLabel={label}
       >
         <Ionicons name="chatbubble-ellipses-outline" size={18} color={neon[600]} />
-        <Text numberOfLines={1} style={{ flex: 1, fontFamily: FONT, fontSize: 15, color: p.muted }}>
+        <Text numberOfLines={1} style={{ flex: 1, fontFamily: FONT, fontSize: 16, color: p.muted }}>
           {label}
         </Text>
       </Tap>
@@ -414,8 +418,7 @@ export function Avatar({
     >
       <Text
         style={{
-          fontFamily: FONT,
-          fontWeight: "700",
+          fontFamily: BOLD,
           fontSize: Math.max(9, Math.round(size * 0.36)),
           color: "#111827",
         }}
@@ -440,7 +443,7 @@ export function Bullet({ children }: { children: ReactNode }) {
   const p = usePalette();
   return (
     <View className="flex-row" style={{ gap: 8 }}>
-      <Text style={{ fontFamily: FONT, fontWeight: "700", color: neon[600], fontSize: 14 }}>•</Text>
+      <Text style={{ fontFamily: BOLD, color: neon[600], fontSize: 14 }}>•</Text>
       <Text style={{ flex: 1, fontFamily: FONT, fontSize: 14, lineHeight: 20, color: p.body }}>
         {children}
       </Text>
@@ -475,9 +478,8 @@ export function TryItCard({ prompt }: { prompt: string }) {
         <Text
           style={{
             flex: 1,
-            fontFamily: FONT,
+            fontFamily: BOLD,
             fontSize: 12,
-            fontWeight: "700",
             letterSpacing: 0.7,
             textTransform: "uppercase",
             color: p.lilacLabel,
@@ -510,7 +512,7 @@ export function TryItCard({ prompt }: { prompt: string }) {
             }}
           >
             <Ionicons name={copied ? "checkmark" : "copy-outline"} size={15} color={neon[700]} />
-            <Text style={{ fontFamily: FONT, fontSize: 13, fontWeight: "700", color: p.text }}>
+            <Text style={{ fontFamily: BOLD, fontSize: 13, color: p.text }}>
               {copied ? "Copied" : "Copy"}
             </Text>
           </View>

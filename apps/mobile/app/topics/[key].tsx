@@ -16,6 +16,8 @@ import {
   TopBar,
   usePalette,
   Tap,
+  BOLD,
+  MEDIUM,
 } from "../../components/mapsUi";
 
 /** One topic in your Library: what its clips say together, and a plan from them. */
@@ -86,10 +88,9 @@ export default function TopicScreen() {
           <View>
             <Text
               style={{
-                fontFamily: FONT,
+                fontFamily: BOLD,
                 fontSize: 22,
                 lineHeight: 28,
-                fontWeight: "700",
                 color: p.text,
               }}
               accessibilityRole="header"
@@ -105,7 +106,7 @@ export default function TopicScreen() {
           {topic.summary ? (
             <View>
               <SectionLabel>What your clips say</SectionLabel>
-              <Text style={{ fontFamily: FONT, fontSize: 15, lineHeight: 22, color: p.body }}>
+              <Text style={{ fontFamily: FONT, fontSize: 16, lineHeight: 22, color: p.body }}>
                 {topic.summary}
               </Text>
             </View>
@@ -115,11 +116,7 @@ export default function TopicScreen() {
             <View style={{ gap: 8 }}>
               {topic.agree ? (
                 <View className="flex-row" style={{ gap: 8 }}>
-                  <Text
-                    style={{ fontFamily: FONT, fontSize: 14, fontWeight: "700", color: p.agree }}
-                  >
-                    Agree
-                  </Text>
+                  <Text style={{ fontFamily: BOLD, fontSize: 14, color: p.agree }}>Agree</Text>
                   <Text
                     style={{
                       flex: 1,
@@ -135,11 +132,7 @@ export default function TopicScreen() {
               ) : null}
               {topic.differ ? (
                 <View className="flex-row" style={{ gap: 8 }}>
-                  <Text
-                    style={{ fontFamily: FONT, fontSize: 14, fontWeight: "700", color: p.differ }}
-                  >
-                    Differ
-                  </Text>
+                  <Text style={{ fontFamily: BOLD, fontSize: 14, color: p.differ }}>Differ</Text>
                   <Text
                     style={{
                       flex: 1,
@@ -188,9 +181,8 @@ export default function TopicScreen() {
                     </Text>
                     <Text
                       style={{
-                        fontFamily: FONT,
+                        fontFamily: BOLD,
                         fontSize: 12,
-                        fontWeight: "700",
                         color: p.lilacLabel,
                         marginTop: 6,
                       }}
@@ -244,10 +236,9 @@ export default function TopicScreen() {
                         numberOfLines={2}
                         style={{
                           flex: 1,
-                          fontFamily: FONT,
+                          fontFamily: MEDIUM,
                           fontSize: 14,
                           lineHeight: 18,
-                          fontWeight: "500",
                           color: p.text,
                         }}
                       >

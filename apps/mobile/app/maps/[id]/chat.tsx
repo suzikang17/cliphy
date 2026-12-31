@@ -33,6 +33,7 @@ import {
   useOpenItem,
   usePalette,
   Tap,
+  BOLD,
 } from "../../../components/mapsUi";
 
 /** A turn on screen: a stored message, or a question sent here that may have failed. */
@@ -190,7 +191,7 @@ export default function MapChatScreen() {
           >
             {rows.length === 0 ? (
               <View style={{ gap: 12 }}>
-                <Text style={{ fontFamily: FONT, fontSize: 15, lineHeight: 22, color: p.soft }}>
+                <Text style={{ fontFamily: FONT, fontSize: 16, lineHeight: 22, color: p.soft }}>
                   Ask anything about what {who ? `${who} says` : "they say"}. Answers cite their{" "}
                   {map?.platform === "youtube" ? "videos" : "posts"}.
                 </Text>
@@ -213,9 +214,8 @@ export default function MapChatScreen() {
                     >
                       <Text
                         style={{
-                          fontFamily: FONT,
+                          fontFamily: BOLD,
                           fontSize: 14,
-                          fontWeight: "600",
                           color: p.lilacMuted,
                         }}
                       >
@@ -273,7 +273,7 @@ export default function MapChatScreen() {
               flex: 1,
               minHeight: 44,
               // About five lines, then it scrolls.
-              maxHeight: 5 * 20 + 20,
+              maxHeight: 5 * 22 + 22,
               paddingHorizontal: 14,
               paddingTop: 11,
               paddingBottom: 11,
@@ -282,8 +282,8 @@ export default function MapChatScreen() {
               borderRadius: 22,
               backgroundColor: p.card,
               fontFamily: FONT,
-              fontSize: 15,
-              lineHeight: 20,
+              fontSize: 16,
+              lineHeight: 22,
               color: p.text,
             }}
           />
@@ -328,7 +328,7 @@ function UserTurn({ row, onRetry, busy }: { row: Row; onRetry: () => void; busy:
       >
         <Text
           selectable
-          style={{ fontFamily: FONT, fontSize: 15, lineHeight: 21, color: "#ffffff" }}
+          style={{ fontFamily: FONT, fontSize: 16, lineHeight: 22, color: "#ffffff" }}
         >
           {row.text}
         </Text>
@@ -349,11 +349,7 @@ function UserTurn({ row, onRetry, busy }: { row: Row; onRetry: () => void; busy:
               accessibilityRole="button"
               accessibilityLabel="Retry"
             >
-              <Text
-                style={{ fontFamily: FONT, fontSize: 13, fontWeight: "700", color: p.accentText }}
-              >
-                Retry
-              </Text>
+              <Text style={{ fontFamily: BOLD, fontSize: 13, color: p.accentText }}>Retry</Text>
             </Pressable>
           ) : null}
         </View>
@@ -382,9 +378,8 @@ function AnswerTurn({ row, items }: { row: Row; items: Record<string, MapItem> }
           accessibilityRole="link"
           accessibilityLabel={`Source ${s.n}`}
           style={{
-            fontFamily: FONT,
-            fontSize: 11,
-            fontWeight: "700",
+            fontFamily: BOLD,
+            fontSize: 12,
             color: p.accentText,
             backgroundColor: p.lilac,
           }}
@@ -392,7 +387,7 @@ function AnswerTurn({ row, items }: { row: Row; items: Record<string, MapItem> }
           {` ${s.n} `}
         </Text>
       ) : (
-        <Text key={i} style={s.bold ? { fontWeight: "700", color: p.text } : undefined}>
+        <Text key={i} style={s.bold ? { fontFamily: BOLD, color: p.text } : undefined}>
           {s.text}
         </Text>
       ),
@@ -408,7 +403,7 @@ function AnswerTurn({ row, items }: { row: Row; items: Record<string, MapItem> }
           <Text
             key={i}
             selectable
-            style={{ fontFamily: FONT, fontSize: 15, lineHeight: 22, color: p.body }}
+            style={{ fontFamily: FONT, fontSize: 16, lineHeight: 22, color: p.body }}
           >
             {runs(b.segments)}
           </Text>
@@ -452,9 +447,7 @@ function SourceRow({ n, item }: { n: number; item: MapItem }) {
             backgroundColor: p.lilac,
           }}
         >
-          <Text style={{ fontFamily: FONT, fontSize: 12, fontWeight: "700", color: p.accentText }}>
-            {n}
-          </Text>
+          <Text style={{ fontFamily: BOLD, fontSize: 12, color: p.accentText }}>{n}</Text>
         </View>
         {item.kind === "video" && item.thumbnailUrl ? (
           <Image
@@ -467,10 +460,10 @@ function SourceRow({ n, item }: { n: number; item: MapItem }) {
           <Text
             numberOfLines={2}
             style={{
-              fontFamily: FONT,
+              fontFamily: item.kind === "video" ? BOLD : FONT,
               fontSize: 13,
               lineHeight: 18,
-              fontWeight: item.kind === "video" ? "700" : "400",
+
               color: item.kind === "video" ? p.text : p.body,
             }}
           >

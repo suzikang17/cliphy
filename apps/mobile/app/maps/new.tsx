@@ -16,7 +16,7 @@ import {
   type ScopeChoice,
 } from "../../lib/maps";
 import { UpgradePrompt } from "../../components/UpgradePrompt";
-import { Avatar, FONT, MainButton, WorkingLine, usePalette } from "../../components/mapsUi";
+import { Avatar, FONT, MainButton, WorkingLine, usePalette, BOLD } from "../../components/mapsUi";
 
 type Count = (typeof MAP_COUNTS)[number] | "all";
 const COUNTS: Count[] = [...MAP_COUNTS, "all"];
@@ -125,7 +125,7 @@ export default function NewMapScreen() {
         />
         <View className="flex-row items-center">
           <Text
-            style={{ flex: 1, fontFamily: FONT, fontSize: 22, fontWeight: "700", color: p.text }}
+            style={{ flex: 1, fontFamily: BOLD, fontSize: 22, color: p.text }}
             accessibilityRole="header"
           >
             Map an account
@@ -143,9 +143,8 @@ export default function NewMapScreen() {
         <View>
           <Text
             style={{
-              fontFamily: FONT,
+              fontFamily: BOLD,
               fontSize: 13,
-              fontWeight: "700",
               color: p.text,
               marginBottom: 6,
             }}
@@ -186,7 +185,7 @@ export default function NewMapScreen() {
                 size={24}
               />
               <Text style={{ flex: 1, fontFamily: FONT, fontSize: 13, color: p.soft }}>
-                <Text style={{ fontWeight: "700", color: p.text }}>
+                <Text style={{ fontFamily: BOLD, color: p.text }}>
                   {preview.name ?? preview.handle}
                 </Text>
                 {preview.platform === "youtube"
@@ -204,9 +203,8 @@ export default function NewMapScreen() {
         <View>
           <Text
             style={{
-              fontFamily: FONT,
+              fontFamily: BOLD,
               fontSize: 13,
-              fontWeight: "700",
               color: p.text,
               marginBottom: 6,
             }}
@@ -244,9 +242,8 @@ export default function NewMapScreen() {
                 >
                   <Text
                     style={{
-                      fontFamily: FONT,
+                      fontFamily: BOLD,
                       fontSize: 14,
-                      fontWeight: "700",
                       color: on ? "#ffffff" : p.text,
                     }}
                   >
@@ -282,9 +279,8 @@ export default function NewMapScreen() {
                   >
                     <Text
                       style={{
-                        fontFamily: FONT,
+                        fontFamily: BOLD,
                         fontSize: 14,
-                        fontWeight: "700",
                         color: on ? "#ffffff" : p.text,
                       }}
                     >

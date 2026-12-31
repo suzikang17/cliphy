@@ -58,6 +58,7 @@ import { readLibraryCache, writeLibraryCache } from "../../lib/libraryCache";
 import { getColorMode } from "../../lib/theme";
 import { TopicsList } from "../../components/TopicsList";
 import { MapsList } from "../../components/MapsList";
+import { BOLD } from "../../components/mapsUi";
 
 type LibraryTab = "clips" | "topics" | "maps";
 
@@ -429,10 +430,7 @@ export default function QueueScreen() {
     <SafeAreaView edges={["top"]} className="flex-1 bg-white dark:bg-[#1e1e1e]">
       <View className="flex-row items-center px-4 py-3 border-b border-[#e5e7eb] dark:border-[#2a2a2a]">
         <Logo size={28} />
-        <Text
-          className="text-lg font-bold ml-2 text-[#111827] dark:text-white"
-          style={{ fontFamily: "DMSans" }}
-        >
+        <Text className="text-lg ml-2 text-[#111827] dark:text-white" style={{ fontFamily: BOLD }}>
           Library
         </Text>
         <Pressable
@@ -689,8 +687,8 @@ function LibraryTabs({ tab, onChange }: { tab: LibraryTab; onChange: (t: Library
           accessibilityLabel={label}
         >
           <Text
-            className={`font-bold ${tab === key ? "text-[#111827] dark:text-white" : "text-[#6b7280] dark:text-[#9ca3af]"}`}
-            style={{ fontFamily: "DMSans", fontSize: 15 }}
+            className={`${tab === key ? "text-[#111827] dark:text-white" : "text-[#6b7280] dark:text-[#9ca3af]"}`}
+            style={{ fontFamily: BOLD, fontSize: 16 }}
           >
             {label}
           </Text>
