@@ -17,6 +17,12 @@ alter table summaries
   add column if not exists source_metadata jsonb,
   add column if not exists embedding      vector(1024);
 
+-- These two were added to production by hand before this file ran. It is
+-- already applied there, so this line only matters to a new database.
+alter table summaries
+  add column if not exists video_channel text,
+  add column if not exists video_duration_seconds integer;
+
 -- Backfill existing YouTube rows
 update summaries
 set

@@ -79,7 +79,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (!userId) return;
-  await admin.from("summaries").delete().eq("user_id", userId);
+  await admin.from("clips").delete().eq("user_id", userId);
   await admin.from("users").delete().eq("id", userId);
   await admin.auth.admin.deleteUser(userId);
 });

@@ -32,7 +32,7 @@ describe("generateEmbedding", () => {
           Authorization: "Bearer test-key",
           "Content-Type": "application/json",
         }),
-        body: JSON.stringify({ input: "hello world", model: "voyage-3" }),
+        body: JSON.stringify({ input: "hello world", model: "voyage-3.5" }),
       }),
     );
   });
