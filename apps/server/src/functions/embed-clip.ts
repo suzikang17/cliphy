@@ -5,10 +5,11 @@ import { logger } from "../lib/logger.js";
 import { generateEmbedding } from "../services/embedding.js";
 import { enrichClip, enrichPlan } from "../services/enrich.js";
 import { chooseTags } from "../services/chooseTags.js";
+import { autoTagClip } from "../services/auto-tag.js";
 import { rankTags } from "../services/tagger.js";
 import { tweetWords } from "../services/tweetPhotos.js";
 import { findLesson } from "../services/lesson.js";
-import type { SourceType, Summary } from "@cliphy/shared";
+import type { SourceType, Summary, SummaryJson } from "@cliphy/shared";
 
 const log = logger.child({ fn: "embed-clip" });
 
@@ -21,6 +22,7 @@ type ClipRow = {
   summary_json?: Summary["summaryJson"] | null;
   video_title?: string | null;
   user_id?: string;
+  saved_at?: string | null;
   source_metadata?: Record<string, unknown> | null;
 };
 
@@ -42,16 +44,40 @@ export function buildEmbedText(clip: ClipRow): string {
   return (clip.video_title ?? "").trim();
 }
 
+/** A map's post is done being read, with a summary or without. */
+async function finishReading(clipId: string): Promise<void> {
+  const { error } = await supabase
+    .from("clips")
+    .update({ status: "completed" })
+    .eq("id", clipId)
+    .eq("status", "processing");
+  if (error) throw new Error(`Failed to finish ${clipId}: ${error.message}`);
+}
+
 export const embedClip = jobs.define(
-  { id: "embed-clip", retries: 3, triggers: [{ event: "clip/embed.requested" }] },
+  {
+    id: "embed-clip",
+    retries: 3,
+    triggers: [{ event: "clip/embed.requested" }],
+    onFailure: async ({ event }) => {
+      const { clipId, finish } = event.data.event.data as { clipId: string; finish?: boolean };
+      if (finish) await finishReading(clipId);
+    },
+  },
   async ({ event, step }) => {
-    const { clipId } = event.data as { clipId: string };
+    // `tag`: it has its summary, and was only now saved: give it its tags.
+    // `finish`: it is still "processing", from extract-clip (a map's post).
+    const { clipId, tag, finish } = event.data as {
+      clipId: string;
+      tag?: boolean;
+      finish?: boolean;
+    };
 
     const clip = await step.run("fetch-clip", async () => {
       const { data, error } = await supabase
         .from("clips")
         .select(
-          "id, source_type, content, summary_json, author, category, tags, video_title, user_id, enrichment_tier, source_metadata",
+          "id, source_type, content, summary_json, author, category, tags, video_title, user_id, enrichment_tier, source_metadata, saved_at",
         )
         .eq("id", clipId)
         .single();
@@ -67,6 +93,9 @@ export const embedClip = jobs.define(
     // Notes and voice notes are read too: a note each time it changes (keeping
     // the tags already on it), a voice note once its words are in.
     const plan = enrichPlan(clip);
+    // A clip only a map holds gets its summary, but no tags and no embedding.
+    let unsaved = clip.saved_at === null;
+    let needsTags = Boolean(tag) && plan === "skip";
     if (plan !== "skip") {
       const enrichment = await step.run("enrich-clip", async () => {
         const { data: tagRows } = await libraryClips("tags")
@@ -84,7 +113,21 @@ export const embedClip = jobs.define(
               : (clip.content ?? ""),
           existingTags,
         });
-        const summaryJson = { summary: e.summary, keyPoints: [], timestamps: [] };
+        const summaryJson: SummaryJson = { summary: e.summary, keyPoints: [], timestamps: [] };
+        if (unsaved) {
+          // The names it came up with are kept, to offer once it is saved.
+          if (e.tags.length) summaryJson.topics = e.tags;
+          // `saved_at` as this write leaves it: a Save after it sees the
+          // summary and asks for the tags itself.
+          const { data: written, error } = await supabase
+            .from("clips")
+            .update({ category: e.category, summary_json: summaryJson })
+            .eq("id", clipId)
+            .select("saved_at")
+            .maybeSingle();
+          if (error) throw new Error(`Failed to enrich ${clipId}: ${error.message}`);
+          return { summaryJson, unsaved: written?.saved_at === null };
+        }
         // Apply the same Jev classification to every enriched source, preserving
         // existing user tags and offering new topics as suggestions.
         const chosen = await chooseTags({
@@ -106,10 +149,13 @@ export const embedClip = jobs.define(
           })
           .eq("id", clipId);
         if (error) throw new Error(`Failed to enrich ${clipId}: ${error.message}`);
-        return e;
+        return { summaryJson, unsaved: false };
       });
       // Keep the in-memory row in sync so buildEmbedText sees the fresh summary.
-      clip.summary_json = { summary: enrichment.summary, keyPoints: [], timestamps: [] };
+      clip.summary_json = enrichment.summaryJson;
+      // Saved while it was being read.
+      if (unsaved && !enrichment.unsaved) needsTags = true;
+      unsaved = enrichment.unsaved;
 
       // A tweet that teaches something gets its lesson and a prompt to apply
       // it. Best effort: a clip without one is still a whole clip.
@@ -134,6 +180,20 @@ export const embedClip = jobs.define(
           }
         });
       }
+    }
+
+    if (finish) await step.run("finish", () => finishReading(clipId));
+    if (unsaved) return { clipId, status: "unsaved" };
+
+    if (needsTags) {
+      await step.run("auto-tag", async () => {
+        try {
+          return await autoTagClip(clipId);
+        } catch (err) {
+          log.warn("Auto-tag failed", { clipId, error: (err as Error).message });
+          return { applied: [], suggested: [], skipped: "error" };
+        }
+      });
     }
 
     // Embedding only powers semantic search + related-clips; it must not sink the

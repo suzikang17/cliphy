@@ -52,7 +52,10 @@ export const summarizeVideo = jobs.define(
     timeouts: { finish: "5m" },
     onFailure: async ({ event }) => {
       const { summaryId } = event.data.event.data as { summaryId: string };
-      const videoId = (event.data.event.data as { videoId?: string }).videoId;
+      const { videoId, counted } = event.data.event.data as {
+        videoId?: string;
+        counted?: boolean;
+      };
       const errorMessage = event.data.error.message || "Failed to generate summary";
 
       // Classify errors for Sentry grouping
@@ -109,8 +112,9 @@ export const summarizeVideo = jobs.define(
         .update({ status: "failed", error_message: errorMessage, error_category: errorCategory })
         .eq("id", summaryId);
 
-      // Rollback usage count — failed summaries shouldn't count against the user
-      if (summary?.user_id) {
+      // Rollback usage count — failed summaries shouldn't count against the user.
+      // A run that took no count (a map's video, ADR 0080) has none to give back.
+      if (summary?.user_id && counted !== false) {
         await supabase.rpc("decrement_monthly_count", { p_user_id: summary.user_id });
       }
     },
@@ -134,46 +138,60 @@ export const summarizeVideo = jobs.define(
       // Read the requested summary language and source type from the summary row
       const { data: summaryRow } = await supabase
         .from("clips")
-        .select("source_type, summary_language, transcript")
+        .select(
+          "source_type, summary_language, transcript, transcript_language, video_title, video_channel, video_duration_seconds",
+        )
         .eq("id", summaryId)
         .single();
       const summaryLang = (summaryRow?.summary_language as string) ?? "en";
 
       await supabase.from("clips").update({ status: "processing" }).eq("id", summaryId);
 
-      // Non-YouTube clips (e.g. podcast episodes) arrive with the transcript
-      // already stored by the transcription function — skip the YouTube fetch.
+      // Its own transcript first: a podcast episode's from the transcription
+      // function, a map's video's from the build, any video's from before.
       const storedTranscript = summaryRow?.transcript as string | null | undefined;
-      if (summaryRow?.source_type !== "youtube" && storedTranscript) {
+      if (storedTranscript) {
         return {
           text: storedTranscript,
           truncated: storedTranscript.length >= MAX_TRANSCRIPT_LENGTH,
           summaryLanguage: summaryLang,
-          transcriptLanguage: "",
-          resolvedTitle: videoTitle,
+          transcriptLanguage: (summaryRow?.transcript_language as string | null) ?? "",
+          resolvedTitle: (summaryRow?.video_title as string | null) || videoTitle,
         };
       }
 
-      // Check for a cached transcript from a previous summary of the same video
+      // Then one from any clip of the same video, in the language asked for
       const { data: cached } = await supabase
         .from("clips")
-        .select("transcript")
-        .eq("video_id", videoId)
+        .select(
+          "transcript, transcript_language, video_title, video_channel, video_duration_seconds",
+        )
+        .eq("youtube_video_id", videoId)
+        .eq("transcript_language", summaryLang)
         .not("transcript", "is", null)
         .neq("id", summaryId)
         .limit(1)
-        .single();
+        .maybeSingle();
 
       if (cached?.transcript) {
         const text = cached.transcript as string;
         const wasTruncated = text.length >= MAX_TRANSCRIPT_LENGTH;
         log.info("Transcript cache hit", { videoId, chars: text.length });
+        // What a fetch would have told us, where this clip doesn't say.
+        const metaUpdate: Record<string, unknown> = {
+          transcript_language: cached.transcript_language,
+        };
+        for (const col of ["video_title", "video_channel", "video_duration_seconds"] as const) {
+          if (!summaryRow?.[col] && cached[col]) metaUpdate[col] = cached[col];
+        }
+        await supabase.from("clips").update(metaUpdate).eq("id", summaryId);
         return {
           text,
           truncated: wasTruncated,
           summaryLanguage: summaryLang,
-          transcriptLanguage: "",
-          resolvedTitle: videoTitle,
+          transcriptLanguage: cached.transcript_language as string,
+          resolvedTitle:
+            ((summaryRow?.video_title ?? cached.video_title) as string | null) || videoTitle,
         };
       }
 
@@ -260,28 +278,36 @@ export const summarizeVideo = jobs.define(
     });
 
     // Step 3: Save result
-    await step.run("save-result", async () => {
-      await supabase
+    const unsaved = await step.run("save-result", async () => {
+      // `saved_at` as this write leaves it. A Save after it sees the summary
+      // and asks for the tags and embedding itself, so one of the two always does.
+      const { data: written } = await supabase
         .from("clips")
         .update({ status: "completed", summary_json: summaryJson, transcript })
-        .eq("id", summaryId);
+        .eq("id", summaryId)
+        .select("saved_at")
+        .maybeSingle();
       await trackClipOutcome(summaryId, "summary_completed");
+      return written?.saved_at === null;
     });
 
     // Step 4: Auto-tag (Jev applies existing tags; unmatched topics become suggestions).
     // Best-effort — the summary is already saved, so a tagging failure never fails the run.
-    await step.run("auto-tag", async () => {
-      try {
-        return await autoTagClip(summaryId);
-      } catch (err) {
-        log.warn("Auto-tag failed", { summaryId, error: (err as Error).message });
-        Sentry.captureException(err, {
-          tags: { component: "jobs", step: "auto-tag", video_id: videoId },
-        });
-        await Sentry.flush(2000);
-        return { applied: [], suggested: [], skipped: "error" };
-      }
-    });
+    // A clip only a map holds gets no tags and no embedding until it is saved.
+    if (!unsaved) {
+      await step.run("auto-tag", async () => {
+        try {
+          return await autoTagClip(summaryId);
+        } catch (err) {
+          log.warn("Auto-tag failed", { summaryId, error: (err as Error).message });
+          Sentry.captureException(err, {
+            tags: { component: "jobs", step: "auto-tag", video_id: videoId },
+          });
+          await Sentry.flush(2000);
+          return { applied: [], suggested: [], skipped: "error" };
+        }
+      });
+    }
 
     // The channel's picture, for the Library card. Never fails the run.
     await step.run("channel-avatar", async () => {
@@ -306,12 +332,14 @@ export const summarizeVideo = jobs.define(
     });
 
     // Step 5: Request embedding generation
-    await step.run("request-embedding", async () => {
-      await jobs.send({
-        name: "clip/embed.requested",
-        data: { clipId: summaryId },
+    if (!unsaved) {
+      await step.run("request-embedding", async () => {
+        await jobs.send({
+          name: "clip/embed.requested",
+          data: { clipId: summaryId },
+        });
       });
-    });
+    }
 
     return { summaryId, status: "completed" };
   },

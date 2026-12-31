@@ -118,10 +118,11 @@ export async function trackClipOutcome(
   try {
     const { data } = await supabase
       .from("clips")
-      .select("user_id, source_type")
+      .select("user_id, source_type, saved_at")
       .eq("id", clipId)
       .maybeSingle();
-    if (!data?.user_id) return;
+    // A clip only a map holds is not something they saved.
+    if (!data?.user_id || data.saved_at === null) return;
     await track(data.user_id as string, event, { ...props, kind: data.source_type as string });
   } catch {
     // Never fail the job over analytics.

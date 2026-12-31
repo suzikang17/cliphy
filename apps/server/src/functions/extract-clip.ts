@@ -61,8 +61,15 @@ export async function extractedFields(
 /**
  * Read a waiting clip's page and fill the clip in. "skipped" when the clip
  * is no longer waiting (deleted and re-saved, or filled in already).
+ *
+ * `keep`: a map's post, whose text is already on the clip. Only what was read
+ * replaces it, and the clip stays "processing" until embed-clip has written
+ * its summary, so opening it again meanwhile starts nothing.
  */
-export async function extractAndStore(clipId: string): Promise<"completed" | "skipped"> {
+export async function extractAndStore(
+  clipId: string,
+  keep = false,
+): Promise<"completed" | "skipped"> {
   const { data, error } = await supabase
     .from("clips")
     .select("id, source_type, source_url, status")
@@ -73,14 +80,24 @@ export async function extractAndStore(clipId: string): Promise<"completed" | "sk
   if (clip.status !== "processing" || !clip.source_url) return "skipped";
 
   const fields = await extractedFields(clip.source_type, clip.source_url);
+  const found = Object.fromEntries(
+    Object.entries(fields).filter(([, v]) => v !== null && v !== ""),
+  );
   const { error: writeError } = await supabase
     .from("clips")
-    .update({ ...fields, status: "completed" })
+    .update(keep ? found : { ...fields, status: "completed" })
     .eq("id", clipId)
     .eq("status", "processing");
   if (writeError) throw new Error(`Extract: failed to write ${clipId}: ${writeError.message}`);
   return "completed";
 }
+
+/** Ask for the summary. `finish`: that job also marks the clip completed. */
+const requestEmbed = (clipId: string, finish: boolean) =>
+  jobs.send({
+    name: "clip/embed.requested",
+    data: { clipId, ...(finish && { finish: true }) },
+  });
 
 export const extractClip = jobs.define(
   {
@@ -89,7 +106,13 @@ export const extractClip = jobs.define(
     triggers: [{ event: "clip/extract.requested" }],
     // Every try failed: the clip stays, as the bare link, marked failed.
     onFailure: async ({ event }) => {
-      const { clipId } = event.data.event.data as { clipId: string };
+      const { clipId, keep } = event.data.event.data as { clipId: string; keep?: boolean };
+      if (keep) {
+        // The text the map found stays, and is what gets summarized.
+        await requestEmbed(clipId, true);
+        log.warn("Extraction failed, text kept", { clipId, error: event.data.error.message });
+        return;
+      }
       await supabase
         .from("clips")
         .update({
@@ -102,16 +125,14 @@ export const extractClip = jobs.define(
     },
   },
   async ({ event, step }) => {
-    const { clipId } = event.data as { clipId: string };
+    const { clipId, keep = false } = event.data as { clipId: string; keep?: boolean };
 
     // Read and write in one step: an article's text is too much to pass
     // between steps, and a retry should read the page again anyway.
-    const outcome = await step.run("extract", () => extractAndStore(clipId));
+    const outcome = await step.run("extract", () => extractAndStore(clipId, keep));
 
     if (outcome === "completed") {
-      await step.run("request-embed", async () => {
-        await jobs.send({ name: "clip/embed.requested", data: { clipId } });
-      });
+      await step.run("request-embed", () => requestEmbed(clipId, keep));
     }
 
     log.info("Extract clip done", { clipId, outcome });
@@ -123,34 +144,40 @@ export const extractClip = jobs.define(
 export const STUCK_AFTER_MS = 10 * 60_000;
 
 // The safety net: an article or post still waiting ten minutes after it was
-// saved is read here, directly, whatever kept extract-clip from reading it.
-// One that cannot be read is marked failed with the reason, so it is tried
-// once by the sweep and never again.
+// last touched (saved, or opened from a map long after the map found it) is
+// read here, directly, whatever kept extract-clip from reading it. One that
+// cannot be read is marked failed with the reason, so it is tried once by the
+// sweep and never again. One that already has its text keeps it, and goes on
+// to its summary.
 export const sweepStuckExtracts = jobs.define(
   { id: "sweep-stuck-extracts", triggers: [{ cron: "*/10 * * * *" }] },
   async ({ step }) => {
     const stuck = await step.run("find-stuck", async () => {
       const { data, error } = await supabase
         .from("clips")
-        .select("id")
+        .select("id, content")
         .eq("status", "processing")
         .in("source_type", ["web", "tweet"])
         .is("deleted_at", null)
-        .lt("created_at", new Date(Date.now() - STUCK_AFTER_MS).toISOString())
-        .order("created_at", { ascending: true })
+        .lt("updated_at", new Date(Date.now() - STUCK_AFTER_MS).toISOString())
+        .order("updated_at", { ascending: true })
         .limit(10);
       if (error) throw new Error(`Sweep: could not list waiting clips: ${error.message}`);
-      return (data ?? []).map((r) => r.id as string);
+      return (data ?? []).map((r) => ({ clipId: r.id as string, keep: r.content != null }));
     });
 
     let read = 0;
     let failed = 0;
-    for (const clipId of stuck) {
+    for (const { clipId, keep } of stuck) {
       const outcome = await step.run(`read-${clipId}`, async () => {
         try {
-          return await extractAndStore(clipId);
+          return await extractAndStore(clipId, keep);
         } catch (err) {
           const message = err instanceof Error ? err.message : "Extraction failed";
+          if (keep) {
+            log.warn("Extraction failed, text kept", { clipId, error: message });
+            return "completed" as const;
+          }
           await supabase
             .from("clips")
             .update({ status: "failed", error_message: message || "Extraction failed" })
@@ -161,9 +188,7 @@ export const sweepStuckExtracts = jobs.define(
       });
       if (outcome === "completed") {
         read++;
-        await step.run(`embed-${clipId}`, async () => {
-          await jobs.send({ name: "clip/embed.requested", data: { clipId } });
-        });
+        await step.run(`embed-${clipId}`, () => requestEmbed(clipId, keep));
       } else if (outcome === "failed") failed++;
     }
     if (stuck.length) log.warn("Swept waiting clips", { found: stuck.length, read, failed });

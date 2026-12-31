@@ -727,6 +727,7 @@ describe("Queue", () => {
           summary_json: null,
           error_message: "Previous error",
           created_at: "2026-02-20T10:00:00Z",
+          saved_at: "2026-02-20T10:00:00Z",
           updated_at: "2026-02-20T10:00:00Z",
         },
       });

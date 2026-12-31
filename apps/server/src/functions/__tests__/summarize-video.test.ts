@@ -18,6 +18,7 @@ function mockChain(result: { data?: unknown; error?: unknown } = {}) {
     "not",
     "limit",
     "single",
+    "maybeSingle",
   ];
   for (const m of methods) {
     chain[m] = vi.fn().mockReturnValue(chain);

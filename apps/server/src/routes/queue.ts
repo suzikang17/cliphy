@@ -9,6 +9,7 @@ import { extractVideoId, PLAN_LIMITS, PRO_FEATURES } from "@cliphy/shared";
 import { toSummary } from "../lib/mappers.js";
 import type { Summary } from "@cliphy/shared";
 import { enqueueVideo } from "../services/enqueue-video.js";
+import { nowReading, readInFull, type ClipRow } from "../services/read-in-full.js";
 import { promote } from "../services/save-clip.js";
 import { resolveClipImages } from "../lib/storage.js";
 
@@ -322,9 +323,26 @@ queueRoutes.post("/:id/retry", async (c) => {
     return c.json({ error: "Item must be in pending, failed, or completed state to retry" }, 409);
   }
 
+  // A post is read again, not summarized as a video. Saving one costs no slot.
+  if (row.source_type === "tweet") {
+    if (row.summary_json) {
+      const { error } = await supabase.from("clips").update({ summary_json: null }).eq("id", id);
+      if (error) return c.json({ error: error.message }, 500);
+    }
+    const cleared = { ...row, summary_json: null } as ClipRow;
+    const started = (await readInFull(cleared)) === "started";
+    return c.json({ summary: toSummary(started ? nowReading(cleared) : cleared) });
+  }
+
+  // A map's video never cost a slot, so its first summary doesn't either,
+  // however many tries it takes (ADR 0080).
+  const fromMap = row.saved_at !== row.created_at && !row.summary_json;
+  let counted = !fromMap;
+
   // Rate limit: failed always costs a slot, completed costs a slot for free users only
   const needsRateLimit =
-    row.status === "failed" || (row.status === "completed" && /* free users pay */ true);
+    !fromMap &&
+    (row.status === "failed" || (row.status === "completed" && /* free users pay */ true));
 
   if (needsRateLimit) {
     const { data: user } = await supabase
@@ -336,7 +354,8 @@ queueRoutes.post("/:id/retry", async (c) => {
 
     // Pro users can re-summarize completed items for free
     if (row.status === "completed" && plan === "pro") {
-      // no-op: skip rate limit
+      // Skip the rate limit, so a failure has nothing to give back.
+      counted = false;
     } else {
       const limit = PLAN_LIMITS[plan] + ((user?.monthly_limit_bonus as number) ?? 0);
       const { data: allowed } = await supabase.rpc("increment_monthly_count", {
@@ -379,6 +398,7 @@ queueRoutes.post("/:id/retry", async (c) => {
       videoId: row.youtube_video_id as string,
       videoTitle: (row.video_title as string) ?? "Untitled Video",
       userId,
+      counted,
     },
   });
 
