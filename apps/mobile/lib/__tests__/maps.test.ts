@@ -12,6 +12,7 @@ import {
   isIsoDate,
   itemMeta,
   looksLikeSource,
+  mapAgainSource,
   mapCountLabel,
   mapMetaLine,
   mapSettled,
@@ -269,5 +270,23 @@ describe("looksLikeSource with a video", () => {
     expect(looksLikeSource("https://youtu.be/wZYnJfL4c2Y")).toBe(true);
     expect(looksLikeSource("youtube.com/shorts/wZYnJfL4c2Y")).toBe(true);
     expect(looksLikeSource("https://x.com/paulg/status/1")).toBe(false);
+  });
+});
+
+describe("mapAgainSource", () => {
+  it("fills the sheet with the same account, X by its handle and YouTube by its link", () => {
+    expect(
+      mapAgainSource(map({ platform: "x", handle: "maren", url: "https://x.com/maren" })),
+    ).toBe("@maren");
+    for (const url of [
+      "https://www.youtube.com/@alder.house",
+      "https://www.youtube.com/channel/UCn4dfcINwD3_z41IDFPsFcA",
+      "https://www.youtube.com/c/alderhouse",
+      "https://www.youtube.com/user/alderhouse",
+    ]) {
+      const source = mapAgainSource(map({ platform: "youtube", url }));
+      expect(source).toBe(url);
+      expect(looksLikeSource(source)).toBe(true);
+    }
   });
 });

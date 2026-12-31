@@ -121,3 +121,4 @@ title: "Day 78 — Off Vercel for good, tweets that teach get a lesson, the coac
 - After the scrape, each post with replies is read through FxTwitter's free thread endpoint (`services/map-threads.ts`) and the whole thread is stored on its opener. FxTwitter returns only about 30 to 40 posts of a longer thread, so the reader carries on from the last one: a 41-post thread came back as 31 posts in one call, whole after following it. 60 calls, six at a time, took 10 s with no refusals.
 - Prompts now take up to 6,000 characters an item (20,000 when asking the account), with the longest shortened first past 600,000 in all. When FxTwitter can't be read, the opener is kept alone, with a warning in the log only.
 - Not yet run through a real map build (no Apify key on the devbox). Maps made before this need to be made again.
+- A map's ••• menu has "Map again": the start-a-map sheet with the account filled in. It makes a new map and keeps the old one.

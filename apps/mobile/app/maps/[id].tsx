@@ -17,7 +17,14 @@ import type { AccountMap, MapIdea } from "@cliphy/shared";
 import { neon } from "@cliphy/shared";
 import { deleteMap, getMap } from "../../lib/api";
 import { errorText } from "../../lib/errorText";
-import { ideaShare, mapMetaLine, mapSettled, progressLine, splitIdeas } from "../../lib/maps";
+import {
+  ideaShare,
+  mapAgainSource,
+  mapMetaLine,
+  mapSettled,
+  progressLine,
+  splitIdeas,
+} from "../../lib/maps";
 import { askName } from "../../lib/mapChat";
 import { usePoll } from "../../lib/usePoll";
 import { QueueCardSkeleton } from "../../components/Skeleton";
@@ -83,6 +90,11 @@ export default function MapScreen() {
     if (!map) return;
     const actions = [
       { label: openLabel, run: () => void Linking.openURL(map.url) },
+      {
+        label: "Map again",
+        run: () =>
+          router.push(`/maps/new?source=${encodeURIComponent(mapAgainSource(map))}` as never),
+      },
       { label: "Delete", run: confirmDelete, destructive: true },
     ];
     if (Platform.OS === "ios") {

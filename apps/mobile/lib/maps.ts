@@ -281,3 +281,8 @@ export function mapSourceOf(clip: {
   }
   return null;
 }
+
+/** What the start-a-map sheet is filled in with to map the same account again. */
+export function mapAgainSource(map: Pick<AccountMap, "platform" | "handle" | "url">): string {
+  return map.platform === "x" ? `@${map.handle}` : map.url;
+}
