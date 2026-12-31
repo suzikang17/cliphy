@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -40,12 +40,20 @@ import { MasonryFeed } from "../../components/MasonryFeed";
 import { CaptureSheet } from "../../components/CaptureSheet";
 import { ClipLoader } from "../../components/ClipLoader";
 import { peekStoredSession } from "../../lib/storedSession";
-import { appendPage, nearEnd, PAGE_SIZE, replaceFirstPage } from "../../lib/libraryPages";
+import {
+  appendPage,
+  grouped,
+  libraryChange,
+  nearEnd,
+  PAGE_SIZE,
+  replaceFirstPage,
+} from "../../lib/libraryPages";
+import { withoutId } from "../../lib/inbox";
 import { EmptyState } from "../../components/EmptyState";
 import { Logo } from "../../components/Logo";
 import { brutalShadowSm } from "../../lib/theme";
 import { onCaptureRequested } from "../../lib/captureBus";
-import { onClipGone, onClipRead } from "../../lib/clipEvents";
+import { onClipGone, onClipRead, onClipSaved } from "../../lib/clipEvents";
 import { readLibraryCache, writeLibraryCache } from "../../lib/libraryCache";
 import { getColorMode } from "../../lib/theme";
 import { TopicsList } from "../../components/TopicsList";
@@ -133,6 +141,8 @@ export default function QueueScreen() {
 
   const hasItemsRef = useRef(false);
   hasItemsRef.current = items.length > 0;
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
   // Paging: where the next page starts (null: nothing more), and the
   // category the pages are of. Refs, so a late answer for another category
   // is dropped instead of mixed in.
@@ -167,6 +177,13 @@ export default function QueueScreen() {
       setRefreshing(false);
     }
   }, []);
+
+  // Changes come in bursts: the list is read again at most once a second.
+  const refetch = useMemo(() => grouped(() => void fetchData()), [fetchData]);
+  useEffect(() => refetch.cancel, [refetch]);
+
+  // A map's clip saved from its own page comes in at the top.
+  useEffect(() => onClipSaved(refetch.run), [refetch]);
 
   // The next page, as the end of the list comes into view.
   const loadMore = useCallback(async () => {
@@ -240,11 +257,15 @@ export default function QueueScreen() {
             // Summary objects. Deletes only need the id (same in both shapes),
             // so remove locally for snappiness; inserts/updates resync from the
             // API so cards get correctly-mapped fields.
-            if (payload.eventType === "DELETE") {
-              const deleted = payload.old as { id: string };
-              setItems((prev) => prev.filter((item) => item.id !== deleted.id));
-            } else {
-              fetchData();
+            const change = libraryChange(payload, (id) =>
+              itemsRef.current.some((i) => i.id === id),
+            );
+            if (change === "refetch") refetch.run();
+            if (change === "remove") {
+              const row = (payload.eventType === "DELETE" ? payload.old : payload.new) as {
+                id: string;
+              };
+              setItems((prev) => withoutId(prev, row.id));
             }
           },
         )
@@ -254,7 +275,7 @@ export default function QueueScreen() {
     return () => {
       if (channel) supabase.removeChannel(channel);
     };
-  }, [fetchData]);
+  }, [refetch]);
 
   // A copied link, offered on opening without reading it (see lib/clipboard).
   const answeredAt = useRef<number | null>(null);

@@ -31,3 +31,18 @@ export function onClipRead(listener: ReadListener): () => void {
 export function clipRead(id: string, readAt: string | null): void {
   for (const listener of readListeners) listener(id, readAt);
 }
+
+// A map's clip saved from its own page: the Library reads its first page
+// again, and the map's idea list marks it saved.
+const savedListeners = new Set<Listener>();
+
+export function onClipSaved(listener: Listener): () => void {
+  savedListeners.add(listener);
+  return () => {
+    savedListeners.delete(listener);
+  };
+}
+
+export function clipSaved(id: string): void {
+  for (const listener of savedListeners) listener(id);
+}

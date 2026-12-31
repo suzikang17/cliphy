@@ -221,6 +221,14 @@ export const getSummaries = (params?: { tag?: string; limit?: number; offset?: n
 
 export const getSummary = (id: string) => apiFetch<{ summary: Summary }>(`/api/summaries/${id}`);
 
+/** Puts a map's clip in the Library. Twice is safe. */
+export const saveClip = (id: string) =>
+  apiFetch<{ summary: Summary }>(API_ROUTES.SUMMARIES.SAVE(id), { method: "POST" });
+
+/** Asks for a map's clip to be summarized in full, if it isn't yet. Twice is safe. */
+export const readClip = (id: string) =>
+  apiFetch<{ summary: Summary }>(API_ROUTES.SUMMARIES.FULL(id), { method: "POST" });
+
 export const deleteSummary = (id: string) =>
   apiFetch<{ deleted: true }>(`/api/summaries/${id}`, { method: "DELETE" });
 

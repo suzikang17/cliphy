@@ -6,7 +6,7 @@ import { showQueueError } from "../lib/queueError";
 import { cutTweetLink } from "../lib/tweet";
 import { SuggestedTags } from "./SuggestedTags";
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+export function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <View className="mb-5">
       <Text

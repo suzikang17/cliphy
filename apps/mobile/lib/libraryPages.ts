@@ -35,3 +35,44 @@ export function nearEnd(
 ): boolean {
   return e.layoutMeasurement.height + e.contentOffset.y >= e.contentSize.height - margin;
 }
+
+/**
+ * What a live change to a clip means for the Library. A map adds hundreds of
+ * clips that only it holds (`saved_at` null): those change nothing here,
+ * unless one is on the list, which means it was just taken out of the Library.
+ * No `saved_at` at all is a server from before the column: everything counts.
+ */
+export function libraryChange(
+  payload: { eventType: string; new: unknown; old: unknown },
+  listed: (id: string) => boolean = () => false,
+): "remove" | "refetch" | "ignore" {
+  if (payload.eventType === "DELETE") return "remove";
+  const row = payload.new as { id?: string; saved_at?: string | null } | null;
+  if (row?.saved_at !== null) return "refetch";
+  return row.id && listed(row.id) ? "remove" : "ignore";
+}
+
+/** `fn` at once, then at most once per `ms` however often it is asked for. */
+export function grouped(fn: () => void, ms = 1000): { run: () => void; cancel: () => void } {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let again = false;
+  function go() {
+    again = false;
+    timer = setTimeout(() => {
+      timer = null;
+      if (again) go();
+    }, ms);
+    fn();
+  }
+  return {
+    run: () => {
+      if (timer) again = true;
+      else go();
+    },
+    cancel: () => {
+      if (timer) clearTimeout(timer);
+      timer = null;
+      again = false;
+    },
+  };
+}

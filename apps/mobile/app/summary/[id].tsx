@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -23,13 +23,27 @@ import {
   deleteSummary,
   markRead,
   markUnread,
+  readClip,
+  saveClip,
 } from "../../lib/api";
-import { clipGone, clipRead } from "../../lib/clipEvents";
-import { SummaryContent } from "../../components/SummaryContent";
+import { clipGone, clipRead, clipSaved } from "../../lib/clipEvents";
+import { errorText } from "../../lib/errorText";
+import {
+  clipTab,
+  inProgress,
+  isUnsaved,
+  needsFull,
+  noteFor,
+  readingStatus,
+  withAnswer,
+  type ClipTab,
+} from "../../lib/mapClip";
+import { Section, SummaryContent } from "../../components/SummaryContent";
 import { OriginalText, originalText } from "../../components/OriginalText";
 import { LessonCard } from "../../components/LessonCard";
 import { ClipCard } from "../../components/ClipCard";
 import { QueueCardSkeleton } from "../../components/Skeleton";
+import { MainButton, QuietButton, WorkingLine } from "../../components/mapsUi";
 import { brutalShadowSm, getColorMode } from "../../lib/theme";
 import { VoicePlayer } from "../../components/VoicePlayer";
 import { voiceStatus } from "../../lib/voiceNote";
@@ -42,7 +56,21 @@ export default function SummaryDetailScreen() {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [related, setRelated] = useState<Summary[]>([]);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<"summary" | "original">("summary");
+  const [tab, setTab] = useState<ClipTab>("summary");
+
+  // A clip only a map holds (ADR 0080): its short note until there is a
+  // summary, and where the summary asked for on this visit is.
+  const [mapNote] = useState(() => noteFor(id));
+  const [following, setFollowing] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [askProblem, setAskProblem] = useState<string | null>(null);
+  const [gaveUp, setGaveUp] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const savedHere = useRef(false);
+
+  const show = useCallback((next: Summary) => {
+    setSummary((s) => (s ? withAnswer(s, next, savedHere.current) : next));
+  }, []);
 
   useEffect(() => {
     getSummary(id)
@@ -54,11 +82,34 @@ export default function SummaryDetailScreen() {
       .catch(() => {});
   }, [id]);
 
+  const askFull = useCallback(() => {
+    setFollowing(true);
+    setAsking(true);
+    setAskProblem(null);
+    setGaveUp(false);
+    readClip(id)
+      .then((res) => show(res.summary))
+      .catch((err: unknown) => setAskProblem(errorText(err)))
+      .finally(() => setAsking(false));
+  }, [id, show]);
+
+  // Nothing has summarized it yet: ask, once per visit.
+  const askedRef = useRef(false);
+  useEffect(() => {
+    if (!summary || summary.id !== id || askedRef.current || !needsFull(summary)) return;
+    askedRef.current = true;
+    // A post is read meanwhile: its summary must not take the page from it.
+    if (summary.sourceType === "tweet") setTab("original");
+    askFull();
+  }, [id, summary, askFull]);
+
   // Opening a clip takes it out of the Inbox, once per visit (so Mark
-  // unread here sticks).
+  // unread here sticks). One only a map holds is not in the Inbox; saved from
+  // here, it is marked then, having been read.
   const markedRef = useRef(false);
   useEffect(() => {
     if (!summary || summary.id !== id || summary.readAt || markedRef.current) return;
+    if (isUnsaved(summary)) return;
     markedRef.current = true;
     markRead(id)
       .then((res) => {
@@ -71,22 +122,32 @@ export default function SummaryDetailScreen() {
 
   // A voice note fills in over a few seconds: its words first, then its
   // summary, category and tags. Read it again until they are there.
-  const waiting =
+  const voiceWaiting =
     summary?.sourceType === "voice" &&
     summary.status !== "failed" &&
     (summary.status !== "completed" || !summary.summaryJson);
+  // So is a map's clip whose full summary was asked for here.
+  const fullWaiting =
+    following && !asking && !gaveUp && !!summary && !summary.summaryJson && inProgress(summary);
+  const waiting = voiceWaiting || fullWaiting;
+  // Give up after a minute and a half; reopening the note reads it again. A
+  // video may need its transcript fetched first: three minutes, then Retry.
+  const maxTries = fullWaiting ? 60 : 30;
   useEffect(() => {
     if (!waiting) return;
     let tries = 0;
     const timer = setInterval(() => {
-      // Give up after a minute and a half; reopening the note reads it again.
-      if (++tries > 30) return clearInterval(timer);
+      if (++tries > maxTries) {
+        clearInterval(timer);
+        setGaveUp(true);
+        return;
+      }
       getSummary(id)
-        .then((res) => setSummary(res.summary))
+        .then((res) => show(res.summary))
         .catch(() => {});
     }, 3000);
     return () => clearInterval(timer);
-  }, [id, waiting]);
+  }, [id, waiting, maxTries, show]);
 
   const postImage = summary
     ? (tweetImage(summary) ??
@@ -116,7 +177,12 @@ export default function SummaryDetailScreen() {
   // The summary first; what it was made from, in full, a tab away. With
   // nothing summarized yet, the original is all there is to show.
   const original = summary ? originalText(summary) : null;
-  const shown = summary?.summaryJson ? tab : "original";
+  const note =
+    summary?.sourceType === "youtube" && !summary.summaryJson && mapNote ? mapNote : null;
+  const shown = summary ? clipTab(tab, summary, note) : "original";
+  const unsaved = !!summary && isUnsaved(summary);
+  const reading =
+    summary && following ? readingStatus(summary, { asking, problem: askProblem, gaveUp }) : null;
 
   // Share the original's link, or, for a note or a picture, what it says.
   const shareText = openUrl
@@ -138,6 +204,22 @@ export default function SummaryDetailScreen() {
 
   function failed(err: unknown) {
     Alert.alert("Error", err instanceof Error ? err.message : undefined);
+  }
+
+  function save() {
+    setSaving(true);
+    saveClip(id)
+      .then((res) => {
+        savedHere.current = true;
+        // Saving also starts a summary it doesn't have.
+        setFollowing(true);
+        setAskProblem(null);
+        setGaveUp(false);
+        show(res.summary);
+        clipSaved(id);
+      })
+      .catch(failed)
+      .finally(() => setSaving(false));
   }
 
   function gone() {
@@ -177,20 +259,27 @@ export default function SummaryDetailScreen() {
     if (mapSource) router.push(`/maps/new?source=${encodeURIComponent(mapSource.source)}` as never);
   }
 
+  const actions: { label: string; run: () => void; destructive?: boolean }[] = [
+    ...(open ? [{ label: where.label, run: open }] : []),
+    ...(mapSource ? [{ label: mapSource.label, run: openMap }] : []),
+    // These are for a clip in the Library.
+    ...(unsaved
+      ? []
+      : [
+          { label: summary?.readAt ? "Mark unread" : "Mark done", run: toggleRead },
+          { label: "Archive", run: archive },
+          { label: "Delete", run: confirmDelete, destructive: true },
+        ]),
+  ];
+
   function showMenu() {
-    const actions = [
-      ...(open ? [{ label: where.label, run: open }] : []),
-      ...(mapSource ? [{ label: mapSource.label, run: openMap }] : []),
-      { label: summary?.readAt ? "Mark unread" : "Mark done", run: toggleRead },
-      { label: "Archive", run: archive },
-      { label: "Delete", run: confirmDelete, destructive: true },
-    ];
+    const destructive = actions.findIndex((a) => a.destructive);
     if (Platform.OS === "ios") {
       ActionSheetIOS.showActionSheetWithOptions(
         {
           options: [...actions.map((a) => a.label), "Cancel"],
           cancelButtonIndex: actions.length,
-          destructiveButtonIndex: actions.findIndex((a) => a.destructive),
+          destructiveButtonIndex: destructive < 0 ? undefined : destructive,
         },
         (i) => actions[i]?.run(),
       );
@@ -236,7 +325,7 @@ export default function SummaryDetailScreen() {
             <Ionicons name="share-outline" size={22} color={dark ? "#d1d5db" : "#374151"} />
           </Pressable>
         ) : null}
-        {summary ? (
+        {summary && actions.length > 0 ? (
           <Pressable
             onPress={showMenu}
             style={{ width: 44, height: 44, justifyContent: "center", alignItems: "center" }}
@@ -377,6 +466,18 @@ export default function SummaryDetailScreen() {
               })()}
             </View>
 
+            {/* Only a map holds it: Save puts it in the Library. */}
+            {unsaved ? (
+              <View className="mb-4">
+                <MainButton
+                  label="Save"
+                  onPress={save}
+                  busy={saving}
+                  accessibilityLabel="Save to Library"
+                />
+              </View>
+            ) : null}
+
             {mapSource ? (
               <Pressable
                 onPress={openMap}
@@ -393,6 +494,25 @@ export default function SummaryDetailScreen() {
                   {mapSource.label}
                 </Text>
               </Pressable>
+            ) : null}
+
+            {/* The full summary, asked for on opening: above the tabs, so it
+                shows beside the note, the transcript and a post alike. */}
+            {reading ? (
+              <View className="mb-3 gap-3" accessibilityLiveRegion="polite">
+                {reading.working && reading.text ? (
+                  <WorkingLine text={reading.text} />
+                ) : reading.text ? (
+                  <Text
+                    className="text-sm text-[#374151] dark:text-[#d1d5db]"
+                    style={{ fontFamily: "DMSans" }}
+                    accessibilityRole="alert"
+                  >
+                    {reading.text}
+                  </Text>
+                ) : null}
+                {reading.retry ? <QuietButton label="Retry" onPress={askFull} /> : null}
+              </View>
             ) : null}
 
             {/* A voice note: play it back, and say so while its words are still being worked out. */}
@@ -460,11 +580,24 @@ export default function SummaryDetailScreen() {
                 {summary.summaryJson?.lesson ? (
                   <LessonCard lesson={summary.summaryJson.lesson} />
                 ) : null}
+                {note ? (
+                  <Section title="Short note">
+                    <Text
+                      selectable
+                      className="text-base text-[#1f2937] dark:text-[#f0f0f0] leading-6"
+                      style={{ fontFamily: "DMSans" }}
+                    >
+                      {note}
+                    </Text>
+                  </Section>
+                ) : null}
                 <SummaryContent
                   summary={summary}
                   hideRaw={!!original}
-                  onTagsChange={(patch) =>
-                    setSummary((prev) => (prev ? { ...prev, ...patch } : prev))
+                  onTagsChange={
+                    unsaved
+                      ? undefined
+                      : (patch) => setSummary((prev) => (prev ? { ...prev, ...patch } : prev))
                   }
                 />
               </>

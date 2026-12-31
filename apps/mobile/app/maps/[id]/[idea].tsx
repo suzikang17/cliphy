@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Image, Linking, Pressable, ScrollView, Share, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, Share, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import type { MapIdea, MapItem } from "@cliphy/shared";
+import { neon } from "@cliphy/shared";
 import { getMapIdea } from "../../../lib/api";
+import { onClipGone, onClipSaved } from "../../../lib/clipEvents";
 import { errorText } from "../../../lib/errorText";
+import { markSaved } from "../../../lib/mapClip";
 import { itemMeta, startWithItems } from "../../../lib/maps";
 import { QueueCardSkeleton } from "../../../components/Skeleton";
 import {
@@ -17,6 +20,7 @@ import {
   SectionLabel,
   TopBar,
   TryItCard,
+  useOpenItem,
   usePalette,
 } from "../../../components/mapsUi";
 
@@ -53,6 +57,19 @@ export default function MapIdeaScreen() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Saved from its own page: marked here. Deleted there, a map's clip goes
+  // back to being unsaved, so the items are read again.
+  useEffect(() => onClipSaved((clip) => setItems((prev) => markSaved(prev, clip))), []);
+  useEffect(
+    () =>
+      onClipGone(() => {
+        getMapIdea(id, key)
+          .then((res) => setItems(res.items))
+          .catch(() => {});
+      }),
+    [id, key],
+  );
 
   const video = items.some((i) => i.kind === "video") || items.length === 0;
   const noun = (n: number) => (video ? (n === 1 ? "video" : "videos") : n === 1 ? "post" : "posts");
@@ -159,17 +176,39 @@ export default function MapIdeaScreen() {
   );
 }
 
-/** A video (thumbnail, title, views, length) or a post (its words, likes). Opens the original. */
+/** A video (thumbnail, title, views, length) or a post (its words, likes). Opens its clip. */
 function ItemRow({ item, why }: { item: MapItem; why?: string }) {
   const p = usePalette();
   const meta = [itemMeta(item), why].filter(Boolean).join(" · ");
-  const open = () => void Linking.openURL(item.url);
+  const openItem = useOpenItem();
+  const open = () => openItem(item);
+  const saved = item.saved ? ", saved" : "";
+  const under = (top: number) =>
+    meta || item.saved ? (
+      <View className="flex-row items-center" style={{ gap: 8, marginTop: top }}>
+        {meta ? (
+          <Text style={{ flexShrink: 1, fontFamily: FONT, fontSize: 12, color: p.muted }}>
+            {meta}
+          </Text>
+        ) : null}
+        {item.saved ? (
+          <View className="flex-row items-center" style={{ gap: 3 }}>
+            <Ionicons name="bookmark" size={11} color={neon[600]} />
+            <Text
+              style={{ fontFamily: FONT, fontSize: 12, fontWeight: "700", color: p.accentText }}
+            >
+              Saved
+            </Text>
+          </View>
+        ) : null}
+      </View>
+    ) : null;
 
   if (item.kind === "tweet") {
     return (
       <Card
         onPress={open}
-        accessibilityLabel={item.text}
+        accessibilityLabel={`${item.text}${saved}`}
         style={{ paddingHorizontal: 12, paddingVertical: 10 }}
       >
         <Text
@@ -178,17 +217,17 @@ function ItemRow({ item, why }: { item: MapItem; why?: string }) {
         >
           {item.text}
         </Text>
-        {meta ? (
-          <Text style={{ fontFamily: FONT, fontSize: 12, color: p.muted, marginTop: 4 }}>
-            {meta}
-          </Text>
-        ) : null}
+        {under(4)}
       </Card>
     );
   }
 
   return (
-    <Card onPress={open} accessibilityLabel={item.title ?? item.text} style={{ padding: 8 }}>
+    <Card
+      onPress={open}
+      accessibilityLabel={`${item.title ?? item.text}${saved}`}
+      style={{ padding: 8 }}
+    >
       <View className="flex-row items-center" style={{ gap: 10 }}>
         {item.thumbnailUrl ? (
           <View>
@@ -220,11 +259,7 @@ function ItemRow({ item, why }: { item: MapItem; why?: string }) {
           >
             {item.title ?? item.text}
           </Text>
-          {meta ? (
-            <Text style={{ fontFamily: FONT, fontSize: 12, color: p.muted, marginTop: 2 }}>
-              {meta}
-            </Text>
-          ) : null}
+          {under(2)}
         </View>
       </View>
     </Card>

@@ -3,6 +3,7 @@ import * as Clipboard from "expo-clipboard";
 import {
   ActivityIndicator,
   Image,
+  Linking,
   Pressable,
   Text,
   View,
@@ -13,10 +14,11 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import type { MapPlatform } from "@cliphy/shared";
+import type { MapItem, MapPlatform } from "@cliphy/shared";
 import { neon } from "@cliphy/shared";
 import { getColorMode } from "../lib/theme";
 import { askName } from "../lib/mapChat";
+import { itemTarget, keepNote } from "../lib/mapClip";
 import { avatarColor, initials } from "../lib/maps";
 
 /**
@@ -46,6 +48,20 @@ export function usePalette() {
     agree: dark ? "#86efac" : "#166534",
     differ: dark ? "#fdba74" : "#9a3412",
     accentText: dark ? "#d5b8f0" : "#7a3fb0",
+  };
+}
+
+/** Opens a map's video or post on its clip page, or its link when it has no clip. */
+export function useOpenItem() {
+  const router = useRouter();
+  return (item: MapItem) => {
+    const to = itemTarget(item);
+    if ("url" in to) {
+      void Linking.openURL(to.url);
+      return;
+    }
+    keepNote(item);
+    router.push(`/summary/${to.clip}`);
   };
 }
 

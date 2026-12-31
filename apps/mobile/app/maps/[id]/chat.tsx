@@ -5,7 +5,6 @@ import {
   Alert,
   Image,
   KeyboardAvoidingView,
-  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -31,6 +30,7 @@ import {
   QuietButton,
   SectionLabel,
   TopBar,
+  useOpenItem,
   usePalette,
   Tap,
 } from "../../../components/mapsUi";
@@ -40,8 +40,6 @@ type Row = MapChatMessage & { key: string; error?: string };
 
 let nextKey = 0;
 const keyed = (m: MapChatMessage): Row => ({ ...m, key: `m${nextKey++}` });
-
-const openItem = (item: MapItem) => void Linking.openURL(item.url);
 
 /** Ask a map's account anything; answers cite its posts or videos. */
 export default function MapChatScreen() {
@@ -367,6 +365,7 @@ function UserTurn({ row, onRetry, busy }: { row: Row; onRetry: () => void; busy:
 /** The answer: formatted text with [n] marks, then its numbered sources. */
 function AnswerTurn({ row, items }: { row: Row; items: Record<string, MapItem> }) {
   const p = usePalette();
+  const openItem = useOpenItem();
   const blocks = parseChatText(row.text, row.sourceIds.length);
   const sources = messageSources(row, items);
   const openMark = (n: number) => {
@@ -429,9 +428,10 @@ function AnswerTurn({ row, items }: { row: Row; items: Record<string, MapItem> }
   );
 }
 
-/** A numbered source: a video's thumbnail and title, or a post's words; opens the original. */
+/** A numbered source: a video's thumbnail and title, or a post's words; opens its clip. */
 function SourceRow({ n, item }: { n: number; item: MapItem }) {
   const p = usePalette();
+  const openItem = useOpenItem();
   const meta = itemMeta(item);
   const words = item.kind === "video" ? (item.title ?? item.text) : item.text;
   return (
