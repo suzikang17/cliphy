@@ -71,7 +71,7 @@ describe("POST /summaries/:id/full", () => {
   });
 
   it("reads a post again, keeping its text", async () => {
-    Object.assign(clip, { source_type: "tweet", youtube_video_id: null });
+    Object.assign(clip, { source_type: "tweet", youtube_video_id: null, content: "words" });
     const { body } = await full();
     expect(body.summary.status).toBe("processing");
     expect(send).toHaveBeenCalledWith({
@@ -92,12 +92,15 @@ describe("POST /summaries/:id/full", () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
-  it("one that failed keeps its message and waits for a retry", async () => {
+  it("tries one that failed again while only a map holds it", async () => {
     Object.assign(clip, { status: "failed", error_message: "No captions" });
-    expect((await full()).body.summary).toMatchObject({
-      status: "failed",
-      errorMessage: "No captions",
-    });
+    expect((await full()).body.summary).toMatchObject({ status: "pending" });
+    expect(send.mock.calls[0][0].data).toMatchObject({ counted: false });
+  });
+
+  it("a saved one that failed is left to its own Retry, which may count", async () => {
+    Object.assign(clip, { status: "failed", saved_at: clip.created_at });
+    expect((await full()).body.summary.status).toBe("failed");
     expect(send).not.toHaveBeenCalled();
   });
 
@@ -125,12 +128,57 @@ describe("retrying a map's clip", () => {
   });
 
   it("a post is read again, never sent to the video summarizer", async () => {
-    Object.assign(clip, { source_type: "tweet", youtube_video_id: null, status: "failed" });
+    Object.assign(clip, {
+      source_type: "tweet",
+      youtube_video_id: null,
+      status: "failed",
+      content: "words",
+    });
     expect((await retry()).status).toBe(200);
     expect(rpc).not.toHaveBeenCalled();
     expect(send).toHaveBeenCalledWith({
       name: "clip/extract.requested",
       data: { clipId: "c1", keep: true },
     });
+  });
+
+  it("a post with no text is not summarized from its link alone when it can't be read", async () => {
+    Object.assign(clip, { source_type: "tweet", youtube_video_id: null, status: "failed" });
+    await retry();
+    expect(send.mock.calls[0][0].data).toEqual({ clipId: "c1" });
+  });
+
+  it("a post keeps its summary until the new one is written", async () => {
+    const summary_json = { summary: "s", keyPoints: [], timestamps: [] };
+    Object.assign(clip, {
+      source_type: "tweet",
+      youtube_video_id: null,
+      content: "words",
+      saved_at: clip.created_at,
+      summary_json,
+    });
+    expect((await retry()).status).toBe(200);
+    expect(send.mock.calls[0][0].data).toEqual({ clipId: "c1", keep: true, again: true });
+    expect(clip).toMatchObject({ status: "processing", summary_json });
+  });
+});
+
+describe("POST /summaries/:id/save, pressed again", () => {
+  const summary_json = { summary: "s", keyPoints: [], timestamps: [] };
+  const save = () => summaryRoutes.request("/c1/save", json("POST"));
+
+  it("asks for the tags and embedding the first press could not", async () => {
+    Object.assign(clip, { summary_json, saved_at: "2026-12-31T10:00:00Z", embedding: null });
+    expect((await save()).status).toBe(200);
+    expect(send).toHaveBeenCalledWith({
+      name: "clip/embed.requested",
+      data: { clipId: "c1", tag: true },
+    });
+  });
+
+  it("does nothing when they are there", async () => {
+    Object.assign(clip, { summary_json, saved_at: "2026-12-31T10:00:00Z", embedding: "[1]" });
+    await save();
+    expect(send).not.toHaveBeenCalled();
   });
 });

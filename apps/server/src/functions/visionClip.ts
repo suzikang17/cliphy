@@ -1,3 +1,4 @@
+import { cut } from "../lib/cut.js";
 import { jobs } from "../lib/jobs.js";
 import { supabase } from "../lib/supabase.js";
 import { logger } from "../lib/logger.js";
@@ -77,7 +78,7 @@ export const visionClip = jobs.define(
     await step.run("write-result", async () => {
       const isText = vision.kind === "text" || Boolean(tweet);
       const content = tweet?.text || (isText ? vision.extractedText : vision.description);
-      const excerpt = (content || vision.description).slice(0, 200);
+      const excerpt = cut(content || vision.description, 200);
       const { error } = await supabase
         .from("clips")
         .update({

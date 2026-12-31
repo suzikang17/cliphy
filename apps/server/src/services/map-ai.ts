@@ -1,3 +1,4 @@
+import { cut } from "../lib/cut.js";
 import Anthropic from "@anthropic-ai/sdk";
 import type { LibraryTopic, MapIdea } from "@cliphy/shared";
 
@@ -71,7 +72,7 @@ export async function videoNote(title: string, transcript: string): Promise<stri
     },
     false,
   );
-  return text.trim().slice(0, 1500);
+  return cut(text.trim(), 1500);
 }
 
 // ── An account's ideas ──────────────────────────────────────────────────

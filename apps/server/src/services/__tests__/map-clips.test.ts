@@ -203,6 +203,14 @@ describe("linkClips", () => {
       saved_at: null,
     });
   });
+
+  it("a long post's opening never ends in half an emoji, which would fail the whole map", async () => {
+    const x = { ...map, platform: "x" as const, handle: "pat" };
+    const text = `${"a".repeat(199)}😀 more`;
+    const post: ItemRow = { ...video("7"), kind: "tweet", url: "https://t.co/z", text };
+    await linkClips(x, [post], { name: null, avatarUrl: null });
+    expect(tables.clips[0]).toMatchObject({ content: text, excerpt: "a".repeat(199) });
+  });
 });
 
 describe("transcripts", () => {

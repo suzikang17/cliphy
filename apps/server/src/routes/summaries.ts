@@ -605,9 +605,14 @@ async function ownClip(userId: string, id: string): Promise<ClipRow | null> {
 
 const answer = async (row: ClipRow) => ({ summary: await resolveClipImage(toSummary(row)) });
 
-/** Start the full read of a clip that is waiting for one; one that failed waits for a retry. */
+/**
+ * Start the full read of a clip that is waiting for one. One that failed is
+ * tried again while only a map holds it; a saved one has its own Retry, which
+ * may count.
+ */
 async function openInFull(row: ClipRow): Promise<ClipRow> {
-  if (row.status !== "completed" || row.summary_json) return row;
+  if (row.summary_json) return row;
+  if (row.status !== "completed" && !(row.status === "failed" && row.saved_at === null)) return row;
   return (await readInFull(row)) === "started" ? nowReading(row) : row;
 }
 
@@ -628,7 +633,8 @@ summaryRoutes.post("/:id/save", async (c) => {
 
   const row = await ownClip(userId, id);
   if (!row) return c.json({ error: "Summary not found" }, 404);
-  // Saved before. Its summary starts here only if that save could not start it.
+  // Saved before. What that save could not start, starts here.
+  if (row.summary_json && row.embedding == null) return c.json(await answer(await afterSave(row)));
   return c.json(await answer(await openInFull(row)));
 });
 

@@ -12,14 +12,19 @@ export type ClipRow = Record<string, unknown> & { id: string; user_id: string };
  * "done": it has a summary, or is a kind this doesn't read. "running": it is
  * being read now. Two calls at once start one read: the update below only
  * takes a clip that nobody else has taken.
+ *
+ * `again`: a post read once more. Its summary stays until there is a new one.
  */
-export async function readInFull(row: ClipRow): Promise<"started" | "running" | "done"> {
-  if (row.summary_json || row.enrichment_tier === "metadata") return "done";
+export async function readInFull(
+  row: ClipRow,
+  again = false,
+): Promise<"started" | "running" | "done"> {
+  if ((row.summary_json && !again) || row.enrichment_tier === "metadata") return "done";
   const videoId = row.source_type === "youtube" ? (row.youtube_video_id as string | null) : null;
   if (!videoId && row.source_type !== "tweet") return "done";
   if (row.status === "pending" || row.status === "processing") return "running";
 
-  const { data: taken, error } = await supabase
+  const take = supabase
     .from("clips")
     .update({
       status: videoId ? "pending" : "processing",
@@ -27,9 +32,8 @@ export async function readInFull(row: ClipRow): Promise<"started" | "running" | 
       error_category: null,
     })
     .eq("id", row.id)
-    .in("status", ["completed", "failed"])
-    .is("summary_json", null)
-    .select("id");
+    .in("status", ["completed", "failed"]);
+  const { data: taken, error } = await (again ? take : take.is("summary_json", null)).select("id");
   if (error) throw new Error(`Could not start reading ${row.id}: ${error.message}`);
   if (!taken?.length) return "running";
 
@@ -48,7 +52,15 @@ export async function readInFull(row: ClipRow): Promise<"started" | "running" | 
               counted: false,
             },
           }
-        : { name: "clip/extract.requested", data: { clipId: row.id, keep: true } },
+        : {
+            name: "clip/extract.requested",
+            data: {
+              clipId: row.id,
+              // With no text to fall back on, a failed read is a failed clip.
+              ...(row.content ? { keep: true } : {}),
+              ...(again && { again: true }),
+            },
+          },
     );
   } catch (err) {
     // Nothing will read it: put it back, so asking again can.

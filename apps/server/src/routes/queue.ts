@@ -326,13 +326,9 @@ queueRoutes.post("/:id/retry", async (c) => {
 
   // A post is read again, not summarized as a video. Saving one costs no slot.
   if (row.source_type === "tweet") {
-    if (row.summary_json) {
-      const { error } = await supabase.from("clips").update({ summary_json: null }).eq("id", id);
-      if (error) return c.json({ error: error.message }, 500);
-    }
-    const cleared = { ...row, summary_json: null } as ClipRow;
-    const started = (await readInFull(cleared)) === "started";
-    return c.json({ summary: toSummary(started ? nowReading(cleared) : cleared) });
+    const post = row as ClipRow;
+    const started = (await readInFull(post, Boolean(post.summary_json))) === "started";
+    return c.json({ summary: toSummary(started ? nowReading(post) : post) });
   }
 
   // A map's video never cost a slot, so its first summary doesn't either,

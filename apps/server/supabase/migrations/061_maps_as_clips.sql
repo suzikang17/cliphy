@@ -6,8 +6,6 @@
 -- 1. When a clip was saved. Existing clips keep their place in the Library;
 --    an insert that says nothing about it is a save, as every insert was.
 alter table public.clips add column if not exists saved_at timestamptz;
-update public.clips set saved_at = created_at where saved_at is null;
-alter table public.clips alter column saved_at set default now();
 
 comment on column public.clips.saved_at is
   'When the person saved it. Null: only a map holds it; keep it out of the Library.';
@@ -40,9 +38,12 @@ begin
 end;
 $$;
 
+-- Both at once: each clip is written, and announced to open apps, one time.
 update public.clips
-set external_id = public.clip_external_id(source_type, youtube_video_id, source_url)
-where external_id is null and source_type in ('youtube', 'tweet');
+set saved_at = created_at,
+    external_id = public.clip_external_id(source_type, youtube_video_id, source_url)
+where saved_at is null;
+alter table public.clips alter column saved_at set default now();
 
 drop trigger if exists clips_external_id on public.clips;
 create trigger clips_external_id

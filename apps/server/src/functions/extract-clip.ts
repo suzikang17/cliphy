@@ -1,3 +1,4 @@
+import { cut } from "../lib/cut.js";
 import { jobs } from "../lib/jobs.js";
 import { supabase } from "../lib/supabase.js";
 import { logger } from "../lib/logger.js";
@@ -26,7 +27,7 @@ export async function extractedFields(
       video_title: `${tw.author.name} (@${tw.author.handle})`,
       author: tw.author.handle,
       content: tw.text,
-      excerpt: tw.text.slice(0, 200),
+      excerpt: cut(tw.text, 200),
       hero_image_url: tw.heroImageUrl ?? null,
       published_at: tw.publishedAt ?? null,
       source_metadata: {
@@ -92,11 +93,14 @@ export async function extractAndStore(
   return "completed";
 }
 
-/** Ask for the summary. `finish`: that job also marks the clip completed. */
-const requestEmbed = (clipId: string, finish: boolean) =>
+/**
+ * Ask for the summary. `finish`: that job also marks the clip completed.
+ * `again`: it has one, which the new one replaces.
+ */
+const requestEmbed = (clipId: string, finish: boolean, again = false) =>
   jobs.send({
     name: "clip/embed.requested",
-    data: { clipId, ...(finish && { finish: true }) },
+    data: { clipId, ...(finish && { finish: true }), ...(again && { again: true }) },
   });
 
 export const extractClip = jobs.define(
@@ -106,10 +110,14 @@ export const extractClip = jobs.define(
     triggers: [{ event: "clip/extract.requested" }],
     // Every try failed: the clip stays, as the bare link, marked failed.
     onFailure: async ({ event }) => {
-      const { clipId, keep } = event.data.event.data as { clipId: string; keep?: boolean };
+      const { clipId, keep, again } = event.data.event.data as {
+        clipId: string;
+        keep?: boolean;
+        again?: boolean;
+      };
       if (keep) {
         // The text the map found stays, and is what gets summarized.
-        await requestEmbed(clipId, true);
+        await requestEmbed(clipId, true, again);
         log.warn("Extraction failed, text kept", { clipId, error: event.data.error.message });
         return;
       }
@@ -125,14 +133,18 @@ export const extractClip = jobs.define(
     },
   },
   async ({ event, step }) => {
-    const { clipId, keep = false } = event.data as { clipId: string; keep?: boolean };
+    const {
+      clipId,
+      keep = false,
+      again = false,
+    } = event.data as { clipId: string; keep?: boolean; again?: boolean };
 
     // Read and write in one step: an article's text is too much to pass
     // between steps, and a retry should read the page again anyway.
     const outcome = await step.run("extract", () => extractAndStore(clipId, keep));
 
     if (outcome === "completed") {
-      await step.run("request-embed", () => requestEmbed(clipId, keep));
+      await step.run("request-embed", () => requestEmbed(clipId, keep, again));
     }
 
     log.info("Extract clip done", { clipId, outcome });

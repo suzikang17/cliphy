@@ -1,3 +1,4 @@
+import { cut } from "../lib/cut.js";
 import { MAX_TAGS_PER_SUMMARY, matchAllKeywordTags, type SummaryJson } from "@cliphy/shared";
 import { jobs } from "../lib/jobs.js";
 import { logger } from "../lib/logger.js";
@@ -141,7 +142,7 @@ export async function quickSave(input: QuickSaveInput): Promise<QuickSaveResult>
       source_url: url,
       video_title: title || url,
       content: text || null,
-      excerpt: (input.description || text).slice(0, 200) || null,
+      excerpt: cut(input.description || text, 200) || null,
       status: "completed",
       tags,
       suggested_tags: suggestedTags,

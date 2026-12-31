@@ -16,9 +16,9 @@ export function isUnsaved(clip: Pick<Summary, "unsaved">): boolean {
   return clip.unsaved === true;
 }
 
-/** Nothing has summarized it in full yet: opening it asks for that. */
-export function needsFull(clip: Pick<Summary, "unsaved" | "summaryJson">): boolean {
-  return isUnsaved(clip) && !clip.summaryJson;
+/** Nothing has summarized it in full yet: opening it asks for that. One that failed waits for Retry. */
+export function needsFull(clip: Pick<Summary, "unsaved" | "summaryJson" | "status">): boolean {
+  return isUnsaved(clip) && !clip.summaryJson && clip.status !== "failed";
 }
 
 /** Being worked on: worth reading again in a moment. */
@@ -59,7 +59,7 @@ export interface ReadingStatus {
 
 /** Where the full summary asked for on this visit is. Null: nothing to say. */
 export function readingStatus(
-  clip: Pick<Summary, "status" | "summaryJson" | "errorMessage">,
+  clip: Pick<Summary, "status" | "summaryJson" | "errorMessage" | "unsaved">,
   ask: { asking: boolean; problem: string | null; gaveUp: boolean },
 ): ReadingStatus | null {
   if (clip.summaryJson) return null;
@@ -69,7 +69,8 @@ export function readingStatus(
     return {
       text: errorText(new Error(clip.errorMessage?.trim())),
       working: false,
-      retry: false,
+      // A saved one has Re-summarize in its menu.
+      retry: isUnsaved(clip),
     };
   }
   if (!inProgress(clip)) return null;

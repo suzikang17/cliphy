@@ -1,3 +1,4 @@
+import { cut } from "../lib/cut.js";
 import { downloadImage } from "../lib/storage.js";
 import { imageSize, tileImage } from "./tiling.js";
 import { shouldTile, mergeTiles, analyzeImage, type VisionResult } from "./vision.js";
@@ -47,7 +48,7 @@ export async function runImageVision(storagePath: string): Promise<ImageVisionRe
 
   const isText = vision.kind === "text" || Boolean(tweet);
   const content = tweet?.text || (isText ? vision.extractedText : vision.description);
-  const excerpt = (content || vision.description).slice(0, 200);
+  const excerpt = cut(content || vision.description, 200);
 
   return {
     kind: isText ? "text" : "visual",

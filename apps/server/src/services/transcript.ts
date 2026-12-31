@@ -1,3 +1,4 @@
+import { cut } from "../lib/cut.js";
 import { logger } from "../lib/logger.js";
 import { fetchViaProxy } from "../lib/proxy.js";
 
@@ -317,7 +318,7 @@ export async function fetchTranscript(
   let truncated = false;
   let text = transcript;
   if (text.length > MAX_TRANSCRIPT_LENGTH) {
-    text = text.slice(0, MAX_TRANSCRIPT_LENGTH);
+    text = cut(text, MAX_TRANSCRIPT_LENGTH);
     truncated = true;
   }
 

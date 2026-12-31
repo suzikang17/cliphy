@@ -67,10 +67,12 @@ export const embedClip = jobs.define(
   async ({ event, step }) => {
     // `tag`: it has its summary, and was only now saved: give it its tags.
     // `finish`: it is still "processing", from extract-clip (a map's post).
-    const { clipId, tag, finish } = event.data as {
+    // `again`: asked for once more; the summary it has stays until the new one.
+    const { clipId, tag, finish, again } = event.data as {
       clipId: string;
       tag?: boolean;
       finish?: boolean;
+      again?: boolean;
     };
 
     const clip = await step.run("fetch-clip", async () => {
@@ -92,7 +94,7 @@ export const embedClip = jobs.define(
     // re-introduces a summarization cost on every pinned site.
     // Notes and voice notes are read too: a note each time it changes (keeping
     // the tags already on it), a voice note once its words are in.
-    const plan = enrichPlan(clip);
+    const plan = enrichPlan(again ? { ...clip, summary_json: null } : clip);
     // A clip only a map holds gets its summary, but no tags and no embedding.
     let unsaved = clip.saved_at === null;
     let needsTags = Boolean(tag) && plan === "skip";

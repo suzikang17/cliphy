@@ -229,6 +229,16 @@ describe("embed-clip: a post only a map holds", () => {
     expect(autoTagClip).not.toHaveBeenCalled();
   });
 
+  it("asked for again, the new summary replaces the old; a failure leaves the old", async () => {
+    const old = { summary: "old", keyPoints: [], timestamps: [] };
+    Object.assign(clip, { saved_at: "2026-12-31T12:00:00Z", summary_json: old });
+    await fail("embed-clip", { clipId: "c1", finish: true, again: true });
+    expect(clip).toMatchObject({ status: "completed", summary_json: old });
+    clip.status = "processing";
+    await embed({ finish: true, again: true });
+    expect(clip).toMatchObject({ status: "completed", summary_json: { summary: "S" } });
+  });
+
   it("when no summary can be written it is completed all the same", async () => {
     await fail("embed-clip", { clipId: "c1", finish: true });
     expect(clip).toMatchObject({ status: "completed", content: "words" });

@@ -66,7 +66,7 @@ describe("a map's clips", () => {
 
   it("asks for the full summary only for an unsaved clip without one", () => {
     expect(needsFull(clip({ unsaved: true }))).toBe(true);
-    expect(needsFull(clip({ unsaved: true, status: "failed" }))).toBe(true);
+    expect(needsFull(clip({ unsaved: true, status: "failed" }))).toBe(false);
     expect(needsFull(clip({ unsaved: true, summaryJson }))).toBe(false);
     expect(needsFull(clip())).toBe(false);
   });
@@ -113,6 +113,7 @@ describe("a map's clips", () => {
         readingStatus(clip({ status: "failed", errorMessage: "No transcript available" }), quiet),
       ).toEqual({ text: "No transcript available", working: false, retry: false });
       expect(readingStatus(clip({ status: "failed" }), quiet)?.text).toBe("Error");
+      expect(readingStatus(clip({ status: "failed", unsaved: true }), quiet)?.retry).toBe(true);
     });
     it("offers Retry when asking failed or the wait ran out", () => {
       expect(readingStatus(clip(), { ...quiet, problem: "API error 500" })).toEqual({

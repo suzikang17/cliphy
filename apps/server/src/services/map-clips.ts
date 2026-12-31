@@ -1,3 +1,4 @@
+import { cut } from "../lib/cut.js";
 import { externalIdOf } from "../lib/externalId.js";
 import { supabase } from "../lib/supabase.js";
 import { transcriptText, type ItemRow, type ScrapedTranscript } from "./map-sources.js";
@@ -85,7 +86,7 @@ function clipOf(
     video_title: account.name ? `${account.name} (@${map.handle})` : `@${map.handle}`,
     author: map.handle,
     content: row.text,
-    excerpt: row.text.slice(0, 200),
+    excerpt: cut(row.text, 200),
     hero_image_url: row.thumbnail_url,
     source_metadata: {
       handle: map.handle,
@@ -265,5 +266,5 @@ export function timedTranscript(t: ScrapedTranscript): string | null {
   const timed = usable
     ? assembleTranscript(lines.map((l) => ({ text: l.text, timeMs: Number(l.start) * 1000 })))
     : "";
-  return sanitizeTranscript(timed || plain).slice(0, MAX_TRANSCRIPT_LENGTH);
+  return cut(sanitizeTranscript(timed || plain), MAX_TRANSCRIPT_LENGTH);
 }
