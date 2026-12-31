@@ -115,5 +115,5 @@
 
 - [ ] Full checks: server typecheck, mobile typecheck, lint, `pnpm test:unit`; the SQL test again. ADR 0080, `docs/providers.md` if costs changed, devlog.
 - [ ] Rebase on main, merge, push. Wait for Deploy to pass. Check a Library list's count is unchanged in production.
-- [ ] Migration `062_link_existing_maps.sql`: insert unsaved clips for items with no `clip_id` (skipping any she has), then link. Test it as in Task 1, push, and check again that the Library's count is unchanged and every item has a clip.
+- [ ] Migration `064_link_existing_maps.sql`: insert unsaved clips for items with no `clip_id` (skipping any she has), then link. Test it as in Task 1, push, and check again that the Library's count is unchanged and every item has a clip.
 - [ ] Open a video from an existing map on the phone: note, then summary and transcript; Save; it is first in the Library. Screenshots.
