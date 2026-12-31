@@ -31,7 +31,7 @@ The same video once queued **3× from one share**. Two stacked bugs — both fix
 
 ## Realtime & data
 
-- Queue live updates rely on Supabase Realtime `postgres_changes` for `summaries` — the table must stay in the Realtime publication server-side; if live updates die silently, check that first (the app falls back to looking merely stale, pull-to-refresh still works).
+- Queue live updates rely on Supabase Realtime `postgres_changes` for `clips` — the table must stay in the Realtime publication server-side; if live updates die silently, check that first (the app falls back to looking merely stale, pull-to-refresh still works).
 - Clipboard banner dedupes against the **last offered URL** (`lastClipboardUrl` ref), not history — copying the same link twice in a row only prompts once per foreground.
 
 ## Push

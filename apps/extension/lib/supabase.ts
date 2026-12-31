@@ -1,4 +1,5 @@
 import type { Summary } from "@cliphy/shared";
+import { leftLibrary } from "./liveClips";
 import { createClient, type RealtimeChannel, type SupabaseClient } from "@supabase/supabase-js";
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string;
@@ -41,14 +42,15 @@ export function toSummary(row: Record<string, unknown>): Summary {
     tags: (row.tags as string[]) ?? [],
     enrichmentTier: (row.enrichment_tier as Summary["enrichmentTier"]) ?? "full",
     deletedAt: (row.deleted_at as string) ?? undefined,
-    createdAt: row.created_at as string,
+    // The day it was saved, as the server answers it.
+    createdAt: ((row.saved_at as string | null) ?? row.created_at) as string,
     updatedAt: row.updated_at as string,
   };
 }
 
 export function startRealtimeSubscription(
   userId: string,
-  onChange: (summary: Summary) => void,
+  { onChange, onGone }: { onChange: (summary: Summary) => void; onGone?: (id: string) => void },
   accessToken?: string,
 ): void {
   stopRealtimeSubscription();
@@ -58,18 +60,14 @@ export function startRealtimeSubscription(
     supabase.realtime.setAuth(accessToken);
   }
   const filter = `user_id=eq.${userId}`;
+  const receive = (payload: { new: Record<string, unknown> }) => {
+    if (leftLibrary(payload.new)) onGone?.(payload.new.id as string);
+    else onChange(toSummary(payload.new));
+  };
   channel = supabase
     .channel("summaries-changes")
-    .on(
-      "postgres_changes",
-      { event: "INSERT", schema: "public", table: "summaries", filter },
-      (payload) => onChange(toSummary(payload.new as Record<string, unknown>)),
-    )
-    .on(
-      "postgres_changes",
-      { event: "UPDATE", schema: "public", table: "summaries", filter },
-      (payload) => onChange(toSummary(payload.new as Record<string, unknown>)),
-    )
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "clips", filter }, receive)
+    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "clips", filter }, receive)
     .subscribe();
 }
 

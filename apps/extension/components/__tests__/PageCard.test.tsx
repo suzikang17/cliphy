@@ -56,6 +56,24 @@ describe("PageCard", () => {
     });
   });
 
+  it("a save that ends after you move on isn't shown on the next page", async () => {
+    browserMock.tabs.query.mockResolvedValue([{ id: 3, url: "https://example.com/a", title: "A" }]);
+    let finish: (result: unknown) => void = () => {};
+    quickSaveClip.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    render(<PageCard />);
+    fireEvent.click(await screen.findByText("Save to Cliphy"));
+    await screen.findByText("Saving...");
+    await waitFor(() => expect(quickSaveClip).toHaveBeenCalled());
+
+    browserMock.tabs.query.mockResolvedValue([{ id: 3, url: "https://example.com/b", title: "B" }]);
+    const moved = browserMock.tabs.onUpdated.addListener.mock.calls.at(-1)![0];
+    moved(3, { url: "https://example.com/b" });
+    await screen.findByText("Save to Cliphy");
+    finish({ tags: [], suggestedTags: [], duplicate: false, video: false });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.getByText("Save to Cliphy")).toBeInTheDocument();
+  });
+
   it("shows the server's message when the save fails", async () => {
     browserMock.tabs.query.mockResolvedValue([{ id: 3, url: "https://example.com/a", title: "A" }]);
     quickSaveClip.mockRejectedValue(new Error("Too many saves this hour"));

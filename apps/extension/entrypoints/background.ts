@@ -125,15 +125,17 @@ async function setupRealtime() {
 
   startRealtimeSubscription(
     userId,
-    (summary) => {
-      browser.runtime
-        .sendMessage({
-          type: "SUMMARY_UPDATED",
-          summary,
-        } satisfies ExtensionMessage)
-        .catch(() => {
-          // No listeners — sidepanel not open, that's fine
-        });
+    {
+      onChange: (summary) => {
+        browser.runtime
+          .sendMessage({
+            type: "SUMMARY_UPDATED",
+            summary,
+          } satisfies ExtensionMessage)
+          .catch(() => {
+            // No listeners — sidepanel not open, that's fine
+          });
+      },
     },
     token,
   );

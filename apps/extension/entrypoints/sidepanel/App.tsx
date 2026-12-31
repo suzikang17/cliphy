@@ -42,6 +42,7 @@ import { LanguageSelector } from "./LanguageSelector";
 import { openCheckout } from "../../lib/checkout";
 import { get as storageGet, set as storageSet } from "../../lib/storage";
 import { startRealtimeSubscription, stopRealtimeSubscription } from "../../lib/supabase";
+import { applyLiveClip, isStale, mergeUpdate } from "../../lib/liveClips";
 import { useOpenTabsViewSignal } from "../../lib/tabs/openSignal";
 import { TabsView } from "../../components/tabs/TabsView";
 
@@ -135,54 +136,24 @@ export function App() {
       realtimeStarted.current = true;
       startRealtimeSubscription(
         userId,
-        (updated) => {
-          // Soft-deleted summaries: remove from list, don't re-add
-          if (updated.deletedAt) {
-            setSummaries((prev) => prev.filter((s) => s.id !== updated.id));
-            return;
-          }
+        {
+          // Deleted or archived, here or on another device.
+          onGone: (id) => setSummaries((prev) => prev.filter((s) => s.id !== id)),
+          onChange: (updated) => {
+            setSummaries((prev) => applyLiveClip(prev, updated));
+            // Keep the open clip in step.
+            setSelectedSummary((prev) =>
+              prev && prev.id === updated.id && !isStale(updated, prev)
+                ? mergeUpdate(prev, updated)
+                : prev,
+            );
 
-          const statusPriority: Record<string, number> = {
-            pending: 0,
-            processing: 1,
-            completed: 2,
-            failed: 2,
-          };
-          setSummaries((prev) => {
-            const idx = prev.findIndex((s) => s.id === updated.id);
-            if (idx >= 0) {
-              // Never downgrade status (realtime events can arrive out of order)
-              const current = prev[idx];
-              if ((statusPriority[updated.status] ?? 0) < (statusPriority[current.status] ?? 0)) {
-                return prev;
-              }
-              const next = [...prev];
-              // Realtime payloads can drop large columns — preserve existing data
-              next[idx] = {
-                ...current,
-                ...updated,
-                summaryJson: updated.summaryJson ?? current.summaryJson,
-              };
-              return next;
+            if (updated.status === "completed" || updated.status === "failed") {
+              getUsage()
+                .then((res) => setUsage(res.usage))
+                .catch(() => {});
             }
-            return [updated, ...prev];
-          });
-
-          // Keep detail view in sync
-          setSelectedSummary((prev) => {
-            if (!prev || prev.id !== updated.id) return prev;
-            if ((statusPriority[updated.status] ?? 0) < (statusPriority[prev.status] ?? 0)) {
-              return prev;
-            }
-            // Realtime payloads can drop large columns — preserve existing data
-            return { ...prev, ...updated, summaryJson: updated.summaryJson ?? prev.summaryJson };
-          });
-
-          if (updated.status === "completed" || updated.status === "failed") {
-            getUsage()
-              .then((res) => setUsage(res.usage))
-              .catch(() => {});
-          }
+          },
         },
         token,
       );

@@ -45,7 +45,8 @@ function hostOf(url: string): string {
  */
 export function PageCard() {
   const [tab, setTab] = useState<ActiveTab | null>(null);
-  const [state, setState] = useState<SaveState>({ kind: "idle" });
+  // The last save and the page it was for: another page gets a fresh button.
+  const [last, setLast] = useState<{ url: string; state: SaveState } | null>(null);
 
   useEffect(() => {
     const read = async () => {
@@ -69,13 +70,11 @@ export function PageCard() {
     };
   }, []);
 
-  // Another page: a fresh button.
-  const url = tab?.url;
-  useEffect(() => setState({ kind: "idle" }), [url]);
-
   if (!tab) return null;
+  const state: SaveState = last?.url === tab.url ? last.state : { kind: "idle" };
 
   async function save(page: ActiveTab) {
+    const setState = (next: SaveState) => setLast({ url: page.url, state: next });
     // Must be the first await: the permission prompt needs the click. Without
     // it the page is saved by its address and title only.
     const granted = await browser.permissions.request(CONTENT_PERMISSION).catch(() => false);
