@@ -6,6 +6,8 @@ on:
     paths:
       - "apps/mobile/**"
       - "packages/shared/**"
+  # By hand: to send again an update that failed.
+  workflow_dispatch:
 
 jobs:
   update:
@@ -28,5 +30,6 @@ jobs:
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
+          # Read in the shell, never pasted into it: a quote in a commit message would break the command.
           npx eas-cli@latest update --channel production --environment production \
-            --message "${{ github.event.head_commit.message }}" --non-interactive
+            --message "$(git log -1 --format=%s)" --non-interactive
