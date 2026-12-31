@@ -53,7 +53,17 @@ export interface AccountMap {
   ideas: MapIdea[];
   createdAt: string;
   readyAt: string | null;
+  /** Checked for new posts (ADR 0083). */
+  followed: boolean;
+  /** The last finished check; null before the first. */
+  checkedAt: string | null;
+  /** Found by checks since the creator was last opened. */
+  newCount: number;
 }
+
+/** How often followed creators are checked for new posts. */
+export const CREATOR_CHECKS = ["daily", "weekly", "off"] as const;
+export type CreatorChecks = (typeof CREATOR_CHECKS)[number];
 
 export interface MapItem {
   /** Tweet id or YouTube video id. */
@@ -74,6 +84,8 @@ export interface MapItem {
   clipId?: string;
   /** Whether that clip is saved to the Library. */
   saved?: boolean;
+  /** Found by a check since the creator was last opened. */
+  isNew?: true;
 }
 
 /** What starting a map would read and cost, before it starts. */

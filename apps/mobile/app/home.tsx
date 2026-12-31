@@ -6,6 +6,7 @@ import { Ionicons } from "@expo/vector-icons";
 import type { AccountMap, LibraryTopics, VideoDigestResponse } from "@cliphy/shared";
 import { neon } from "@cliphy/shared";
 import { getMaps, getTopics, getVideoDigest } from "../lib/api";
+import { newLabel } from "../lib/creatorChecks";
 import { oneEach } from "../lib/home";
 import { mapSettled } from "../lib/maps";
 import { peekStoredSession } from "../lib/storedSession";
@@ -203,11 +204,13 @@ export default function HomeScreen() {
 function Creator({ map }: { map: AccountMap }) {
   const router = useRouter();
   const name = map.name ?? map.handle;
+  const fresh = newLabel(map);
   return (
     <Face
       label={name.split(/\s+/)[0]}
       name={name}
-      note={map.status === "failed" ? "Error" : mapSettled(map) ? undefined : "Mapping…"}
+      note={map.status === "failed" ? "Error" : mapSettled(map) ? fresh : "Mapping…"}
+      fresh={!!fresh}
       onPress={() => router.push(`/maps/${map.id}`)}
       face={<Avatar name={map.name} handle={map.handle} url={map.avatarUrl} size={56} />}
     />
@@ -219,6 +222,7 @@ function Face({
   label,
   name,
   note,
+  fresh,
   dashed,
   face,
   onPress,
@@ -226,6 +230,8 @@ function Face({
   label?: string;
   name?: string;
   note?: string;
+  /** Something new from them: the ring and the note in the accent colour. */
+  fresh?: boolean;
   dashed?: boolean;
   face?: React.ReactNode;
   onPress?: () => void;
@@ -247,7 +253,7 @@ function Face({
           borderRadius: 32,
           borderWidth: 2,
           borderStyle: dashed ? "dashed" : "solid",
-          borderColor: dashed ? p.accentText : p.cardLine,
+          borderColor: dashed || fresh ? p.accentText : p.cardLine,
           backgroundColor: face ? undefined : p.tabOff,
           alignItems: "center",
           justifyContent: "center",
@@ -264,7 +270,12 @@ function Face({
       {note ? (
         <Text
           numberOfLines={1}
-          style={{ fontFamily: FONT, fontSize: 12, lineHeight: 16, color: p.muted }}
+          style={{
+            fontFamily: fresh ? BOLD : FONT,
+            fontSize: 12,
+            lineHeight: 16,
+            color: fresh ? p.accentText : p.muted,
+          }}
         >
           {note}
         </Text>

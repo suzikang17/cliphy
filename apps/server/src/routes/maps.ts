@@ -7,6 +7,7 @@ import { requirePro } from "../middleware/require-pro.js";
 import { supabase } from "../lib/supabase.js";
 import { jobs } from "../lib/jobs.js";
 import { apifyConfigured } from "../services/apify.js";
+import { checksOf, isDue } from "../services/creator-checks.js";
 import { askAccount, chatContext, renumberSources, restoreRefs } from "../services/map-ai.js";
 import {
   estimate,
@@ -21,13 +22,18 @@ export const mapRoutes = new Hono<AppEnv>();
 mapRoutes.use("*", authMiddleware);
 
 export const MAPS_PER_DAY = 5;
+/** Creators one person can follow: each check costs a little. */
+export const FOLLOW_MAX = 30;
+/** What a creator's page shows of what checks found. */
+const LATEST_DAYS = 14;
+const LATEST_MAX = 30;
 const DEFAULT_SCOPE: MapScope = { mode: "latest", count: 100 };
 const MAP_COLUMNS =
-  "id,platform,handle,name,avatar_url,url,scope,skip_replies,status,progress,error,item_count,duplicate_count,thesis,ideas,created_at,ready_at";
+  "id,platform,handle,name,avatar_url,url,scope,skip_replies,status,progress,error,item_count,duplicate_count,thesis,ideas,created_at,ready_at,followed,checked_at";
 
 /** An item, and whether its clip is saved. Never the clip itself: its transcript is long. */
 const ITEM_COLUMNS =
-  "item_id,kind,url,title,text,published_at,likes,views,duration_seconds,thumbnail_url,idea_key,clip_id,clip:clips(saved_at,deleted_at)";
+  "item_id,kind,url,title,text,published_at,likes,views,duration_seconds,thumbnail_url,idea_key,clip_id,unseen,clip:clips(saved_at,deleted_at)";
 
 export function toAccountMap(row: Record<string, unknown>): AccountMap {
   return {
@@ -48,6 +54,9 @@ export function toAccountMap(row: Record<string, unknown>): AccountMap {
     ideas: (row.ideas as AccountMap["ideas"]) ?? [],
     createdAt: row.created_at as string,
     readyAt: (row.ready_at as string | null) ?? null,
+    followed: Boolean(row.followed),
+    checkedAt: (row.checked_at as string | null) ?? null,
+    newCount: 0,
   };
 }
 
@@ -65,6 +74,7 @@ export function toMapItem(row: Record<string, unknown>): MapItem {
     durationSeconds: (row.duration_seconds as number | null) ?? null,
     thumbnailUrl: (row.thumbnail_url as string | null) ?? null,
     ideaKey: (row.idea_key as string | null) ?? null,
+    ...(row.unseen === true && { isNew: true as const }),
     ...(clip && !clip.deleted_at && { clipId: row.clip_id as string, saved: !!clip.saved_at }),
   };
 }
@@ -155,8 +165,26 @@ mapRoutes.get("/", async (c) => {
     .order("created_at", { ascending: false })
     .limit(100);
   if (error) return c.json({ error: "Failed to load maps" }, 500);
-  return c.json({ maps: (data ?? []).map(toAccountMap) });
+  const maps = (data ?? []).map(toAccountMap);
+  const fresh = await newCounts(maps.map((m) => m.id));
+  return c.json({ maps: maps.map((m) => ({ ...m, newCount: fresh.get(m.id) ?? 0 })) });
 });
+
+/** Map id → how many items checks found since it was last opened. */
+async function newCounts(ids: string[]): Promise<Map<string, number>> {
+  const counts = new Map<string, number>();
+  if (ids.length === 0) return counts;
+  // A failure here only leaves out the marks.
+  const { data } = await supabase
+    .from("account_map_items")
+    .select("map_id")
+    .in("map_id", ids)
+    .eq("unseen", true);
+  for (const r of (data ?? []) as { map_id: string }[]) {
+    counts.set(r.map_id, (counts.get(r.map_id) ?? 0) + 1);
+  }
+  return counts;
+}
 
 async function ownMap(userId: string, id: string) {
   const { data } = await supabase
@@ -181,7 +209,84 @@ mapRoutes.get("/:id", async (c) => {
       .in("item_id", ids);
     items = (data ?? []).map(toMapItem);
   }
-  return c.json({ map, items });
+  const [found, fresh, checks] = await Promise.all([
+    supabase
+      .from("account_map_items")
+      .select(ITEM_COLUMNS)
+      .eq("map_id", map.id)
+      .gte("found_at", new Date(Date.now() - LATEST_DAYS * 86_400_000).toISOString())
+      .order("published_at", { ascending: false, nullsFirst: false })
+      .limit(LATEST_MAX),
+    newCounts([map.id]),
+    checksOf(c.get("userId")),
+  ]);
+  return c.json({
+    map: { ...map, newCount: fresh.get(map.id) ?? 0 },
+    items,
+    latest: (found.data ?? []).map(toMapItem),
+    checks,
+  });
+});
+
+/** PATCH /:id { followed } — check this creator for new posts, or stop. */
+mapRoutes.patch("/:id", async (c) => {
+  const userId = c.get("userId");
+  const { followed } = await c.req
+    .json<{ followed?: unknown }>()
+    .catch(() => ({}) as { followed?: unknown });
+  if (typeof followed !== "boolean")
+    return c.json({ error: "followed must be true or false" }, 400);
+  if (followed) {
+    // Stopping is for anyone; each check spends a little, so following is Pro.
+    const refused = await requirePro(PRO_FEATURES.ACCOUNT_MAPS)(c, async () => {});
+    if (refused) return refused;
+    const { count } = await supabase
+      .from("account_maps")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .eq("followed", true);
+    if ((count ?? 0) >= FOLLOW_MAX) {
+      return c.json({ error: `You can follow ${FOLLOW_MAX} creators` }, 400);
+    }
+  }
+  const { data, error } = await supabase
+    .from("account_maps")
+    .update({ followed })
+    .eq("id", c.req.param("id"))
+    .eq("user_id", userId)
+    .select(MAP_COLUMNS)
+    .maybeSingle();
+  if (error) return c.json({ error: "Failed to change that" }, 500);
+  if (!data) return c.json({ error: "Map not found" }, 404);
+  const map = toAccountMap(data);
+  // What they posted since the map was made shows now, not tomorrow.
+  let checking = false;
+  if (
+    followed &&
+    map.status === "ready" &&
+    isDue(await checksOf(userId), map.checkedAt ?? map.readyAt)
+  ) {
+    try {
+      await jobs.send({ name: "creator/check.requested", data: { mapId: map.id, userId } });
+      checking = true;
+    } catch {
+      // The morning's check finds them.
+    }
+  }
+  return c.json({ map, checking });
+});
+
+/** POST /:id/seen — she has opened the creator: nothing is new any more. */
+mapRoutes.post("/:id/seen", async (c) => {
+  const map = await ownMap(c.get("userId"), c.req.param("id"));
+  if (!map) return c.json({ error: "Map not found" }, 404);
+  const { error } = await supabase
+    .from("account_map_items")
+    .update({ unseen: false })
+    .eq("map_id", map.id)
+    .eq("unseen", true);
+  if (error) return c.json({ error: "Failed to mark them seen" }, 500);
+  return c.json({ seen: true });
 });
 
 mapRoutes.get("/:id/ideas/:key", async (c) => {

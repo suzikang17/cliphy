@@ -274,6 +274,8 @@ export interface UserSettings {
   autoDiscoverPlaylists: boolean;
   /** Weekly digest of new uploads from channels the person saves from. */
   weeklyDigest: boolean;
+  /** How often followed creators are checked for new posts. */
+  creatorChecks: import("./maps.js").CreatorChecks;
 }
 
 /** One video in the weekly digest: summarized, not (yet) saved. */

@@ -63,7 +63,8 @@ const SOURCES: ReadonlySet<string> = new Set<SourceType>([
 //   ?limit=N     one page of N (with ?offset=); the answer adds nextOffset,
 //                null on the last page. Without limit: every clip, as before.
 //   ?category=X  only clips of that category
-//   ?source=X    only clips from there (a SourceType; anything else is ignored)
+//   ?source=X    only clips from there (a SourceType, or "reddit": its threads
+//                are web clips, and "web" leaves them out; anything else is ignored)
 //   ?unread=1    only clips not opened yet
 queueRoutes.get("/", async (c) => {
   const userId = c.get("userId");
@@ -76,7 +77,14 @@ queueRoutes.get("/", async (c) => {
   let query = libraryClips(CLIP_LIST_COLS).eq("user_id", userId).is("deleted_at", null);
   if (category) query = query.eq("category", category);
   const source = c.req.query("source");
-  if (source && SOURCES.has(source)) query = query.eq("source_type", source);
+  if (source === "reddit") {
+    query = query.eq("source_type", "web").eq("source_metadata->>kind", "reddit");
+  } else if (source && SOURCES.has(source)) {
+    query = query.eq("source_type", source);
+    if (source === "web") {
+      query = query.or("source_metadata->>kind.is.null,source_metadata->>kind.neq.reddit");
+    }
+  }
   if (c.req.query("unread") === "1") query = query.is("read_at", null).is("archived_at", null);
   query = query.order("saved_at", { ascending: false }).order("id", { ascending: false });
   // One more than the page, to know whether another follows.

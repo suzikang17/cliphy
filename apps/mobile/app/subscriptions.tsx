@@ -248,7 +248,7 @@ export default function SubscriptionsScreen() {
   if (loading) {
     return (
       <SafeAreaView edges={["top"]} className="flex-1 bg-white dark:bg-[#1e1e1e]">
-        <TopBar title="Following" />
+        <TopBar title="Channels and podcasts" />
         <View className="flex-1 items-center justify-center">
           <ActivityIndicator color={neon[600]} />
         </View>
@@ -261,7 +261,7 @@ export default function SubscriptionsScreen() {
 
   return (
     <SafeAreaView edges={["top"]} className="flex-1 bg-white dark:bg-[#1e1e1e]">
-      <TopBar title="Following" />
+      <TopBar title="Channels and podcasts" />
       <ScrollView
         className="flex-1"
         contentContainerStyle={{ padding: 24, paddingBottom: 48 }}

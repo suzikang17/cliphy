@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActionSheetIOS,
   Alert,
@@ -13,9 +13,10 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import type { AccountMap, MapIdea } from "@cliphy/shared";
+import type { AccountMap, CreatorChecks, MapIdea, MapItem } from "@cliphy/shared";
 import { neon } from "@cliphy/shared";
-import { deleteMap, getMap } from "../../lib/api";
+import { deleteMap, followCreator, getMap, markCreatorSeen } from "../../lib/api";
+import { checksLine } from "../../lib/creatorChecks";
 import { errorText } from "../../lib/errorText";
 import {
   itemNoun,
@@ -23,6 +24,7 @@ import {
   mapMetaLine,
   mapSettled,
   progressLine,
+  shortDate,
   splitIdeas,
 } from "../../lib/maps";
 import { usePoll } from "../../lib/usePoll";
@@ -34,13 +36,20 @@ import {
   BOLD,
   Bullet,
   FONT,
+  MEDIUM,
   PlatformIcon,
   QuietButton,
   Tap,
   TopBar,
   WorkingLine,
+  useOpenItem,
   usePalette,
 } from "../../components/mapsUi";
+
+/** How long a check started from here is waited for. */
+const CHECK_WAIT = 4 * 60_000;
+/** New posts shown before "Show all". */
+const LATEST_SHOWN = 3;
 
 /** One creator: what they say in a line, then their ideas, most talked about first. */
 export default function MapScreen() {
@@ -54,10 +63,25 @@ export default function MapScreen() {
   /** The idea opened in place. */
   const [open, setOpen] = useState<string | null>(null);
 
+  const [latest, setLatest] = useState<MapItem[]>([]);
+  const [checks, setChecks] = useState<CreatorChecks>();
+  /** When a check started from here: the page is read again until it ends. */
+  const [checking, setChecking] = useState<{ since: string | null; at: number } | null>(null);
+  /** New when this page was opened: still marked while it is open. */
+  const fresh = useRef(new Set<string>());
+
   const load = useCallback(async () => {
     try {
       const res = await getMap(id);
+      const found = res.latest ?? [];
+      for (const i of found) if (i.isNew) fresh.current.add(i.id);
       setMap(res.map);
+      setLatest(found.map((i) => (fresh.current.has(i.id) ? { ...i, isNew: true } : i)));
+      setChecks(res.checks);
+      setChecking((c) =>
+        c && (res.map.checkedAt !== c.since || Date.now() - c.at > CHECK_WAIT) ? null : c,
+      );
+      if (res.map.newCount) void markCreatorSeen(id).catch(() => {});
       setProblem(null);
     } catch (err) {
       setProblem(errorText(err));
@@ -71,7 +95,21 @@ export default function MapScreen() {
     void load();
   }, [load]);
 
-  usePoll(() => void load(), !!map && !mapSettled(map));
+  usePoll(() => void load(), (!!map && !mapSettled(map)) || !!checking);
+
+  async function toggleFollow() {
+    if (!map) return;
+    const before = map;
+    setMap({ ...map, followed: !map.followed });
+    try {
+      const res = await followCreator(id, !before.followed);
+      setMap(res.map);
+      setChecking(res.checking ? { since: before.checkedAt ?? null, at: Date.now() } : null);
+    } catch (err) {
+      setMap(before);
+      Alert.alert(errorText(err));
+    }
+  }
 
   function confirmDelete() {
     Alert.alert("Delete this creator's map?", undefined, [
@@ -189,6 +227,23 @@ export default function MapScreen() {
             <WorkingLine text={status} />
           ) : null}
 
+          {map.status === "ready" ? (
+            <View className="flex-row items-center" style={{ gap: 12 }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                {checking ? (
+                  <WorkingLine text="Looking for new posts…" />
+                ) : (
+                  <Text style={{ fontFamily: FONT, fontSize: 13, color: p.muted }}>
+                    {checksLine(map, checks)}
+                  </Text>
+                )}
+              </View>
+              <FollowButton on={!!map.followed} onPress={() => void toggleFollow()} />
+            </View>
+          ) : null}
+
+          {latest.length ? <Latest items={latest} map={map} /> : null}
+
           {map.thesis || main.length ? (
             <View>
               <SectionTitle>Main ideas</SectionTitle>
@@ -229,6 +284,103 @@ export default function MapScreen() {
       )}
       {map?.status === "ready" ? <AskBar id={map.id} name={map.name} handle={map.handle} /> : null}
     </SafeAreaView>
+  );
+}
+
+function FollowButton({ on, onPress }: { on: boolean; onPress: () => void }) {
+  const p = usePalette();
+  return (
+    <Tap
+      onPress={onPress}
+      hitSlop={4}
+      style={{
+        height: 36,
+        borderRadius: 18,
+        paddingHorizontal: 16,
+        justifyContent: "center",
+        backgroundColor: on ? p.lilac : neon[600],
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={on ? "Following" : "Follow"}
+      accessibilityState={{ selected: on }}
+    >
+      <Text style={{ fontFamily: BOLD, fontSize: 14, color: on ? p.lilacLabel : "#ffffff" }}>
+        {on ? "Following" : "Follow"}
+      </Text>
+    </Tap>
+  );
+}
+
+/** What checks found in the last two weeks, newest first; new ones have a dot. */
+function Latest({ items, map }: { items: MapItem[]; map: AccountMap }) {
+  const p = usePalette();
+  const openItem = useOpenItem();
+  const [all, setAll] = useState(false);
+  const titleOf = new Map(map.ideas.map((i) => [i.key, i.title]));
+  const shown = all ? items : items.slice(0, LATEST_SHOWN);
+  return (
+    <View>
+      <SectionTitle>{map.platform === "youtube" ? "New videos" : "New posts"}</SectionTitle>
+      <View style={{ marginTop: 4 }}>
+        {shown.map((item) => {
+          const about = [shortDate(item.publishedAt), titleOf.get(item.ideaKey ?? "")]
+            .filter(Boolean)
+            .join(" · ");
+          return (
+            <Tap
+              key={item.id}
+              onPress={() => openItem(item)}
+              className="flex-row"
+              style={{
+                gap: 10,
+                paddingVertical: 12,
+                borderBottomWidth: 1,
+                borderBottomColor: p.cardLine,
+              }}
+              accessibilityRole="link"
+              accessibilityLabel={`${item.title ?? item.text}, ${about}${item.isNew ? ", new" : ""}`}
+            >
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text
+                  numberOfLines={2}
+                  style={{ fontFamily: MEDIUM, fontSize: 15, lineHeight: 21, color: p.text }}
+                >
+                  {(item.title ?? item.text).replace(/\s+/g, " ")}
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  style={{ fontFamily: FONT, fontSize: 13, color: p.muted, marginTop: 2 }}
+                >
+                  {about}
+                </Text>
+              </View>
+              {item.isNew ? (
+                <View
+                  style={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: 4,
+                    marginTop: 7,
+                    backgroundColor: neon[600],
+                  }}
+                />
+              ) : null}
+            </Tap>
+          );
+        })}
+      </View>
+      {items.length > shown.length ? (
+        <Tap
+          onPress={() => setAll(true)}
+          style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}
+          accessibilityRole="button"
+        >
+          <Text style={{ fontFamily: BOLD, fontSize: 14, color: p.accentText }}>
+            Show all {items.length}
+          </Text>
+        </Tap>
+      ) : null}
+    </View>
   );
 }
 

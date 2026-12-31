@@ -1,6 +1,6 @@
 import { Hono } from "hono";
-import { SUMMARY_LANGUAGES } from "@cliphy/shared";
-import type { SummaryLanguageCode } from "@cliphy/shared";
+import { CREATOR_CHECKS, SUMMARY_LANGUAGES } from "@cliphy/shared";
+import type { CreatorChecks, SummaryLanguageCode } from "@cliphy/shared";
 import type { AppEnv } from "../env.js";
 import { authMiddleware } from "../middleware/auth.js";
 import { jobs } from "../lib/jobs.js";
@@ -16,7 +16,7 @@ settings.get("/", async (c) => {
 
   const { data } = await supabase
     .from("user_settings")
-    .select("summary_language, auto_discover_playlists, weekly_digest")
+    .select("summary_language, auto_discover_playlists, weekly_digest, creator_checks")
     .eq("user_id", userId)
     .single();
 
@@ -24,6 +24,7 @@ settings.get("/", async (c) => {
     summaryLanguage: (data?.summary_language as SummaryLanguageCode) ?? "en",
     autoDiscoverPlaylists: (data?.auto_discover_playlists as boolean) ?? true,
     weeklyDigest: (data?.weekly_digest as boolean) ?? false,
+    creatorChecks: (data?.creator_checks as CreatorChecks) ?? "daily",
   });
 });
 
@@ -34,6 +35,7 @@ settings.patch("/", async (c) => {
     summaryLanguage?: string;
     autoDiscoverPlaylists?: boolean;
     weeklyDigest?: boolean;
+    creatorChecks?: string;
   }>();
 
   const update: Record<string, unknown> = {};
@@ -59,6 +61,13 @@ settings.patch("/", async (c) => {
     update.weekly_digest = body.weeklyDigest;
   }
 
+  if (body.creatorChecks !== undefined) {
+    if (!(CREATOR_CHECKS as readonly string[]).includes(body.creatorChecks)) {
+      return c.json({ error: "creatorChecks must be daily, weekly or off" }, 400);
+    }
+    update.creator_checks = body.creatorChecks;
+  }
+
   if (Object.keys(update).length > 0) {
     const { error } = await supabase
       .from("user_settings")
@@ -81,7 +90,7 @@ settings.patch("/", async (c) => {
   // Return the effective settings after the update
   const { data } = await supabase
     .from("user_settings")
-    .select("summary_language, auto_discover_playlists, weekly_digest")
+    .select("summary_language, auto_discover_playlists, weekly_digest, creator_checks")
     .eq("user_id", userId)
     .single();
 
@@ -89,6 +98,7 @@ settings.patch("/", async (c) => {
     summaryLanguage: (data?.summary_language as SummaryLanguageCode) ?? "en",
     autoDiscoverPlaylists: (data?.auto_discover_playlists as boolean) ?? true,
     weeklyDigest: (data?.weekly_digest as boolean) ?? false,
+    creatorChecks: (data?.creator_checks as CreatorChecks) ?? "daily",
   });
 });
 

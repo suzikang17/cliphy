@@ -47,7 +47,7 @@
   ],
   // Every cron schedule a job uses (checked by jobs-crons.test.ts).
   "triggers": {
-    "crons": ["*/10 * * * *", "0 * * * *", "0 */6 * * *", "30 3 * * *", "0 15 * * SUN"],
+    "crons": ["*/10 * * * *", "0 * * * *", "0 */6 * * *", "30 3 * * *", "0 12 * * *", "0 15 * * SUN"],
   },
   "vars": {
     "NODE_ENV": "production",

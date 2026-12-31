@@ -16,6 +16,7 @@ import type {
   PodcastEpisode,
   PodcastFeedSettings,
   AccountMap,
+  CreatorChecks,
   MapChatMessage,
   MapIdea,
   MapItem,
@@ -391,7 +392,24 @@ export const getMaps = () => apiFetch<{ maps: AccountMap[] }>(API_ROUTES.MAPS.LI
 
 /** The map, and the startWith items of all its ideas. */
 export const getMap = (id: string) =>
-  apiFetch<{ map: AccountMap; items: MapItem[] }>(API_ROUTES.MAPS.ITEM(id));
+  apiFetch<{
+    map: AccountMap;
+    items: MapItem[];
+    /** What checks found lately, newest first. Missing from an older server. */
+    latest?: MapItem[];
+    checks?: CreatorChecks;
+  }>(API_ROUTES.MAPS.ITEM(id));
+
+/** Check a creator for new posts, or stop. `checking`: one check has started now. */
+export const followCreator = (id: string, followed: boolean) =>
+  apiFetch<{ map: AccountMap; checking?: boolean }>(API_ROUTES.MAPS.ITEM(id), {
+    method: "PATCH",
+    body: JSON.stringify({ followed }),
+  });
+
+/** The creator was opened: nothing from them is new any more. */
+export const markCreatorSeen = (id: string) =>
+  apiFetch<{ seen: boolean }>(API_ROUTES.MAPS.SEEN(id), { method: "POST" });
 
 /** One idea, and all its items, best first. */
 export const getMapIdea = (id: string, key: string) =>

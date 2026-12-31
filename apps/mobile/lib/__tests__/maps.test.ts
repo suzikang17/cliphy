@@ -43,6 +43,9 @@ function map(over: Partial<AccountMap> = {}): AccountMap {
     ideas: [],
     createdAt: "2026-12-29T10:00:00Z",
     readyAt: "2026-12-29T10:05:00Z",
+    followed: false,
+    checkedAt: null,
+    newCount: 0,
     ...over,
   };
 }

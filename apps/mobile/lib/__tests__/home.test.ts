@@ -69,6 +69,7 @@ describe("clipQuery", () => {
     expect(clipQuery("unread")).toEqual({ unread: true });
     expect(clipQuery("x")).toEqual({ source: "tweet" });
     expect(clipQuery("articles")).toEqual({ source: "web" });
+    expect(clipQuery("reddit")).toEqual({ source: "reddit" });
     expect(clipQuery("idea")).toEqual({ category: "idea" });
   });
 });

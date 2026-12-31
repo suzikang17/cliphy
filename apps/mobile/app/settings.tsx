@@ -9,18 +9,40 @@ import { forgetShareSheet } from "../lib/shareSheet";
 import { clearLibraryCache } from "../lib/libraryCache";
 import { clearRecent } from "../lib/recentSearches";
 import { supabase } from "../lib/supabase";
-import { getUsage, createPortal } from "../lib/api";
+import { createPortal, getSettings, getUsage, updateSettings } from "../lib/api";
+import { errorText } from "../lib/errorText";
 import { brutalShadowSm } from "../lib/theme";
-import { BOLD, TopBar } from "../components/mapsUi";
+import { Chip } from "../components/ClipRow";
+import { BOLD, TopBar, usePalette } from "../components/mapsUi";
 import { UpgradePrompt } from "../components/UpgradePrompt";
 import { UsageBar } from "../components/UsageBar";
-import type { UsageInfo } from "@cliphy/shared";
+import type { CreatorChecks, UsageInfo } from "@cliphy/shared";
+
+const CHECKS: { key: CreatorChecks; label: string }[] = [
+  { key: "daily", label: "Daily" },
+  { key: "weekly", label: "Weekly" },
+  { key: "off", label: "Off" },
+];
 
 export default function SettingsScreen() {
   const [email, setEmail] = useState("");
   const [usage, setUsage] = useState<UsageInfo | null>(null);
   const plan = usage?.plan ?? "free";
   const router = useRouter();
+  const p = usePalette();
+  /** Null until read, and with a server that has no such setting yet. */
+  const [checks, setChecks] = useState<CreatorChecks | null>(null);
+
+  async function changeChecks(next: CreatorChecks) {
+    const before = checks;
+    setChecks(next);
+    try {
+      await updateSettings({ creatorChecks: next });
+    } catch (err) {
+      setChecks(before);
+      Alert.alert(errorText(err));
+    }
+  }
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -28,6 +50,9 @@ export default function SettingsScreen() {
     });
     getUsage()
       .then((res) => setUsage(res.usage))
+      .catch(() => {});
+    getSettings()
+      .then((s) => setChecks(s.creatorChecks ?? null))
       .catch(() => {});
   }, []);
 
@@ -108,15 +133,43 @@ export default function SettingsScreen() {
           </Pressable>
         )}
 
+        {checks && plan === "pro" ? (
+          <View style={{ gap: 10, marginBottom: 24 }}>
+            <Text style={{ fontFamily: BOLD, fontSize: 16, color: p.text }}>
+              Check creators for new posts
+            </Text>
+            <View className="flex-row" style={{ gap: 8 }}>
+              {CHECKS.map(({ key, label }) => (
+                <Chip
+                  key={key}
+                  label={label}
+                  selected={checks === key}
+                  onPress={() => void changeChecks(key)}
+                >
+                  <Text
+                    style={{
+                      fontFamily: BOLD,
+                      fontSize: 14,
+                      color: checks === key ? "#ffffff" : p.lilacLabel,
+                    }}
+                  >
+                    {label}
+                  </Text>
+                </Chip>
+              ))}
+            </View>
+          </View>
+        ) : null}
+
         <Pressable
           onPress={() => router.push("/subscriptions")}
           className="px-4 py-3.5 border-2 border-black dark:border-[#505050] rounded-lg bg-[#f9fafb] dark:bg-[#282828] items-center mb-6"
           style={brutalShadowSm()}
           accessibilityRole="button"
-          accessibilityLabel="Following"
+          accessibilityLabel="Channels and podcasts"
         >
           <Text className="text-base text-[#111827] dark:text-white" style={{ fontFamily: BOLD }}>
-            Following
+            Channels and podcasts
           </Text>
         </Pressable>
 

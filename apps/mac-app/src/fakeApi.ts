@@ -175,16 +175,67 @@ const accountMap = (id: string, name: string, handle: string, over: object = {})
   ],
   createdAt: day(-1),
   readyAt: day(-1),
+  followed: false,
+  checkedAt: null,
+  newCount: 0,
   ...over,
 });
 const maps = [
-  accountMap("map-1", "Maren Holt", "marenholt"),
+  accountMap("map-1", "Maren Holt", "marenholt", {
+    followed: true,
+    checkedAt: day(0),
+    newCount: 2,
+  }),
   accountMap("map-2", "Alder House", "alderhouse", {
     status: "fetching",
     progress: "Reading threads, 0 of 64 posts",
     ideas: [],
     thesis: null,
   }),
+];
+
+const latestPost = (
+  id: string,
+  text: string,
+  at: number,
+  ideaKey: string | null,
+  isNew = false,
+) => ({
+  id,
+  kind: "tweet",
+  url: `https://x.com/marenholt/status/${id}`,
+  title: null,
+  text,
+  publishedAt: day(at),
+  likes: 210,
+  views: null,
+  durationSeconds: null,
+  thumbnailUrl: null,
+  ideaKey,
+  ...(isNew && { isNew: true }),
+});
+const latestPosts = [
+  latestPost(
+    "n1",
+    "We dropped four services this year. Enquiries went up, because people could finally say what we do in one breath.",
+    0,
+    "i1",
+    true,
+  ),
+  latestPost(
+    "n2",
+    "Put the number on the page. The people it scares off were never going to book.",
+    0,
+    "i2",
+    true,
+  ),
+  latestPost("n3", "New studio, same door colour.", -2, "i3"),
+  latestPost(
+    "n4",
+    "A question I ask before every yes: would I be glad to do this ten times?",
+    -3,
+    null,
+  ),
 ];
 
 const topic = (key: string, title: string, clipCount: number) => ({
@@ -309,7 +360,11 @@ const ROUTES: [RegExp, unknown][] = [
       ],
     },
   ],
-  [/^\/api\/maps\/[^/]+$/, { map: maps[0], items: [] }],
+  [/^\/api\/maps\/[^/]+\/seen$/, { seen: true }],
+  [
+    /^\/api\/maps\/[^/]+$/,
+    { map: maps[0], items: [], latest: latestPosts, checks: "daily", checking: false },
+  ],
   [/^\/api\/summaries$/, { summaries: library }],
   [/^\/api\/summaries\/clip-new$/, { summary: library.find((c) => c.id === "clip-new") }],
   [/^\/api\/summaries\/clip-reddit$/, { summary: redditThread }],
@@ -319,7 +374,7 @@ const ROUTES: [RegExp, unknown][] = [
   [/^\/api\/subscriptions$/, { subscriptions: [] }],
   [/^\/api\/podcasts\/feeds$/, { feeds: [] }],
   [/^\/api\/keys$/, { keys: [] }],
-  [/^\/api\/settings$/, { settings: {} }],
+  [/^\/api\/settings$/, { summaryLanguage: "en", creatorChecks: "daily" }],
 ];
 
 /** Stands in for Cliphy: answers reads with the data above and accepts every write. */

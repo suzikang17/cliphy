@@ -5,6 +5,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import type { AccountMap } from "@cliphy/shared";
 import { neon } from "@cliphy/shared";
 import { getMaps } from "../lib/api";
+import { newLabel } from "../lib/creatorChecks";
 import { errorText } from "../lib/errorText";
 import { mapCountLabel, mapSettled, needsPro, progressLine } from "../lib/maps";
 import { usePoll } from "../lib/usePoll";
@@ -102,12 +103,13 @@ export function MapsList({ onScroll }: Pick<ScrollViewProps, "onScroll">) {
       ) : null}
       {maps?.map((map) => {
         const status = progressLine(map);
+        const fresh = newLabel(map);
         const ideas = map.ideas.filter((i) => !i.aside).length;
         return (
           <Card
             key={map.id}
             onPress={() => router.push(`/maps/${map.id}` as never)}
-            accessibilityLabel={map.name ?? map.handle}
+            accessibilityLabel={[map.name ?? map.handle, fresh].filter(Boolean).join(", ")}
             style={{ padding: 12 }}
           >
             <View className="flex-row items-center" style={{ gap: 12 }}>
@@ -131,6 +133,9 @@ export function MapsList({ onScroll }: Pick<ScrollViewProps, "onScroll">) {
                   numberOfLines={2}
                   style={{ fontFamily: FONT, fontSize: 13, color: p.muted, marginTop: 2 }}
                 >
+                  {fresh && !status ? (
+                    <Text style={{ fontFamily: BOLD, color: p.accentText }}>{fresh} · </Text>
+                  ) : null}
                   {status ?? `${ideas} ${ideas === 1 ? "idea" : "ideas"} · ${mapCountLabel(map)}`}
                 </Text>
               </View>

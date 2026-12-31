@@ -39,6 +39,7 @@ import { pairRoutes } from "./routes/pair.js";
 import { mapRoutes } from "./routes/maps.js";
 import { topicRoutes } from "./routes/topics.js";
 import { buildMap } from "./functions/build-map.js";
+import { checkCreator, checkCreatorsCron } from "./functions/check-creators.js";
 import { libraryTopics } from "./functions/library-topics.js";
 import { purgeTrailCron } from "./functions/purge-trail.js";
 import { pollPodcastFeedsCron, processPodcastFeedPoll } from "./functions/pollPodcastFeeds.js";
@@ -110,6 +111,8 @@ export const ALL_JOBS = [
   buildDigest,
   purgeTrailCron,
   buildMap,
+  checkCreatorsCron,
+  checkCreator,
   libraryTopics,
 ];
 

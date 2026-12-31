@@ -59,19 +59,22 @@ export type ClipFilter =
   | "unread"
   | "youtube"
   | "x"
+  | "reddit"
   | "articles"
   | "podcasts"
   | ClipCategory;
 
 export interface ClipQuery {
-  source?: SourceType;
+  /** "reddit": its threads, which are web clips. */
+  source?: SourceType | "reddit";
   unread?: true;
   category?: ClipCategory;
 }
 
-const SOURCE: Partial<Record<ClipFilter, SourceType>> = {
+const SOURCE: Partial<Record<ClipFilter, SourceType | "reddit">> = {
   youtube: "youtube",
   x: "tweet",
+  reddit: "reddit",
   articles: "web",
   podcasts: "podcast",
 };

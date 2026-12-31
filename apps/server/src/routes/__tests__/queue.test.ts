@@ -607,6 +607,24 @@ describe("Queue", () => {
       expect(chain.eq).not.toHaveBeenCalledWith("source_type", expect.anything());
     });
 
+    it("?source=reddit finds the threads, and web leaves them out", async () => {
+      const chain = mockChain({ data: pageRows(3) });
+      chain.or = vi.fn().mockReturnValue(chain);
+      supabaseMock = {
+        from: vi.fn().mockReturnValue(chain),
+        rpc: vi.fn(),
+      } as unknown as ReturnType<typeof mockChain>;
+      const app = await createApp();
+      await app.request("/queue?limit=30&source=reddit");
+      expect(chain.eq).toHaveBeenCalledWith("source_type", "web");
+      expect(chain.eq).toHaveBeenCalledWith("source_metadata->>kind", "reddit");
+      expect(chain.or).not.toHaveBeenCalled();
+      await app.request("/queue?limit=30&source=web");
+      expect(chain.or).toHaveBeenCalledWith(
+        "source_metadata->>kind.is.null,source_metadata->>kind.neq.reddit",
+      );
+    });
+
     it("GET /queue/counts says how many clips there are, and how many wait unread", async () => {
       const chain = mockChain({ count: 12 });
       supabaseMock = {

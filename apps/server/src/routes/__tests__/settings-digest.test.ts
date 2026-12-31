@@ -58,3 +58,20 @@ describe("PATCH /settings weeklyDigest", () => {
     expect(await res.json()).toMatchObject({ weeklyDigest: false, autoDiscoverPlaylists: true });
   });
 });
+
+describe("creatorChecks", () => {
+  it("is daily for someone who never set it, and takes weekly or off", async () => {
+    db = makeDb(() => ({ data: null }));
+    expect(await (await app().request("/settings")).json()).toMatchObject({
+      creatorChecks: "daily",
+    });
+    db = makeDb(() => ({ data: { creator_checks: "weekly" } }));
+    expect(await (await patch({ creatorChecks: "weekly" })).json()).toMatchObject({
+      creatorChecks: "weekly",
+    });
+    expect(db.written("user_settings", "upsert")).toEqual([
+      { user_id: "test-user-id", creator_checks: "weekly" },
+    ]);
+    expect((await patch({ creatorChecks: "hourly" })).status).toBe(400);
+  });
+});

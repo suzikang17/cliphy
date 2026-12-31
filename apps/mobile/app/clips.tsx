@@ -20,6 +20,7 @@ const FILTERS: { key: ClipFilter; label: string }[] = [
   { key: "unread", label: "Unread" },
   { key: "youtube", label: "YouTube" },
   { key: "x", label: "X" },
+  { key: "reddit", label: "Reddit" },
   { key: "articles", label: "Articles" },
   { key: "podcasts", label: "Podcasts" },
   { key: "idea", label: "Ideas" },
@@ -88,9 +89,10 @@ export default function ClipsScreen() {
             const text = key === "unread" && counts?.unread ? `${label} ${counts.unread}` : label;
             return (
               <Chip key={key} label={text} selected={on} onPress={() => clips.setFilter(key)}>
-                {key === "youtube" || key === "x" ? (
+                {key === "youtube" || key === "x" || key === "reddit" ? (
                   <SourceIcon
-                    source={key === "x" ? "tweet" : "youtube"}
+                    source={key === "x" ? "tweet" : key === "reddit" ? "web" : "youtube"}
+                    reddit={key === "reddit"}
                     size={20}
                     color={on ? "#ffffff" : undefined}
                   />

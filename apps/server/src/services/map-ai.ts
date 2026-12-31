@@ -1,6 +1,7 @@
 import { cut } from "../lib/cut.js";
 import Anthropic from "@anthropic-ai/sdk";
 import type { LibraryTopic, MapIdea } from "@cliphy/shared";
+import { parsePlacement } from "./map-placement.js";
 
 /**
  * Claude's part in maps and topics (ADR 0078): a short note on each video,
@@ -244,6 +245,56 @@ export async function groupAccount(
   const grouping = parseMapGrouping(raw, items.length);
   if (!grouping) throw new Error("Claude's map could not be read");
   return grouping;
+}
+
+// ── New posts of a mapped account ───────────────────────────────────────
+
+const PLACE_SYSTEM = `A creator's posts have been grouped into ideas. You get those ideas, each with its key, and some new posts or videos by the same creator, each marked [n].
+For every new item, give the key of the one idea it belongs to: the idea it argues, teaches or is an example of. Give "none" when it belongs to none of them; don't force a fit.`;
+
+/** Which idea each new item belongs to, by its ref. Items that fit none are left out. */
+export async function placeItems(
+  name: string,
+  kind: "posts" | "videos",
+  ideas: Pick<MapIdea, "key" | "title" | "point">[],
+  items: GroupInput[],
+): Promise<Map<number, string>> {
+  const keys = ideas.map((i) => i.key);
+  const schema = {
+    type: "object",
+    additionalProperties: false,
+    required: ["items"],
+    properties: {
+      items: {
+        type: "array",
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["item", "idea"],
+          properties: {
+            item: { type: "integer" },
+            idea: { type: "string", enum: [...keys, "none"] },
+          },
+        },
+      },
+    },
+  };
+  const raw = await ask(
+    {
+      model: NOTE_MODEL,
+      max_tokens: 8000,
+      system: PLACE_SYSTEM,
+      output_config: { effort: "low", ...jsonFormat(schema) },
+      messages: [
+        {
+          role: "user",
+          content: `Ideas:\n${ideas.map((i) => `${i.key}: ${i.title}. ${i.point}`).join("\n")}\n\nNew ${mapRequest(name, kind, items)}`,
+        },
+      ],
+    },
+    false,
+  );
+  return parsePlacement(raw, items.length, new Set(keys));
 }
 
 // ── A person's own clips ────────────────────────────────────────────────
