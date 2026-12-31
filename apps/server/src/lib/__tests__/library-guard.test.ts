@@ -28,6 +28,7 @@ const ALLOWED: Record<string, string> = {
   "routes/topics.ts": "inserts a plan",
   "services/auto-tag.ts": "one clip by id",
   "services/imageClip.ts": "inserts a clip",
+  "services/map-clips.ts": "a map's clips, saved or not",
   "services/pin-page.ts": "inserts a clip",
   "services/quick-save.ts": "inserts a clip",
   "services/read-in-full.ts": "one clip by id",
@@ -40,6 +41,7 @@ const ALLOWED: Record<string, string> = {
 const READS_UNSAVED: Record<string, string> = {
   "functions/extract-clip.ts": "the sweep: a post left waiting, whoever holds it",
   "functions/summarize-video.ts": "any clip of the same video, for its transcript",
+  "services/map-clips.ts": "finding the clip of a map's item, saved or not, and transcripts",
   "routes/notes.ts": "the day's note, found by its date",
 };
 

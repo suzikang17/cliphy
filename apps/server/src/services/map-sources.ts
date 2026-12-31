@@ -331,6 +331,8 @@ export interface ScrapedTranscript {
   url?: string;
   video_id?: string;
   non_timestamped?: string;
+  /** Its lines, times in seconds. From the actor's docs: check before use. */
+  timestamped?: { text: string; start: number; duration?: number }[];
   title?: string;
   description?: string;
 }
