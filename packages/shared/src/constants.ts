@@ -156,6 +156,10 @@ export const API_ROUTES = {
     ARCHIVE: (id: string) => `/api/summaries/${id}/archive`,
     UNARCHIVE: (id: string) => `/api/summaries/${id}/unarchive`,
     READ: (id: string) => `/api/summaries/${id}/read`,
+    /** POST: put a map's clip in the Library. */
+    SAVE: (id: string) => `/api/summaries/${id}/save`,
+    /** POST: summarize a map's clip, the first time it is opened. */
+    FULL: (id: string) => `/api/summaries/${id}/full`,
     UNREAD: (id: string) => `/api/summaries/${id}/unread`,
     ENRICH: (id: string) => `/api/summaries/${id}/enrich`,
     AUTO_TAG: (id: string) => `/api/summaries/${id}/auto-tag`,

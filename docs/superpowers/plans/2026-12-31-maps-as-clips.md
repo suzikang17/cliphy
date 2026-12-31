@@ -48,7 +48,7 @@
 
 **Files:** create `apps/server/src/lib/library.ts`, `apps/server/src/lib/__tests__/library-guard.test.ts`; modify `lib/mappers.ts` and every Library-type read the spec names.
 
-**Produces:** `libraryClips(columns?: string, options?: { count?: "exact"; head?: boolean })`: `supabase.from("clips").select(columns, options).not("saved_at", "is", null)`. `toClip` answers `createdAt: saved_at ?? created_at` and `savedAt?: string`.
+**Produces:** `libraryClips(columns?: string, options?: { count?: "exact"; head?: boolean })`: `supabase.from("clips").select(columns, options).not("saved_at", "is", null)`. `toClip` answers `createdAt: saved_at ?? created_at` `savedAt?: string`, and `unsaved: true` when `saved_at` is null.
 
 - [ ] Write the guard test: every non-test file under `src` containing `from("clips")` is in `ALLOWED: Record<string, string>` (path → reason). It fails, listing the files.
 - [ ] Move lists, counts, searches and tag reads to `libraryClips`; order by, page by and apply the free plan's seven days to `saved_at`. By-id reads and writes stay, on the allowlist.
@@ -72,11 +72,11 @@
 
 **Files:** modify `functions/summarize-video.ts`, `functions/embed-clip.ts`, `functions/extract-clip.ts`, `routes/summaries.ts`; create `services/read-in-full.ts`; tests beside each.
 
-**Produces:** `readInFull(row: ClipRow): Promise<"started" | "running" | "done">`, and `POST /summaries/:id/read` → `{ summary }`. A video goes to `pending` and sends `video/summarize.requested` with `counted: false`; a post sends `clip/extract.requested` with `keep: true`.
+**Produces:** `readInFull(row: ClipRow): Promise<"started" | "running" | "done">`, and `POST /summaries/:id/full` → `{ summary }`. A video goes to `pending` and sends `video/summarize.requested` with `counted: false`; a post sends `clip/extract.requested` with `keep: true`.
 
 - [ ] Tests for `summarize-video`: the lookup filters on `youtube_video_id` (assert the column name) and the same `transcript_language`; the clip's own transcript is used first; a reused transcript fills only empty title, channel and length; `counted: false` never calls `decrement_monthly_count`, and an event without it still does; an unsaved clip is summarized with no tags and no embedding event.
 - [ ] Tests for posts: with `keep: true` a failed read leaves the content and `completed`; an unsaved post gets a summary, no tags, no embedding.
-- [ ] Tests for `/read`: with a summary it starts nothing; two calls at once start one job (update guarded on `status = 'completed'` and no summary).
+- [ ] Tests for `/full`: with a summary it starts nothing; two calls at once start one job (update guarded on `status = 'completed'` and no summary).
 - [ ] Implement, run, commit.
 
 ### Task 5: Building a map writes clips
@@ -108,7 +108,7 @@
 **Produces:** `itemTarget(item: MapItem): { clip: string } | { url: string }`; `libraryChange(payload): "remove" | "refetch" | "ignore"`; `saveClip(id)`, `readClip(id)`.
 
 - [ ] Tests: `itemTarget` prefers the clip; `libraryChange` ignores an insert or update whose `saved_at` is null unless the clip is on screen.
-- [ ] Items open `/summary/<clipId>?note=<map id>`, the note read from the map's item. An unsaved clip asks `/read` on opening when it has no summary, polls while it runs, shows Save, and hides archive, unread, delete and tags. The Library groups refetches within 1 second.
+- [ ] Items open `/summary/<clipId>?note=<map id>`, the note read from the map's item. An unsaved clip asks `/full` on opening when it has no summary, polls while it runs, shows Save, and hides archive, unread, delete and tags. The Library groups refetches within 1 second.
 - [ ] Typecheck and run the phone's tests. Commit.
 
 ### Task 8: Release
