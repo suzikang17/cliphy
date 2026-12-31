@@ -141,6 +141,8 @@ export interface Summary {
   userNotes?: string;
   enrichmentTier?: EnrichmentTier;
   archivedAt?: string;
+  /** When it was saved to the Library. Missing: only a map holds it (ADR 0080). */
+  savedAt?: string;
   /** When it was opened or marked done; unread clips sit in the Inbox. */
   readAt?: string;
   deletedAt?: string;

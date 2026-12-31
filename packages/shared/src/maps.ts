@@ -70,6 +70,10 @@ export interface MapItem {
   durationSeconds: number | null;
   thumbnailUrl: string | null;
   ideaKey: string | null;
+  /** Its clip, to open on the clip page. Missing on maps made before items were clips. */
+  clipId?: string;
+  /** Whether that clip is saved to the Library. */
+  saved?: boolean;
 }
 
 /** What starting a map would read and cost, before it starts. */
