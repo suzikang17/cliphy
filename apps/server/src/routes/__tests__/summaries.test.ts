@@ -226,6 +226,7 @@ describe("Summaries", () => {
     });
 
     it("soft-deletes a summary", async () => {
+      fromResults.push(mockChain({ data: [] })); // no map links it
       fromResults.push(mockChain({ data: { id: "sum-1" } }));
 
       const app = await createApp();
@@ -238,6 +239,7 @@ describe("Summaries", () => {
     });
 
     it("returns 404 for non-existent or already deleted summary", async () => {
+      fromResults.push(mockChain({ data: [] })); // no map links it
       fromResults.push(mockChain({ data: null, error: { message: "not found" } }));
 
       const app = await createApp();

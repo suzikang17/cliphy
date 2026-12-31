@@ -25,6 +25,10 @@ const DEFAULT_SCOPE: MapScope = { mode: "latest", count: 100 };
 const MAP_COLUMNS =
   "id,platform,handle,name,avatar_url,url,scope,skip_replies,status,progress,error,item_count,duplicate_count,thesis,ideas,created_at,ready_at";
 
+/** An item, and whether its clip is saved. Never the clip itself: its transcript is long. */
+const ITEM_COLUMNS =
+  "item_id,kind,url,title,text,published_at,likes,views,duration_seconds,thumbnail_url,idea_key,clip_id,clip:clips(saved_at,deleted_at)";
+
 export function toAccountMap(row: Record<string, unknown>): AccountMap {
   return {
     id: row.id as string,
@@ -48,6 +52,7 @@ export function toAccountMap(row: Record<string, unknown>): AccountMap {
 }
 
 export function toMapItem(row: Record<string, unknown>): MapItem {
+  const clip = row.clip as { saved_at: string | null; deleted_at: string | null } | null;
   return {
     id: row.item_id as string,
     kind: row.kind as MapItem["kind"],
@@ -60,6 +65,7 @@ export function toMapItem(row: Record<string, unknown>): MapItem {
     durationSeconds: (row.duration_seconds as number | null) ?? null,
     thumbnailUrl: (row.thumbnail_url as string | null) ?? null,
     ideaKey: (row.idea_key as string | null) ?? null,
+    ...(clip && !clip.deleted_at && { clipId: row.clip_id as string, saved: !!clip.saved_at }),
   };
 }
 
@@ -170,7 +176,7 @@ mapRoutes.get("/:id", async (c) => {
   if (ids.length) {
     const { data } = await supabase
       .from("account_map_items")
-      .select("*")
+      .select(ITEM_COLUMNS)
       .eq("map_id", map.id)
       .in("item_id", ids);
     items = (data ?? []).map(toMapItem);
@@ -185,7 +191,7 @@ mapRoutes.get("/:id/ideas/:key", async (c) => {
   if (!idea) return c.json({ error: "Idea not found" }, 404);
   const { data, error } = await supabase
     .from("account_map_items")
-    .select("*")
+    .select(ITEM_COLUMNS)
     .eq("map_id", map.id)
     .eq("idea_key", idea.key);
   if (error) return c.json({ error: "Failed to load the idea" }, 500);
@@ -193,14 +199,13 @@ mapRoutes.get("/:id/ideas/:key", async (c) => {
 });
 
 mapRoutes.delete("/:id", async (c) => {
-  const { data, error } = await supabase
-    .from("account_maps")
-    .delete()
-    .eq("id", c.req.param("id"))
-    .eq("user_id", c.get("userId"))
-    .select("id");
+  // With the clips nobody saved and no other map links.
+  const { data: deleted, error } = await supabase.rpc("delete_account_map", {
+    p_user_id: c.get("userId"),
+    p_map_id: c.req.param("id"),
+  });
   if (error) return c.json({ error: "Failed to delete the map" }, 500);
-  if (!data?.length) return c.json({ error: "Map not found" }, 404);
+  if (!deleted) return c.json({ error: "Map not found" }, 404);
   return c.json({ deleted: true });
 });
 
@@ -228,7 +233,7 @@ async function itemsById(mapId: string, ids: string[]): Promise<MapItem[]> {
   if (ids.length === 0) return [];
   const { data } = await supabase
     .from("account_map_items")
-    .select("*")
+    .select(ITEM_COLUMNS)
     .eq("map_id", mapId)
     .in("item_id", [...new Set(ids)]);
   return (data ?? []).map(toMapItem);

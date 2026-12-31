@@ -25,6 +25,7 @@ import { requirePro } from "../middleware/require-pro.js";
 import { APIConnectionError, APIError } from "@anthropic-ai/sdk";
 import { chatWithVideo } from "../services/chat.js";
 import { readInFull, nowReading, type ClipRow } from "../services/read-in-full.js";
+import { giveBackToMap } from "../services/remove-clip.js";
 import { afterSave } from "../services/save-clip.js";
 import { translateSummaryJson } from "../services/translator.js";
 
@@ -813,6 +814,8 @@ summaryRoutes.get("/:id", async (c) => {
 summaryRoutes.delete("/:id", async (c) => {
   const userId = c.get("userId");
   const id = c.req.param("id");
+
+  if (await giveBackToMap(userId, id)) return c.json({ deleted: true, id });
 
   const { data, error } = await supabase
     .from("clips")

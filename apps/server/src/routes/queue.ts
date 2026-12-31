@@ -10,6 +10,7 @@ import { toSummary } from "../lib/mappers.js";
 import type { Summary } from "@cliphy/shared";
 import { enqueueVideo } from "../services/enqueue-video.js";
 import { nowReading, readInFull, type ClipRow } from "../services/read-in-full.js";
+import { giveBackToMap } from "../services/remove-clip.js";
 import { promote } from "../services/save-clip.js";
 import { resolveClipImages } from "../lib/storage.js";
 
@@ -428,6 +429,8 @@ queueRoutes.delete("/:id", async (c) => {
   if (row.status === "processing") {
     return c.json({ error: "Cannot delete an item that is currently processing" }, 409);
   }
+
+  if (await giveBackToMap(userId, id)) return c.json({ deleted: true });
 
   const { error: deleteError } = await supabase
     .from("clips")

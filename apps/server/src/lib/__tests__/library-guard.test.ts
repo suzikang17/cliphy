@@ -20,6 +20,7 @@ const ALLOWED: Record<string, string> = {
   "lib/library.ts": "the helper itself",
   "routes/admin/summaries.tsx": "one clip by id",
   "routes/clips.ts": "one clip by id; inserts",
+  "routes/maps.ts": "embeds whether an item's clip is saved",
   "routes/notes.ts": "notes, which no map holds; inserts",
   "routes/pins.ts": "embeds a pin's clip, and leaves out one that is unsaved",
   "routes/queue.ts": "one clip by id; inserts",
@@ -33,6 +34,7 @@ const ALLOWED: Record<string, string> = {
   "services/quick-save.ts": "inserts a clip",
   "services/read-in-full.ts": "one clip by id",
   "services/related.ts": "one clip by id",
+  "services/remove-clip.ts": "one clip by id, and the unsaved one of the same video",
   "services/save-clip.ts": "one clip by id",
   "services/subscriptions.ts": "inserts a clip",
 };
@@ -41,6 +43,7 @@ const ALLOWED: Record<string, string> = {
 const READS_UNSAVED: Record<string, string> = {
   "functions/extract-clip.ts": "the sweep: a post left waiting, whoever holds it",
   "functions/summarize-video.ts": "any clip of the same video, for its transcript",
+  "services/remove-clip.ts": "the unsaved clip of the same video or post",
   "services/map-clips.ts": "finding the clip of a map's item, saved or not, and transcripts",
   "routes/notes.ts": "the day's note, found by its date",
 };
