@@ -60,3 +60,6 @@ the Atlas backlog page, or ask the agent) when it gets an owner, a link, or a pl
 - [ ] Voice notes: set `DEEPGRAM_API_KEY` in Vercel (owner); nothing is transcribed until then. Then try a real note on the phone after the new build.
 - [ ] Voice notes: a waveform or level meter while recording; pause and resume; a "send to a project as a task" action.
 - [ ] Podcasts still call the Whisper service directly; move them onto `services/transcribe.ts` so one setting covers both.
+- [ ] `POST /summaries/:id/enrich` sets a bookmark to `pending` and nothing sets it back to `completed`.
+- [ ] Retry on a failed web or image clip sends it to the video summarizer with no video id.
+- [ ] The weekly digest may suggest a video again after its saved clip was deleted back to a map (ADR 0080).
