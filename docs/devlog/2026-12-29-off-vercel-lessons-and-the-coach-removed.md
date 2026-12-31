@@ -114,3 +114,10 @@ title: "Day 78 — Off Vercel for good, tweets that teach get a lesson, the coac
 - Start-a-map sheet: the iPhone URL keyboard had no @ key; now the default keyboard, the sheet declared in the root stack instead of from inside the screen, keyboard insets from the scroll view (917337e).
 - X clips: "Map @handle" under the post and in the menu, opening the sheet filled in (7191c3d).
 - YouTube clips: "Map <channel>"; the server turns a video link into its channel through YouTube's oEmbed `author_url` (no key, no bot check) (ab79df2, bf9ba23). Live preview of a saved video gave @TheJapaneseMethod0, ~$0.49 per 100 videos.
+
+### Maps read whole X threads (2026-12-31)
+
+- X maps were missing most of a thread's content: the search leaves out replies (`-filter:replies`), and the posts after a thread's opener are the author's replies to themselves. The grouping prompt also cut every post at 700 characters.
+- After the scrape, each post with replies is read through FxTwitter's free thread endpoint (`services/map-threads.ts`) and the whole thread is stored on its opener. FxTwitter returns only about 30 to 40 posts of a longer thread, so the reader carries on from the last one: a 41-post thread came back as 31 posts in one call, whole after following it. 60 calls, six at a time, took 10 s with no refusals.
+- Prompts now take up to 6,000 characters an item (20,000 when asking the account), with the longest shortened first past 600,000 in all. When FxTwitter can't be read, the opener is kept alone, with a warning in the log only.
+- Not yet run through a real map build (no Apify key on the devbox). Maps made before this need to be made again.

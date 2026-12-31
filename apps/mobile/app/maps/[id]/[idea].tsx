@@ -169,7 +169,10 @@ function ItemRow({ item, why }: { item: MapItem; why?: string }) {
         accessibilityLabel={item.text}
         style={{ paddingHorizontal: 12, paddingVertical: 10 }}
       >
-        <Text style={{ fontFamily: FONT, fontSize: 14, lineHeight: 20, color: p.body }}>
+        <Text
+          numberOfLines={12}
+          style={{ fontFamily: FONT, fontSize: 14, lineHeight: 20, color: p.body }}
+        >
           {item.text}
         </Text>
         {meta ? (

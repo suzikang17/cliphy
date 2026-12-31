@@ -143,7 +143,24 @@ const MAP_SCHEMA = {
   },
 };
 
+/** Characters of items one prompt takes: about 150,000 tokens. */
+const ITEMS_ROOM = 600_000;
+const ITEM_CAPS = [20_000, 10_000, 6000, 4000, 2500, 1500, 1000, 700];
+
+/** The most of one item to send, so that whole threads fit: the longest are shortened first. */
+function itemCap(lengths: number[], most: number): number {
+  const caps = ITEM_CAPS.filter((c) => c <= most);
+  return (
+    caps.find((cap) => lengths.reduce((n, l) => n + Math.min(l, cap), 0) <= ITEMS_ROOM) ??
+    caps[caps.length - 1]
+  );
+}
+
 export function mapRequest(name: string, kind: "posts" | "videos", items: GroupInput[]): string {
+  const cap = itemCap(
+    items.map((i) => i.text.length),
+    6000,
+  );
   const lines = items.map((i) => {
     const stats = [
       i.likes != null ? `${i.likes} likes` : "",
@@ -152,7 +169,7 @@ export function mapRequest(name: string, kind: "posts" | "videos", items: GroupI
       .filter(Boolean)
       .join(", ");
     const head = i.title ? `${i.title}: ` : "";
-    const body = `${head}${i.text}`.replace(/\s+/g, " ").slice(0, 700);
+    const body = `${head}${i.text}`.replace(/\s+/g, " ").slice(0, cap);
     return `[${i.ref}]${stats ? ` (${stats})` : ""} ${body}`;
   });
   return `${items.length} ${kind} by ${name}:\n\n${lines.join("\n")}`;
@@ -371,11 +388,15 @@ export function chatContext(
   items: ChatItem[],
 ): string {
   const ideaLines = ideas.map((i) => `- ${i.title}: ${i.point}`).join("\n");
+  const cap = itemCap(
+    items.map((i) => i.text.length),
+    20_000,
+  );
   const itemLines = items
     .map((i) => {
       const date = i.publishedAt ? ` (${i.publishedAt.slice(0, 10)})` : "";
       const head = i.title ? `${i.title}: ` : "";
-      return `[${i.ref}]${date} ${head}${i.text}`.replace(/\s+/g, " ");
+      return `[${i.ref}]${date} ${head}${i.text.slice(0, cap)}`.replace(/\s+/g, " ");
     })
     .join("\n");
   return `Creator: ${name}\n\nTheir thesis, as mapped: ${thesis ?? "(none)"}\n\nTheir main ideas:\n${ideaLines}\n\nTheir items:\n${itemLines}`;

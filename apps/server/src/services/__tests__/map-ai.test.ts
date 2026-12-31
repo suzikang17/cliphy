@@ -140,3 +140,28 @@ describe("chat sources", () => {
     expect(ctx).toContain("[1] (2026-12-01) Make something");
   });
 });
+
+describe("long items", () => {
+  const item = (ref: number, text: string) => ({
+    ref,
+    title: null,
+    text,
+    likes: null,
+    views: null,
+  });
+  it("sends a whole thread, not its first 700 characters", () => {
+    const thread = `Five ideas: ${"x".repeat(3000)} the last idea`;
+    expect(mapRequest("Maren", "posts", [item(1, thread)])).toContain("the last idea");
+  });
+  it("shortens the longest items when an account is too long to send whole", () => {
+    const many = Array.from({ length: 1000 }, (_, i) => item(i + 1, "y".repeat(5000)));
+    expect(mapRequest("Maren", "posts", many).length).toBeLessThan(750_000);
+  });
+  it("keeps a chat's context within the same room", () => {
+    const many = Array.from({ length: 1000 }, (_, i) => ({
+      ...item(i + 1, "y".repeat(5000)),
+      publishedAt: null,
+    }));
+    expect(chatContext("Maren", null, [], many).length).toBeLessThan(750_000);
+  });
+});

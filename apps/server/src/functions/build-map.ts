@@ -21,6 +21,12 @@ import {
   retryableMisses,
   transcriptText,
 } from "../services/map-sources.js";
+import {
+  applyThreads,
+  readThread,
+  threadCandidates,
+  type Thread,
+} from "../services/map-threads.js";
 import { groupAccount, videoNote, type GroupInput } from "../services/map-ai.js";
 
 /**
@@ -41,6 +47,9 @@ interface MapRow {
 
 /** Transcripts per Apify run (the actor's limit). */
 const TRANSCRIPT_BATCH = 100;
+/** Posts whose threads one step reads, and how many at once. */
+const THREAD_BATCH = 100;
+const THREAD_CONCURRENCY = 6;
 /** Notes written at once. */
 const NOTE_CONCURRENCY = 8;
 const POLL_EVERY = "20s";
@@ -132,7 +141,7 @@ export const buildMap = jobs.define(
       );
       const run = await waitForRun(step, "tweets", started);
       usd += run.usd;
-      await step.run("save-tweets", async () => {
+      const openers = await step.run("save-tweets", async () => {
         const items = await datasetItems<ScrapedTweet>(run.datasetId, limit + 200);
         const rows = tweetRows(items, map.handle, map.skip_replies).slice(0, limit);
         if (rows.length === 0) throw new NonRetriableError("No posts found for this account");
@@ -148,7 +157,54 @@ export const buildMap = jobs.define(
             ? { avatar_url: author.profilePicture.replace("_normal", "_400x400") }
             : {}),
         });
+        return threadCandidates(
+          items,
+          rows.map((r) => r.item_id),
+        );
       });
+
+      // ── Threads: the posts after each opener ──
+      for (let b = 0; b * THREAD_BATCH < openers.length; b++) {
+        const batch = openers.slice(b * THREAD_BATCH, (b + 1) * THREAD_BATCH);
+        await step.run(`threads-${b}`, async () => {
+          await setMap(mapId, {
+            progress: `Reading threads, ${b * THREAD_BATCH} of ${openers.length} posts`,
+          });
+          const threads = new Map<string, Thread | null>();
+          await mapLimit(batch, THREAD_CONCURRENCY, async (id) => {
+            threads.set(id, await readThread(id));
+          });
+          const missed = [...threads.values()].filter((t) => !t).length;
+          if (missed) console.warn(`[build-map] ${missed} of ${batch.length} threads not read`);
+          const ids = [...new Set([...threads].flatMap(([id, t]) => [id, ...(t?.ids ?? [])]))];
+          const found: ItemRow[] = [];
+          for (let i = 0; i < ids.length; i += 300) {
+            const { data, error } = await supabase
+              .from("account_map_items")
+              .select("*")
+              .eq("map_id", mapId)
+              .in("item_id", ids.slice(i, i + 300));
+            if (error) throw error;
+            found.push(...((data ?? []) as ItemRow[]));
+          }
+          const { rows, parts } = applyThreads(found, threads);
+          await saveRows(mapId, rows);
+          for (let i = 0; i < parts.length; i += 300) {
+            const { error } = await supabase
+              .from("account_map_items")
+              .delete()
+              .eq("map_id", mapId)
+              .in("item_id", parts.slice(i, i + 300));
+            if (error) throw error;
+          }
+          const { count, error } = await supabase
+            .from("account_map_items")
+            .select("item_id", { count: "exact", head: true })
+            .eq("map_id", mapId);
+          if (error) throw error;
+          if (count != null) await setMap(mapId, { item_count: count });
+        });
+      }
     } else {
       const started = await step.run("start-videos", () =>
         startRun(ACTORS.channelVideos, {

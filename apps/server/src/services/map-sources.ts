@@ -156,12 +156,12 @@ export function validScope(value: unknown): MapScope | null {
   return null;
 }
 
-/** Apify prices (ADR 0078) plus Claude, rounded up. */
-const PER_ITEM_USD = { x: 0.0004 + 0.00005, youtube: 0.0013 + 0.0025 + 0.0006 };
+/** Apify prices (ADR 0078) plus Claude, rounded up. A post may be a whole thread. */
+const PER_ITEM_USD = { x: 0.0004 + 0.0005, youtube: 0.0013 + 0.0025 + 0.0006 };
 
 export function estimate(platform: MapPlatform, items: number): MapPreview["estimate"] {
   const usd = items * PER_ITEM_USD[platform] + 0.05;
-  const minutes = platform === "x" ? 2 + items / 250 : 3 + items / 40;
+  const minutes = platform === "x" ? 2 + items / 150 : 3 + items / 40;
   return { items, usd: Math.ceil(usd * 100) / 100, minutes: Math.ceil(minutes) };
 }
 
@@ -185,6 +185,7 @@ export interface ScrapedTweet {
   createdAt?: string;
   likeCount?: number;
   viewCount?: number;
+  replyCount?: number;
   isReply?: boolean;
   isRetweet?: boolean;
   author?: { userName?: string; name?: string; profilePicture?: string };
