@@ -5,6 +5,7 @@ import {
   type TrailItem,
 } from "@cliphy/shared";
 import { logger } from "../lib/logger.js";
+import { libraryClips } from "../lib/library.js";
 import { supabase } from "../lib/supabase.js";
 import { isTaggerConfigured, mergeTags, rankTags, tagClip } from "./tagger.js";
 import { tagsForPages } from "./page-tags.js";
@@ -57,12 +58,7 @@ export async function captureTrail(userId: string, raw: TrailCaptureItem[]): Pro
   if (urls.length === 0) return 0;
 
   const [{ data: savedClips }, { data: existing }] = await Promise.all([
-    supabase
-      .from("clips")
-      .select("source_url")
-      .eq("user_id", userId)
-      .is("deleted_at", null)
-      .in("source_url", urls),
+    libraryClips("source_url").eq("user_id", userId).is("deleted_at", null).in("source_url", urls),
     supabase
       .from("trail_items")
       .select("id, url, close_count")
@@ -120,7 +116,7 @@ export async function captureTrail(userId: string, raw: TrailCaptureItem[]): Pro
 
 async function tagFresh(userId: string, items: TrailCaptureItem[]): Promise<string[][]> {
   const [{ data: rows }, { data: hintRows }] = await Promise.all([
-    supabase.from("clips").select("tags").eq("user_id", userId).is("deleted_at", null),
+    libraryClips("tags").eq("user_id", userId).is("deleted_at", null),
     supabase.from("tag_hints").select("tag, keywords").eq("user_id", userId),
   ]);
   const keywords: Record<string, string[]> = {};

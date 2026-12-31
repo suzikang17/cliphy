@@ -1,4 +1,5 @@
 import { logger } from "../lib/logger.js";
+import { libraryClips } from "../lib/library.js";
 import { supabase } from "../lib/supabase.js";
 import { generateEmbeddings } from "./embedding.js";
 import {
@@ -111,15 +112,13 @@ export function rankScored(scored: Scored[]): Scored[] {
 /** The channels this person has saved videos from lately. */
 export async function savedChannels(userId: string, now = Date.now()): Promise<Channel[]> {
   const since = new Date(now - SAVED_WINDOW_DAYS * DAY_MS).toISOString();
-  const { data } = await supabase
-    .from("clips")
-    .select("youtube_video_id")
+  const { data } = await libraryClips("youtube_video_id")
     .eq("user_id", userId)
     .eq("source_type", "youtube")
     .is("deleted_at", null)
     .not("youtube_video_id", "is", null)
-    .gte("created_at", since)
-    .order("created_at", { ascending: false })
+    .gte("saved_at", since)
+    .order("saved_at", { ascending: false })
     .limit(MAX_SAVED_VIDEOS);
   const ids = [...new Set((data ?? []).map((r) => r.youtube_video_id as string))];
   if (ids.length === 0) return [];
@@ -129,11 +128,7 @@ export async function savedChannels(userId: string, now = Date.now()): Promise<C
 /** Videos this person already has, or has already been shown. */
 export async function knownVideos(userId: string): Promise<Set<string>> {
   const [{ data: saved }, { data: shown }] = await Promise.all([
-    supabase
-      .from("clips")
-      .select("youtube_video_id")
-      .eq("user_id", userId)
-      .not("youtube_video_id", "is", null),
+    libraryClips("youtube_video_id").eq("user_id", userId).not("youtube_video_id", "is", null),
     supabase.from("digest_items").select("youtube_video_id").eq("user_id", userId),
   ]);
   return new Set(

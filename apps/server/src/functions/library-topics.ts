@@ -1,5 +1,6 @@
 import type { LibraryTopic } from "@cliphy/shared";
 import { jobs } from "../lib/jobs.js";
+import { libraryClips } from "../lib/library.js";
 import { supabase } from "../lib/supabase.js";
 import { groupClips, type ClipInput } from "../services/map-ai.js";
 
@@ -26,11 +27,11 @@ export interface TopicClipRow {
     keyPoints?: string[];
     lesson?: { lesson?: string };
   } | null;
-  created_at: string;
+  saved_at: string;
 }
 
 export const TOPIC_CLIP_COLUMNS =
-  "id,source_type,video_title,author,video_channel,content,excerpt,summary_json,created_at";
+  "id,source_type,video_title,author,video_channel,content,excerpt,summary_json,saved_at";
 
 const firstLine = (text: string | null) => text?.trim().split("\n")[0]?.slice(0, 120) || null;
 
@@ -89,13 +90,11 @@ export const libraryTopics = jobs.define(
   async ({ event, step }) => {
     const { userId } = event.data as { userId: string };
     await step.run("group", async () => {
-      const { data, error } = await supabase
-        .from("clips")
-        .select(TOPIC_CLIP_COLUMNS)
+      const { data, error } = await libraryClips(TOPIC_CLIP_COLUMNS)
         .eq("user_id", userId)
         .eq("status", "completed")
         .is("deleted_at", null)
-        .order("created_at", { ascending: false })
+        .order("saved_at", { ascending: false })
         .limit(TOPIC_CLIP_LIMIT);
       if (error) throw error;
       const rows = (data ?? []) as TopicClipRow[];
@@ -119,7 +118,7 @@ export const libraryTopics = jobs.define(
           differ: d.differ,
           clipIds: clips.map((c) => c.id),
           clipCount: clips.length,
-          newCount: clips.filter((c) => Date.parse(c.created_at) >= cutoff).length,
+          newCount: clips.filter((c) => Date.parse(c.saved_at) >= cutoff).length,
           lessonCount: clips.filter((c) => c.summary_json?.lesson).length,
         };
       });

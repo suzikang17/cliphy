@@ -20,7 +20,8 @@ async function main() {
     .from("clips")
     .select("status, hero_image_url, source_metadata, content, created_at")
     .eq("source_type", "tweet")
-    .is("deleted_at", null);
+    .is("deleted_at", null)
+    .not("saved_at", "is", null);
   if (error) throw new Error(error.message);
   const rows = data ?? [];
   const tally = new Map<string, number>();
@@ -56,14 +57,16 @@ async function main() {
     .select("status, created_at, updated_at")
     .eq("source_type", "web")
     .is("deleted_at", null)
-    .gte("created_at", "2026-11-23T02:54:00Z");
+    .not("saved_at", "is", null)
+    .gte("saved_at", "2026-11-23T02:54:00Z");
   console.log(`articles saved since the background read went in: ${web?.length ?? 0}`);
   for (const w of web ?? []) console.log(`  ${age(w.created_at as string)} · ${w.status}`);
   const { data: recent } = await supabase
     .from("clips")
     .select("source_type, status, created_at, updated_at")
     .is("deleted_at", null)
-    .gte("created_at", "2026-11-22T00:00:00Z")
+    .not("saved_at", "is", null)
+    .gte("saved_at", "2026-11-22T00:00:00Z")
     .order("created_at", { ascending: false });
   console.log(
     `every clip saved since Nov 22: ${recent?.length ?? 0} (age · type · status · last change)`,

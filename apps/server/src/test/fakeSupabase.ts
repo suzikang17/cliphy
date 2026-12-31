@@ -7,12 +7,17 @@ export interface Op {
   payload?: unknown;
   options?: unknown;
   filters: [string, string, unknown][];
+  /** The columns asked for, when `select` named any. */
+  columns?: string;
+  /** Columns the answer is ordered by, first first. */
+  orderedBy: string[];
   single: boolean;
 }
 
 export interface Result {
   data?: unknown;
   error?: unknown;
+  count?: number | null;
 }
 
 export type Responder = (op: Op) => Result | undefined;
@@ -27,9 +32,17 @@ export function makeDb(respond: Responder = () => undefined) {
     ops,
     respond,
     from(table: string) {
-      const op: Op = { table, action: "select", filters: [], single: false };
+      const op: Op = { table, action: "select", filters: [], orderedBy: [], single: false };
       const chain: Record<string, unknown> = {};
-      const passthrough = ["select", "order", "limit", "range"];
+      chain.select = (columns?: string) => {
+        op.columns = columns;
+        return chain;
+      };
+      chain.order = (col: string) => {
+        op.orderedBy.push(col);
+        return chain;
+      };
+      const passthrough = ["limit", "range"];
       for (const m of passthrough) chain[m] = () => chain;
       for (const m of ["eq", "neq", "in", "is", "like", "gte", "lte", "lt", "gt", "not"]) {
         chain[m] = (col: string, val: unknown) => {
@@ -37,6 +50,16 @@ export function makeDb(respond: Responder = () => undefined) {
           return chain;
         };
       }
+      for (const m of ["contains", "overlaps"]) {
+        chain[m] = (col: string, val: unknown) => {
+          op.filters.push([m, col, val]);
+          return chain;
+        };
+      }
+      chain.or = (expr: string) => {
+        op.filters.push(["or", "", expr]);
+        return chain;
+      };
       chain.insert = (payload: unknown) => {
         op.action = "insert";
         op.payload = payload;

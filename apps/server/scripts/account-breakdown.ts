@@ -117,10 +117,13 @@ async function main() {
   show("Latest app", tally(users.map((u) => u.last_client ?? "not seen since")));
   show("Last active (server saw a request)", tally(users.map((u) => since(u.last_active_at))));
 
-  const clips = await all<{ user_id: string; status: string; source_type: string }>(
-    "clips",
-    "user_id, status, source_type",
-  );
+  // Saved clips only: one with no saved_at was found by a map (ADR 0080).
+  const clips = (
+    await all<{ user_id: string; status: string; source_type: string; saved_at: string | null }>(
+      "clips",
+      "user_id, status, source_type, saved_at",
+    )
+  ).filter((c) => c.saved_at);
   const perUser = new Map<string, { total: number; completed: number }>();
   for (const c of clips) {
     const p = perUser.get(c.user_id) ?? { total: 0, completed: 0 };

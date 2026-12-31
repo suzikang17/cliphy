@@ -36,6 +36,7 @@ async function main() {
     .select("id, source_url, content, source_metadata")
     .eq("source_type", "tweet")
     .is("deleted_at", null)
+    .not("saved_at", "is", null)
     .order("created_at", { ascending: true });
   if (error) throw new Error(`Could not list tweets: ${error.message}`);
   const rows = (data ?? []) as Row[];

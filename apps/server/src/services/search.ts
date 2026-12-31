@@ -1,4 +1,5 @@
 import type { Summary } from "@cliphy/shared";
+import { libraryClips } from "../lib/library.js";
 import { supabase } from "../lib/supabase.js";
 import { toClip } from "../lib/mappers.js";
 import { generateEmbedding } from "./embedding.js";
@@ -20,7 +21,7 @@ export async function semanticSearch(
   });
   if (error || !matches?.length) return [];
   const ids = (matches as { id: string }[]).map((m) => m.id);
-  const { data: rows } = await supabase.from("clips").select("*").in("id", ids);
+  const { data: rows } = await libraryClips().in("id", ids);
   const order = new Map(ids.map((id, i) => [id, i]));
   const clips = await Promise.all(
     (rows ?? []).map((r) => resolveClipImage(toClip(r as Record<string, unknown>))),

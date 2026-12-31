@@ -37,9 +37,11 @@ describe("findRelatedClips", () => {
       })
       .mockReturnValueOnce({
         select: () => ({
-          in: () => ({
-            data: [{ id: "c2", source_type: "web", status: "completed", tags: [] }],
-            error: null,
+          not: () => ({
+            in: () => ({
+              data: [{ id: "c2", source_type: "web", status: "completed", tags: [] }],
+              error: null,
+            }),
           }),
         }),
       });

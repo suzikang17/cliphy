@@ -1,3 +1,4 @@
+import { libraryClips } from "../lib/library.js";
 import { supabase } from "../lib/supabase.js";
 import { runImageVision } from "./processImage.js";
 import { enrichClip } from "./enrich.js";
@@ -40,9 +41,7 @@ export async function createImageClip(
     insert.source_metadata = { ...v.metadata, ...from };
     if (v.content) {
       try {
-        const { data: tagRows } = await supabase
-          .from("clips")
-          .select("tags")
+        const { data: tagRows } = await libraryClips("tags")
           .eq("user_id", userId)
           .is("deleted_at", null)
           .limit(500);

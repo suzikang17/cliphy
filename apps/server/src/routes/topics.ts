@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { LibraryTopic, LibraryTopics } from "@cliphy/shared";
 import type { AppEnv } from "../env.js";
 import { authMiddleware } from "../middleware/auth.js";
+import { libraryClips } from "../lib/library.js";
 import { supabase } from "../lib/supabase.js";
 import { jobs } from "../lib/jobs.js";
 import { toClip } from "../lib/mappers.js";
@@ -70,9 +71,7 @@ async function topicWithClips(userId: string, key: string) {
   const row = await loadRow(userId);
   const topic = row?.topics?.find((t) => t.key === key);
   if (!topic) return null;
-  const { data } = await supabase
-    .from("clips")
-    .select("*")
+  const { data } = await libraryClips()
     .eq("user_id", userId)
     .in("id", topic.clipIds)
     .is("deleted_at", null);

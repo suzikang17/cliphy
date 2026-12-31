@@ -55,6 +55,7 @@ async function tagsOf(userId: string): Promise<string[]> {
     .select("tags")
     .eq("user_id", userId)
     .is("deleted_at", null)
+    .not("saved_at", "is", null)
     .limit(500);
   const tags = [...new Set((data ?? []).flatMap((r) => (r.tags as string[] | null) ?? []))];
   vocab.set(userId, tags);
@@ -67,6 +68,7 @@ async function main() {
     .select("id, user_id, video_title, content, tags, category, summary_json")
     .eq("source_type", "tweet")
     .is("deleted_at", null)
+    .not("saved_at", "is", null)
     .order("created_at", { ascending: true });
   if (error) throw new Error(`Could not list tweets: ${error.message}`);
   const all = (data ?? []) as Row[];

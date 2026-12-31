@@ -42,6 +42,22 @@ describe("toSummary", () => {
     expect(summary.createdAt).toBe("2026-02-20T10:00:00Z");
   });
 
+  it("answers the day it was saved, and marks one only a map holds", () => {
+    const saved = toSummary({ ...fullRow, saved_at: "2026-03-01T09:00:00Z" });
+    expect(saved.createdAt).toBe("2026-03-01T09:00:00Z");
+    expect(saved.savedAt).toBe("2026-03-01T09:00:00Z");
+    expect(saved).not.toHaveProperty("unsaved");
+
+    const held = toSummary({ ...fullRow, saved_at: null });
+    expect(held.unsaved).toBe(true);
+    expect(held.savedAt).toBeUndefined();
+    expect(held.createdAt).toBe("2026-02-20T10:00:00Z");
+  });
+
+  it("a row selected without saved_at does not read as unsaved", () => {
+    expect(toSummary(fullRow)).not.toHaveProperty("unsaved");
+  });
+
   it("handles null optional fields gracefully", () => {
     const minimalRow = {
       id: "sum-2",

@@ -19,11 +19,15 @@ pinsRoutes.get("/", async (c) => {
   // from the inbox, so the client has no other way to learn its URL.
   const { data, error } = await supabase
     .from("pinned_items")
-    .select("*, clip:clips(source_url, video_url, video_title, tags)")
+    .select("*, clip:clips(source_url, video_url, video_title, tags, saved_at)")
     .eq("user_id", userId)
     .order("position", { ascending: true });
   if (error) return c.json({ error: "Failed to load pins" }, 500);
-  return c.json({ pins: (data ?? []).map((r) => toPinnedItem(r as Record<string, unknown>)) });
+  // A pinned clip taken out of the Library but still held by a map is not shown.
+  const shown = ((data ?? []) as Record<string, unknown>[]).filter(
+    (r) => (r.clip as { saved_at?: string | null } | null)?.saved_at !== null,
+  );
+  return c.json({ pins: shown.map(toPinnedItem) });
 });
 
 // ── POST /reorder — rewrite positions into a dense sequence ───

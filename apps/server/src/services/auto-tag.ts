@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { MAX_TAGS_PER_SUMMARY, type SummaryJson } from "@cliphy/shared";
 import { logger } from "../lib/logger.js";
+import { libraryClips } from "../lib/library.js";
 import { supabase } from "../lib/supabase.js";
 import { isTaggerConfigured, mergeTags, rankTags, tagClip } from "./tagger.js";
 import {
@@ -179,9 +180,7 @@ export async function autoTagClip(
   const summaryJson = clip?.summary_json as SummaryJson | null | undefined;
   if (!clip || !summaryJson) return { applied: [], suggested: [], skipped: "no_summary" };
 
-  const { data: rows } = await supabase
-    .from("clips")
-    .select("tags")
+  const { data: rows } = await libraryClips("tags")
     .eq("user_id", clip.user_id)
     .is("deleted_at", null);
   const existingTags = rankTags(rows ?? []);

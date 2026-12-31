@@ -17,6 +17,7 @@ import {
 import type { AppEnv } from "../env.js";
 import { authMiddleware } from "../middleware/auth.js";
 import { checkRateLimit } from "../lib/rateLimit.js";
+import { libraryClips } from "../lib/library.js";
 import { supabase } from "../lib/supabase.js";
 import { MAX_TABS, organizeTabs } from "../services/tab-organizer.js";
 import { rankTags } from "../services/tagger.js";
@@ -83,7 +84,7 @@ function parseClusters(raw: unknown, keys: Set<string>): TabCluster[] {
 /** User's contexts: clip tags (most-used first) then hint-only tags; plus hints by tag. */
 async function loadTagsAndHints(userId: string) {
   const [{ data: rows }, { data: hintRows }] = await Promise.all([
-    supabase.from("clips").select("tags").eq("user_id", userId).is("deleted_at", null),
+    libraryClips("tags").eq("user_id", userId).is("deleted_at", null),
     supabase.from("tag_hints").select("tag, hints, keywords").eq("user_id", userId),
   ]);
   const { hints, keywords } = hintMaps(hintRows ?? []);

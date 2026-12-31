@@ -1,6 +1,7 @@
 import { MAX_SUBSCRIPTIONS_PER_USER, PLAN_LIMITS } from "@cliphy/shared";
 import { jobs } from "../lib/jobs.js";
 import { logger } from "../lib/logger.js";
+import { libraryClips } from "../lib/library.js";
 import { supabase } from "../lib/supabase.js";
 import {
   fetchChannelVideos,
@@ -314,9 +315,7 @@ export async function pollAndQueueSubscription(subscriptionId: string): Promise<
       continue;
     }
 
-    const { data: existing } = await supabase
-      .from("clips")
-      .select("id")
+    const { data: existing } = await libraryClips("id")
       .eq("user_id", userId)
       .eq("youtube_video_id", video.videoId)
       .neq("status", "failed")

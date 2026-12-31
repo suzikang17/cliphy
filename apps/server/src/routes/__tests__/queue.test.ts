@@ -12,6 +12,7 @@ function mockChain(result: { data?: unknown; error?: unknown; count?: number | n
   const methods = [
     "from",
     "select",
+    "not",
     "insert",
     "update",
     "delete",

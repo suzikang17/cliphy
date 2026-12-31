@@ -1,6 +1,7 @@
 import { MAX_TAGS_PER_SUMMARY, matchAllKeywordTags, type SummaryJson } from "@cliphy/shared";
 import { jobs } from "../lib/jobs.js";
 import { logger } from "../lib/logger.js";
+import { libraryClips } from "../lib/library.js";
 import { supabase } from "../lib/supabase.js";
 import { detectSourceType } from "./detectSourceType.js";
 import { enqueueVideo } from "./enqueue-video.js";
@@ -47,9 +48,7 @@ export async function quickSave(input: QuickSaveInput): Promise<QuickSaveResult>
     return { ok: true, clip: r.row, tags: [], suggestedTags: [], video: true };
   }
 
-  const { data: existing } = await supabase
-    .from("clips")
-    .select("*")
+  const { data: existing } = await libraryClips()
     .eq("user_id", userId)
     .eq("source_url", url)
     .is("deleted_at", null)
@@ -65,7 +64,7 @@ export async function quickSave(input: QuickSaveInput): Promise<QuickSaveResult>
   }
 
   const [{ data: rows }, { data: hintRows }] = await Promise.all([
-    supabase.from("clips").select("tags").eq("user_id", userId).is("deleted_at", null),
+    libraryClips("tags").eq("user_id", userId).is("deleted_at", null),
     supabase.from("tag_hints").select("tag, keywords").eq("user_id", userId),
   ]);
   const ranked = rankTags(rows ?? []);

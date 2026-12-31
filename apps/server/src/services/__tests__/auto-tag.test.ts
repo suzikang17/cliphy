@@ -5,7 +5,7 @@ import { layer, epic, feature } from "allure-js-commons";
 let fromResults: Record<string, unknown>[] = [];
 function mockChain(result: { data?: unknown; error?: unknown } = {}) {
   const chain: Record<string, unknown> = {};
-  for (const m of ["select", "update", "eq", "is", "single"]) {
+  for (const m of ["select", "not", "update", "eq", "is", "single"]) {
     chain[m] = vi.fn().mockReturnValue(chain);
   }
   chain.then = (resolve: (v: unknown) => void) => resolve(result);

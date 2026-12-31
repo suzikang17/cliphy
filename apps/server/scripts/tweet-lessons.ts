@@ -40,6 +40,7 @@ async function main() {
     .select("id, author, video_title, content, summary_json, source_metadata")
     .eq("source_type", "tweet")
     .is("deleted_at", null)
+    .not("saved_at", "is", null)
     .not("summary_json", "is", null)
     .is("summary_json->lesson", null)
     .order("created_at", { ascending: false });

@@ -1,5 +1,5 @@
 import type { Summary, ViewQuery, SourceType, ClipCategory } from "@cliphy/shared";
-import { supabase } from "../lib/supabase.js";
+import { libraryClips } from "../lib/library.js";
 import { toClip } from "../lib/mappers.js";
 import { resolveClipImage } from "../lib/storage.js";
 import { semanticSearch } from "./search.js";
@@ -49,12 +49,7 @@ export async function runViewQuery(userId: string, view: ViewQuery): Promise<Sum
   // A semantic term wins: embedding search already ranks and limits.
   if (view.semantic) return semanticSearch(userId, view.semantic, limit);
 
-  let query = supabase
-    .from("clips")
-    .select("*")
-    .eq("user_id", userId)
-    .is("deleted_at", null)
-    .is("archived_at", null);
+  let query = libraryClips().eq("user_id", userId).is("deleted_at", null).is("archived_at", null);
 
   if (view.tags?.length) query = query.overlaps("tags", view.tags);
   if (view.sourceType?.length) query = query.in("source_type", view.sourceType);
@@ -64,7 +59,7 @@ export async function runViewQuery(userId: string, view: ViewQuery): Promise<Sum
     query = query.or(`video_title.ilike.%${view.search}%,excerpt.ilike.%${view.search}%`);
   }
 
-  const { data, error } = await query.order("created_at", { ascending: false }).limit(limit);
+  const { data, error } = await query.order("saved_at", { ascending: false }).limit(limit);
   if (error || !data) return [];
 
   return Promise.all((data as Record<string, unknown>[]).map((r) => resolveClipImage(toClip(r))));

@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { supabase } from "../../lib/supabase.js";
+import { libraryClips } from "../../lib/library.js";
 import { AdminLayout } from "../../views/admin/layout.js";
 import { StatsCard, StatusBadge } from "../../views/admin/components.js";
 import { formatDateTime } from "../../views/admin/format.js";
@@ -9,7 +9,7 @@ interface QueueSummaryRow {
   video_title: string | null;
   youtube_video_id: string;
   status: string;
-  created_at: string;
+  saved_at: string;
   users: { email: string } | null;
 }
 
@@ -26,32 +26,22 @@ adminQueueRoutes.get("/", async (c) => {
 
   const [pendingResult, processingResult, failedResult, completedTodayResult, recentResult] =
     await Promise.all([
-      supabase
-        .from("clips")
-        .select("id", { count: "exact", head: true })
+      libraryClips("id", { count: "exact", head: true })
         .eq("status", "pending")
         .is("deleted_at", null),
-      supabase
-        .from("clips")
-        .select("id", { count: "exact", head: true })
+      libraryClips("id", { count: "exact", head: true })
         .eq("status", "processing")
         .is("deleted_at", null),
-      supabase
-        .from("clips")
-        .select("id", { count: "exact", head: true })
+      libraryClips("id", { count: "exact", head: true })
         .eq("status", "failed")
         .is("deleted_at", null),
-      supabase
-        .from("clips")
-        .select("id", { count: "exact", head: true })
+      libraryClips("id", { count: "exact", head: true })
         .eq("status", "completed")
-        .gte("created_at", todayMidnightISO)
+        .gte("saved_at", todayMidnightISO)
         .is("deleted_at", null),
-      supabase
-        .from("clips")
-        .select("id, video_title, youtube_video_id, status, created_at, users!inner(email)")
+      libraryClips("id, video_title, youtube_video_id, status, saved_at, users!inner(email)")
         .is("deleted_at", null)
-        .order("created_at", { ascending: false })
+        .order("saved_at", { ascending: false })
         .range(0, 49),
     ]);
 
@@ -85,7 +75,7 @@ adminQueueRoutes.get("/", async (c) => {
               <th>Title</th>
               <th>User</th>
               <th>Status</th>
-              <th>Created</th>
+              <th>Saved</th>
             </tr>
           </thead>
           <tbody>
@@ -100,7 +90,7 @@ adminQueueRoutes.get("/", async (c) => {
                 <td>
                   <StatusBadge status={s.status} />
                 </td>
-                <td>{formatDateTime(s.created_at)}</td>
+                <td>{formatDateTime(s.saved_at)}</td>
               </tr>
             ))}
             {recentItems.length === 0 && (

@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import type { AppEnv } from "../env.js";
 import { authMiddleware } from "../middleware/auth.js";
+import { libraryClips } from "../lib/library.js";
 import { supabase } from "../lib/supabase.js";
 import { PLAN_LIMITS } from "@cliphy/shared";
 import type { UsageInfo } from "@cliphy/shared";
@@ -37,9 +38,7 @@ usageRoutes.get("/", async (c) => {
   const used = user.monthly_count_reset_at < monthStartStr ? 0 : user.monthly_summary_count;
 
   // Total time saved: sum of video_duration_seconds for completed summaries
-  const { data: timeSaved } = await supabase
-    .from("clips")
-    .select("video_duration_seconds")
+  const { data: timeSaved } = await libraryClips("video_duration_seconds")
     .eq("user_id", userId)
     .eq("status", "completed")
     .is("deleted_at", null)

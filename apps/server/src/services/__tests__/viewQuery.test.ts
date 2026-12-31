@@ -6,6 +6,7 @@ function mockChain(result: Record<string, unknown> = {}) {
   const methods = [
     "from",
     "select",
+    "not",
     "insert",
     "update",
     "delete",

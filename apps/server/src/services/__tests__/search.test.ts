@@ -24,9 +24,11 @@ describe("semanticSearch", () => {
     rpcMock.mockResolvedValue({ data: [{ id: "c2", similarity: 0.8 }], error: null });
     fromMock.mockReturnValue({
       select: () => ({
-        in: () => ({
-          data: [{ id: "c2", source_type: "web", status: "completed", tags: [] }],
-          error: null,
+        not: () => ({
+          in: () => ({
+            data: [{ id: "c2", source_type: "web", status: "completed", tags: [] }],
+            error: null,
+          }),
         }),
       }),
     });

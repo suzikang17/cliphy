@@ -4,7 +4,7 @@ import { Hono } from "hono";
 
 function mockChain(result: Record<string, unknown> = {}) {
   const chain: Record<string, unknown> = {};
-  for (const m of ["select", "eq", "is", "delete", "upsert", "maybeSingle"]) {
+  for (const m of ["select", "not", "eq", "is", "delete", "upsert", "maybeSingle"]) {
     chain[m] = vi.fn().mockReturnValue(chain);
   }
   (chain as { then: unknown }).then = (resolve: (r: unknown) => void) => resolve(result);

@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { AppEnv } from "../env.js";
 import { authMiddleware } from "../middleware/auth.js";
 import { requirePro } from "../middleware/require-pro.js";
+import { libraryClips } from "../lib/library.js";
 import { supabase } from "../lib/supabase.js";
 import { jobs } from "../lib/jobs.js";
 import { extractVideoId, PLAN_LIMITS, PRO_FEATURES } from "@cliphy/shared";
@@ -12,7 +13,7 @@ import { resolveClipImages } from "../lib/storage.js";
 
 // Columns to select on list/search queries — omits heavy vector + raw transcript columns.
 const CLIP_LIST_COLS =
-  "id, user_id, youtube_video_id, source_type, source_url, content, author, published_at, source_metadata, hero_image_url, excerpt, category, suggested_tags, video_title, video_url, video_channel, video_duration_seconds, status, summary_json, summary_language, translations, error_message, tags, user_notes, deleted_at, created_at, updated_at";
+  "id, user_id, youtube_video_id, source_type, source_url, content, author, published_at, source_metadata, hero_image_url, excerpt, category, suggested_tags, video_title, video_url, video_channel, video_duration_seconds, status, summary_json, summary_language, translations, error_message, tags, user_notes, deleted_at, created_at, updated_at, saved_at";
 
 // ─── Routes ────────────────────────────────────────────────
 
@@ -57,13 +58,9 @@ queueRoutes.get("/", async (c) => {
   const offset = Math.max(Number(c.req.query("offset")) || 0, 0);
   const category = c.req.query("category");
 
-  let query = supabase
-    .from("clips")
-    .select(CLIP_LIST_COLS)
-    .eq("user_id", userId)
-    .is("deleted_at", null);
+  let query = libraryClips(CLIP_LIST_COLS).eq("user_id", userId).is("deleted_at", null);
   if (category) query = query.eq("category", category);
-  query = query.order("created_at", { ascending: false }).order("id", { ascending: false });
+  query = query.order("saved_at", { ascending: false }).order("id", { ascending: false });
   // One more than the page, to know whether another follows.
   if (limit) query = query.range(offset, offset + limit);
 
@@ -179,9 +176,7 @@ queueRoutes.post("/batch", requirePro(PRO_FEATURES.BATCH_QUEUE), async (c) => {
 
   // Check for existing duplicates in DB
   const videoIds = uniqueVideos.map((v) => v.videoId);
-  const { data: existingRows } = await supabase
-    .from("clips")
-    .select("youtube_video_id")
+  const { data: existingRows } = await libraryClips("youtube_video_id")
     .eq("user_id", userId)
     .in("youtube_video_id", videoIds)
     .neq("status", "failed")

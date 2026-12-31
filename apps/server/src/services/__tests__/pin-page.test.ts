@@ -5,6 +5,7 @@ function chain(result: Record<string, unknown> = {}) {
   const c: Record<string, unknown> = {};
   for (const m of [
     "select",
+    "not",
     "eq",
     "is",
     "in",

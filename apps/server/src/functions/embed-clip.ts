@@ -1,4 +1,5 @@
 import { jobs } from "../lib/jobs.js";
+import { libraryClips } from "../lib/library.js";
 import { supabase } from "../lib/supabase.js";
 import { logger } from "../lib/logger.js";
 import { generateEmbedding } from "../services/embedding.js";
@@ -68,9 +69,7 @@ export const embedClip = jobs.define(
     const plan = enrichPlan(clip);
     if (plan !== "skip") {
       const enrichment = await step.run("enrich-clip", async () => {
-        const { data: tagRows } = await supabase
-          .from("clips")
-          .select("tags")
+        const { data: tagRows } = await libraryClips("tags")
           .eq("user_id", clip.user_id ?? "")
           .is("deleted_at", null)
           .limit(500);

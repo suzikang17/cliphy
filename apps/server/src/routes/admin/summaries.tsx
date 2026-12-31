@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { libraryClips } from "../../lib/library.js";
 import { supabase } from "../../lib/supabase.js";
 import { AdminLayout } from "../../views/admin/layout.js";
 import { StatusBadge, Pagination } from "../../views/admin/components.js";
@@ -10,7 +11,7 @@ interface SummaryListRow {
   youtube_video_id: string;
   status: string;
   tags: string[] | null;
-  created_at: string;
+  saved_at: string;
   users: { email: string } | null;
 }
 
@@ -48,19 +49,18 @@ adminSummaryRoutes.get("/", async (c) => {
   const from = (page - 1) * PER_PAGE;
   const to = from + PER_PAGE - 1;
 
-  let query = supabase
-    .from("clips")
-    .select("id, video_title, youtube_video_id, status, tags, created_at, users!inner(email)", {
-      count: "exact",
-    })
+  let query = libraryClips(
+    "id, video_title, youtube_video_id, status, tags, saved_at, users!inner(email)",
+    { count: "exact" },
+  )
     .is("deleted_at", null)
-    .order("created_at", { ascending: false })
+    .order("saved_at", { ascending: false })
     .range(from, to);
 
   if (status && status !== "all") query = query.eq("status", status);
   if (category) query = query.eq("error_category", category);
-  if (from_date) query = query.not("created_at", "lt", from_date);
-  if (to_date) query = query.not("created_at", "gt", `${to_date}T23:59:59Z`);
+  if (from_date) query = query.not("saved_at", "lt", from_date);
+  if (to_date) query = query.not("saved_at", "gt", `${to_date}T23:59:59Z`);
   if (search) {
     const sanitized = search.replace(/%/g, "\\%").replace(/_/g, "\\_");
     query = query.or(`video_title.ilike.%${sanitized}%,youtube_video_id.eq.${sanitized}`);
@@ -79,7 +79,7 @@ adminSummaryRoutes.get("/", async (c) => {
             <th>User</th>
             <th>Status</th>
             <th>Tags</th>
-            <th>Created</th>
+            <th>Saved</th>
           </tr>
         </thead>
         <tbody>
@@ -97,7 +97,7 @@ adminSummaryRoutes.get("/", async (c) => {
               <td style="font-size:0.8rem;color:var(--text-muted)">
                 {(s.tags ?? []).join(", ") || "—"}
               </td>
-              <td>{formatDateTime(s.created_at)}</td>
+              <td>{formatDateTime(s.saved_at)}</td>
             </tr>
           ))}
           {(summaries ?? []).length === 0 && (

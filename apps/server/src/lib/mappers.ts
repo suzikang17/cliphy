@@ -30,7 +30,11 @@ export function toClip(row: Record<string, unknown>): Summary {
     enrichmentTier: (row.enrichment_tier as Summary["enrichmentTier"]) ?? "full",
     archivedAt: (row.archived_at as string) ?? undefined,
     readAt: (row.read_at as string) ?? undefined,
-    createdAt: row.created_at as string,
+    // The day it was saved: a map may have found it long before.
+    createdAt: (row.saved_at ?? row.created_at) as string,
+    savedAt: (row.saved_at as string) ?? undefined,
+    // Only when the row says so: one selected without the column is not unsaved.
+    ...(row.saved_at === null && { unsaved: true }),
     updatedAt: row.updated_at as string,
   };
 }

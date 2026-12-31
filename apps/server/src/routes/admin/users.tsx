@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import type { Context } from "hono";
+import { libraryClips } from "../../lib/library.js";
 import { supabase } from "../../lib/supabase.js";
 import { AdminLayout } from "../../views/admin/layout.js";
 import { StatusBadge, PlanBadge, Pagination } from "../../views/admin/components.js";
@@ -29,7 +30,7 @@ interface SummaryRow {
   id: string;
   video_title: string | null;
   status: string;
-  created_at: string;
+  saved_at: string;
 }
 
 interface UserDetail {
@@ -86,11 +87,7 @@ adminUserRoutes.get("/", async (c) => {
   const clipCounts = new Map<string, number>();
   const ids = (users ?? []).map((u: UserRow) => u.id);
   if (ids.length > 0) {
-    const { data: clipRows } = await supabase
-      .from("clips")
-      .select("user_id")
-      .in("user_id", ids)
-      .limit(10000);
+    const { data: clipRows } = await libraryClips("user_id").in("user_id", ids).limit(10000);
     for (const row of clipRows ?? []) {
       const id = row.user_id as string;
       clipCounts.set(id, (clipCounts.get(id) ?? 0) + 1);
@@ -242,17 +239,13 @@ adminUserRoutes.get("/:id", async (c) => {
     );
   }
 
-  const { data: summaries } = await supabase
-    .from("clips")
-    .select("id, video_title, status, created_at")
+  const { data: summaries } = await libraryClips("id, video_title, status, saved_at")
     .eq("user_id", userId)
     .is("deleted_at", null)
-    .order("created_at", { ascending: false })
+    .order("saved_at", { ascending: false })
     .range(0, 19);
 
-  const { count: totalSummaries } = await supabase
-    .from("clips")
-    .select("id", { count: "exact", head: true })
+  const { count: totalSummaries } = await libraryClips("id", { count: "exact", head: true })
     .eq("user_id", userId)
     .is("deleted_at", null);
 
@@ -275,7 +268,7 @@ adminUserRoutes.get("/:id", async (c) => {
             <tr>
               <th>Title</th>
               <th>Status</th>
-              <th>Created</th>
+              <th>Saved</th>
             </tr>
           </thead>
           <tbody>
@@ -287,7 +280,7 @@ adminUserRoutes.get("/:id", async (c) => {
                 <td>
                   <StatusBadge status={s.status} />
                 </td>
-                <td>{formatDateTime(s.created_at)}</td>
+                <td>{formatDateTime(s.saved_at)}</td>
               </tr>
             ))}
             {(summaries ?? []).length === 0 && (
@@ -366,9 +359,7 @@ async function fetchUserCards(
 
   if (error || !user) return null;
 
-  const { count } = await supabase
-    .from("clips")
-    .select("id", { count: "exact", head: true })
+  const { count } = await libraryClips("id", { count: "exact", head: true })
     .eq("user_id", userId)
     .is("deleted_at", null);
 

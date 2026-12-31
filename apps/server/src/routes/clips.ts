@@ -1,6 +1,7 @@
 import { Hono, type Context } from "hono";
 import type { AppEnv } from "../env.js";
 import { authMiddleware } from "../middleware/auth.js";
+import { libraryClips } from "../lib/library.js";
 import { supabase } from "../lib/supabase.js";
 import { jobs } from "../lib/jobs.js";
 import { toClip } from "../lib/mappers.js";
@@ -185,9 +186,7 @@ clipsRoutes.post("/", async (c) => {
   }
 
   // Dedup: one non-deleted clip per (user, url).
-  const { data: existing } = await supabase
-    .from("clips")
-    .select("id")
+  const { data: existing } = await libraryClips("id")
     .eq("user_id", userId)
     .eq("source_url", body.url)
     .is("deleted_at", null)

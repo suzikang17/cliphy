@@ -1,6 +1,7 @@
 import { extractVideoId } from "@cliphy/shared";
 import { jobs } from "../lib/jobs.js";
 import { toClip, toPinnedItem } from "../lib/mappers.js";
+import { libraryClips } from "../lib/library.js";
 import { supabase } from "../lib/supabase.js";
 import { detectSourceType } from "./detectSourceType.js";
 import { extractWebMetadata } from "./extractors/webMetadata.js";
@@ -29,9 +30,7 @@ export async function pinPage({ userId, url, title, note }: PinPageInput) {
   const filters = [`source_url.in.(${inList})`, `video_url.in.(${inList})`];
   const videoId = extractVideoId(url);
   if (videoId) filters.unshift(`youtube_video_id.eq.${videoId}`);
-  const { data: matches } = await supabase
-    .from("clips")
-    .select("*")
+  const { data: matches } = await libraryClips()
     .eq("user_id", userId)
     .is("deleted_at", null)
     .or(filters.join(","))

@@ -1,4 +1,5 @@
 import type { Summary } from "@cliphy/shared";
+import { libraryClips } from "../lib/library.js";
 import { supabase } from "../lib/supabase.js";
 import { toClip } from "../lib/mappers.js";
 import { resolveClipImage } from "../lib/storage.js";
@@ -24,7 +25,7 @@ export async function findRelatedClips(
   if (rpcErr || !matches?.length) return [];
 
   const ids = (matches as { id: string }[]).map((m) => m.id);
-  const { data: rows, error: rowsErr } = await supabase.from("clips").select("*").in("id", ids);
+  const { data: rows, error: rowsErr } = await libraryClips().in("id", ids);
   if (rowsErr || !rows) return [];
 
   const order = new Map(ids.map((id, i) => [id, i]));

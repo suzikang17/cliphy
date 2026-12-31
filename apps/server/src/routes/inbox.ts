@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { InboxResponse, InboxSuggestion } from "@cliphy/shared";
 import type { AppEnv } from "../env.js";
 import { authMiddleware } from "../middleware/auth.js";
+import { libraryClips } from "../lib/library.js";
 import { supabase } from "../lib/supabase.js";
 import { toSummary } from "../lib/mappers.js";
 import { resolveClipImage } from "../lib/storage.js";
@@ -21,15 +22,13 @@ inboxRoutes.get("/", async (c) => {
   const userId = c.get("userId");
 
   const [unread, digestDay, episodes, settings, feeds, youtube] = await Promise.all([
-    supabase
-      .from("clips")
-      .select("*")
+    libraryClips()
       .eq("user_id", userId)
       .is("read_at", null)
       .is("deleted_at", null)
       .is("archived_at", null)
       .neq("status", "failed")
-      .order("created_at", { ascending: false })
+      .order("saved_at", { ascending: false })
       .limit(UNREAD_LIMIT),
     supabase
       .from("digest_items")
@@ -75,9 +74,7 @@ inboxRoutes.get("/", async (c) => {
     const because = [...new Set((picks ?? []).map((p) => p.because_clip_id).filter(Boolean))];
     const titles = new Map<string, string>();
     if (because.length) {
-      const { data: clips } = await supabase
-        .from("clips")
-        .select("id, video_title")
+      const { data: clips } = await libraryClips("id, video_title")
         .eq("user_id", userId)
         .in("id", because as string[]);
       for (const clip of clips ?? []) titles.set(clip.id as string, clip.video_title as string);

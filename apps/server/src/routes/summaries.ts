@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import type { AppEnv } from "../env.js";
 import { authMiddleware } from "../middleware/auth.js";
+import { libraryClips } from "../lib/library.js";
 import { supabase } from "../lib/supabase.js";
 import { jobs } from "../lib/jobs.js";
 import { sanitizeSearchQuery } from "../lib/validation.js";
@@ -82,21 +83,19 @@ summaryRoutes.get("/search", async (c) => {
   }
 
   // Build the base query — only completed, non-deleted, owned by user
-  let query = supabase
-    .from("clips")
-    .select("*", { count: "exact" })
+  let query = libraryClips("*", { count: "exact" })
     .eq("user_id", userId)
     .eq("status", "completed")
     .is("deleted_at", null)
     .or(`video_title.ilike.%${q}%,summary_json->>summary.ilike.%${q}%`)
-    .order("created_at", { ascending: false })
+    .order("saved_at", { ascending: false })
     .range(offset, offset + limit - 1);
 
   // Free users: restrict to last 7 days
   if (plan === "free") {
     const cutoff = new Date();
     cutoff.setDate(cutoff.getDate() - FREE_HISTORY_DAYS);
-    query = query.gte("created_at", cutoff.toISOString());
+    query = query.gte("saved_at", cutoff.toISOString());
   }
 
   const { data, count, error } = await query;
@@ -120,9 +119,7 @@ summaryRoutes.get("/search", async (c) => {
 summaryRoutes.get("/tags", async (c) => {
   const userId = c.get("userId");
 
-  const { data: rows, error } = await supabase
-    .from("clips")
-    .select("tags")
+  const { data: rows, error } = await libraryClips("tags")
     .eq("user_id", userId)
     .is("deleted_at", null);
 
@@ -157,9 +154,7 @@ summaryRoutes.post("/auto-tag/bulk", async (c) => {
   const ids = body.summaryIds.filter((id): id is string => typeof id === "string");
 
   // Fetch summaries owned by user
-  const { data: rows } = await supabase
-    .from("clips")
-    .select("id, summary_json")
+  const { data: rows } = await libraryClips("id, summary_json")
     .eq("user_id", userId)
     .is("deleted_at", null)
     .in("id", ids);
@@ -169,11 +164,7 @@ summaryRoutes.post("/auto-tag/bulk", async (c) => {
   }
 
   // Fetch existing tags
-  const { data: allRows } = await supabase
-    .from("clips")
-    .select("tags")
-    .eq("user_id", userId)
-    .is("deleted_at", null);
+  const { data: allRows } = await libraryClips("tags").eq("user_id", userId).is("deleted_at", null);
 
   const existingTags = rankTags(allRows ?? []);
 
@@ -231,11 +222,7 @@ summaryRoutes.post("/:id/auto-tag", async (c) => {
   }
 
   // Fetch existing tags
-  const { data: allRows } = await supabase
-    .from("clips")
-    .select("tags")
-    .eq("user_id", userId)
-    .is("deleted_at", null);
+  const { data: allRows } = await libraryClips("tags").eq("user_id", userId).is("deleted_at", null);
 
   const existingTags = rankTags(allRows ?? []);
 
@@ -411,9 +398,7 @@ summaryRoutes.patch("/:id/tags", async (c) => {
   const plan = await getUserPlan(userId);
   if (plan === "free") {
     // Get all existing unique tags for this user (excluding the current summary)
-    const { data: rows } = await supabase
-      .from("clips")
-      .select("tags")
+    const { data: rows } = await libraryClips("tags")
       .eq("user_id", userId)
       .neq("id", id)
       .is("deleted_at", null);
@@ -627,9 +612,7 @@ summaryRoutes.get("/", async (c) => {
   const tagFilter = c.req.query("tag");
   const plan = await getUserPlan(userId);
 
-  let query = supabase
-    .from("clips")
-    .select("*", { count: "exact" })
+  let query = libraryClips("*", { count: "exact" })
     .eq("user_id", userId)
     .eq("status", statusFilter)
     .is("deleted_at", null)
@@ -638,7 +621,7 @@ summaryRoutes.get("/", async (c) => {
     // a tile does not. Clients filter tile-pinned clips out client-side, since
     // they already hold the pin list.
     .is("archived_at", null)
-    .order("created_at", { ascending: false })
+    .order("saved_at", { ascending: false })
     .range(offset, offset + limit - 1);
 
   // Tag filter
@@ -650,7 +633,7 @@ summaryRoutes.get("/", async (c) => {
   if (plan === "free") {
     const cutoff = new Date();
     cutoff.setDate(cutoff.getDate() - FREE_HISTORY_DAYS);
-    query = query.gte("created_at", cutoff.toISOString());
+    query = query.gte("saved_at", cutoff.toISOString());
   }
 
   const { data, count, error } = await query;

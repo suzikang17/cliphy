@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { reviewQueue, type ClipReview } from "@cliphy/shared";
 import type { AppEnv } from "../env.js";
 import { authMiddleware } from "../middleware/auth.js";
+import { libraryClips } from "../lib/library.js";
 import { supabase } from "../lib/supabase.js";
 import { toClip } from "../lib/mappers.js";
 export const reviewRoutes = new Hono<AppEnv>();
@@ -9,13 +10,11 @@ reviewRoutes.use("*", authMiddleware);
 reviewRoutes.get("/", async (c) => {
   const userId = c.get("userId");
   const [{ data: clips, error }, { data: reviews, error: reviewError }] = await Promise.all([
-    supabase
-      .from("clips")
-      .select("*")
+    libraryClips()
       .eq("user_id", userId)
       .is("deleted_at", null)
       .eq("status", "completed")
-      .order("created_at", { ascending: false })
+      .order("saved_at", { ascending: false })
       .limit(1000),
     supabase.from("clip_reviews").select("*").eq("user_id", userId).limit(1000),
   ]);

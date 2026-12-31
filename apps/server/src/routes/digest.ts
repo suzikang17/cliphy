@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { VideoDigestItem, VideoDigestResponse, SummaryJson } from "@cliphy/shared";
 import type { AppEnv } from "../env.js";
 import { authMiddleware } from "../middleware/auth.js";
+import { libraryClips } from "../lib/library.js";
 import { supabase } from "../lib/supabase.js";
 import { enqueueVideo } from "../services/enqueue-video.js";
 
@@ -46,9 +47,7 @@ digestRoutes.get("/", async (c) => {
   const becauseIds = [...new Set((rows ?? []).map((r) => r.because_clip_id).filter(Boolean))];
   const titles = new Map<string, string>();
   if (becauseIds.length > 0) {
-    const { data: clips } = await supabase
-      .from("clips")
-      .select("id, video_title")
+    const { data: clips } = await libraryClips("id, video_title")
       .eq("user_id", userId)
       .in("id", becauseIds as string[]);
     for (const clip of clips ?? []) {
