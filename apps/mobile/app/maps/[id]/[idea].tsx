@@ -192,11 +192,7 @@ function ItemRow({ item, why }: { item: MapItem; why?: string }) {
         {item.saved ? (
           <View className="flex-row items-center" style={{ gap: 3 }}>
             <Ionicons name="bookmark" size={11} color={neon[600]} />
-            <Text
-              style={{ fontFamily: FONT, fontSize: 12, fontWeight: "700", color: p.accentText }}
-            >
-              Saved
-            </Text>
+            <Text style={{ fontFamily: BOLD, fontSize: 12, color: p.accentText }}>Saved</Text>
           </View>
         ) : null}
       </View>
